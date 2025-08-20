@@ -1,0 +1,21 @@
+.studentDashboard{   
+    min-height: 100vh;             
+    display: flex;   
+    align-items: center;           
+    justify-content: center;      
+  }  
+  
+  .logo-container{   
+    background: #1271ff;   
+    display: flex;                  
+    align-items: center;   
+    justify-content: center;   
+    padding: 24px;   
+    width: 100vw;
+  }
+  
+  .logo-container img {
+    width: 200px; 
+    height: auto;
+    max-width: 100%;
+  }
