@@ -1,0 +1,46 @@
+# Node modules
+/node_modules/
+
+# Environment variables
+.env
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Testing coverage
+/coverage
+/nyc_output
+
+# Build or transpiled folders (if using Babel, TypeScript, etc.)
+/dist
+/build
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+
+# Editor and IDE settings
+/.vscode/
+/.idea/
+/*.suo
+/*.ntvs*
+/*.njsproj
+/*.sln
+
+# Uploaded files or attachments (optional)
+/uploads/
+
+# Misc
+*.bak
+*.old
+*.orig
