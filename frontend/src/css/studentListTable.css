@@ -4,6 +4,8 @@
   border: 0px solid;
   border-radius: 0px;
   overflow: hidden;
+  min-width: 800px;
+  width: 100%;
 }
 
 .student-table th {

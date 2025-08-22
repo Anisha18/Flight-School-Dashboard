@@ -1,0 +1,210 @@
+.toolbar-container {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding-bottom: 0;
+}
+
+.search-section {
+  flex: 1;
+  height: 141px;
+}
+
+.search-wrapper {
+  position: relative;
+  max-width: 308px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 12px 50px 12px;
+  border: 0px solid #f7f7f7;
+  border-radius: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  font-family: "Montserrat", sans-serif;
+  outline: none;
+  transition: all 0.3s ease;
+  background-color: #f7f7f7;
+  height: 57px;
+  text-align: left;
+}
+
+.search-input:focus {
+  border-color: #1271ff;
+  box-shadow: 0 0 0 3px rgba(18, 113, 255, 0.1);
+}
+
+.search-input::placeholder {
+  color: #9ca3af;
+  font-weight: 700;
+  text-align: left;
+}
+
+.search-icon {
+  position: absolute;
+  margin-left: 358px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+.bordered-section {
+  border: 1.5px solid #1271ff;
+  border-radius: 20px;
+  padding: 30px 20px;
+  background-color: white;
+  height: 80px;
+  display: flex;
+  align-items: top;
+}
+
+.section-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  min-width: 120px;
+}
+
+.section-label {
+  font-family: "Montserrat", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: black;
+  text-align: center;
+}
+
+.section-value {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  color: black;
+  text-align: center;
+}
+
+.add-student-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: white;
+  color: #1271ff;
+  border: none;
+  border-radius: 20px;
+  padding: 12px 20px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  width: 100%;
+  justify-content: center;
+}
+
+.add-student-btn:hover {
+  background-color: #1271ff;
+  color: white;
+  transform: scale(1.02);
+}
+
+.add-student-btn:active {
+  background-color: #0f5fd4;
+  transform: scale(0.98);
+  transition: all 0.1s ease;
+}
+
+.add-icon {
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .toolbar-container {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .search-section {
+    width: 100%;
+  }
+
+  .search-wrapper {
+    max-width: none;
+  }
+
+  .bordered-section {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .section-content {
+    min-width: auto;
+  }
+}
+
+@media (max-width: 1024px) {
+  .toolbar-container {
+    flex-wrap: wrap;
+  }
+
+  .search-section {
+    flex-basis: 100%;
+  }
+
+  .bordered-section {
+    flex: 1;
+    min-width: 150px;
+  }
+}
+
+.tags-container {
+  display: flex;
+  gap: 33px;
+  flex-wrap: wrap;
+  height: 40px;
+  width: 100%;
+  padding-bottom: 20px;
+}
+
+.filter-tag {
+  background-color: #ececec;
+  color: white;
+  padding: 6px 16px;
+  border-radius: 10px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  user-select: none;
+  width: 82px;
+  text-align: center;
+  display: grid;
+  place-items: center;
+}
+
+.filter-tag:hover {
+  background-color: #1271ff;
+  transform: scale(1.05);
+}
+
+.filter-tag:active {
+  background-color: #1271ff;
+  transform: scale(0.95);
+}
+
+.filter-tag.active {
+  background-color: #1271ff;
+  color: white;
+}
+
+@media (max-width: 768px) {
+  .search-section {
+    width: 100%;
+  }
+
+  .tags-container {
+    justify-content: center;
+  }
+}

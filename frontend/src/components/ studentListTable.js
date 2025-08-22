@@ -122,19 +122,7 @@ export default function StudentListTable() {
 
   return (
     <div className="mt-4 bg-white p-6 shadow text-black">
-      <div className="flex justify-between items-center mb-4">
-        <h3
-          className="text-xl font-semibold mb-4"
-          style={{
-            fontFamily: "Montserrat, sans-serif",
-            fontWeight: 700,
-            fontSize: "24px",
-            lineHeight: "26px",
-          }}
-        >
-          Student Dashboard
-        </h3>
-      </div>
+      <div className="flex justify-between items-center mb-4"></div>
       {loading ? (
         <div className="text-center py-4">Loading students...</div>
       ) : error ? (
