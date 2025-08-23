@@ -1,92 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import "../css/studentListTable.css";
-const mockStudents = [
-  {
-    id: 1,
-    name: "Olivia Thompson",
-    mostRecentEnrollment: "RPL",
-    group: "RPL Students",
-    overallTheoryCompleted: "85%",
-    weakestArea: "Navigation",
-    examReadiness: "Moderate",
-    mostRecentExamResults: "92%",
-  },
-  {
-    id: 2,
-    name: "Emma Wilson",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "72%",
-    weakestArea: "Weather Systems",
-    examReadiness: "High",
-    mostRecentExamResults: "78%",
-  },
-  {
-    id: 3,
-    name: "Noah Roberts",
-    mostRecentEnrollment: "RPL",
-    group: "RPL Students",
-    overallTheoryCompleted: "94%",
-    weakestArea: "Radio Communications",
-    examReadiness: "Ready",
-    mostRecentExamResults: "89%",
-  },
-  {
-    id: 4,
-    name: "Ava Taylor",
-    mostRecentEnrollment: "RPL",
-    group: "RPL Students",
-    overallTheoryCompleted: "68%",
-    weakestArea: "Aircraft Systems",
-    examReadiness: "High",
-    mostRecentExamResults: "65%",
-  },
-  {
-    id: 5,
-    name: "David Wilson",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "AGK",
-    examReadiness: "High",
-    mostRecentExamResults: "95%",
-  },
 
-  {
-    id: 6,
-    name: "David Wilson",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "Human Factors",
-    examReadiness: "High",
-    mostRecentExamResults: "91%",
-  },
-
-  {
-    id: 7,
-    name: "David Wilson",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "Metrology",
-    examReadiness: "Moderate",
-    mostRecentExamResults: "95%",
-  },
-
-  {
-    id: 8,
-    name: "David Wilson",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "Aerodynamics",
-    examReadiness: "High",
-    mostRecentExamResults: "99%",
-  },
-];
-
-export default function StudentListTable() {
+export default function StudentListTable({ students = [] }) {
   const loading = false; // Static for now
   const error = null; // Static for now
 
@@ -132,7 +47,7 @@ export default function StudentListTable() {
       ) : (
         <div
           className="rounded-xl ring-[3px]"
-          style={{ border: "3px solid #1271ff", borderRadius: "20px" }}
+          style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}
         >
           <div className="overflow-x-auto rounded-[inherit] p-4 md:p-6">
             <table className="student-table w-full text-left">
@@ -156,7 +71,7 @@ export default function StudentListTable() {
                 </tr>
               </thead>
               <tbody>
-                {mockStudents.map((student) => (
+                {students.map((student) => (
                   <tr key={student.id} className="border-b border-gray-200">
                     <td className="py-4">
                       <div className="student-info">
@@ -172,11 +87,7 @@ export default function StudentListTable() {
                     </td>
                     <td className="py-4">{student.mostRecentEnrollment}</td>
                     <td className="py-4">{student.group}</td>
-                    <td
-                      className={`py-4 ${getCompletionStyle(
-                        student.overallTheoryCompleted
-                      )}`}
-                    >
+                    <td className="py-4">
                       <div className="progress-container">
                         <div className="progress-bar">
                           <div
@@ -184,23 +95,13 @@ export default function StudentListTable() {
                             style={{ width: student.overallTheoryCompleted }}
                           ></div>
                         </div>
-                        <span
-                          className={getCompletionStyle(
-                            student.overallTheoryCompleted
-                          )}
-                        >
+                        <span className="py-4">
                           {student.overallTheoryCompleted}
                         </span>
                       </div>
                     </td>
                     <td className="py-4">{student.weakestArea}</td>
-                    <td
-                      className={`py-4 ${getExamReadinessStyle(
-                        student.examReadiness
-                      )}`}
-                    >
-                      {student.examReadiness}
-                    </td>
+                    <td className={"py-4"}>{student.examReadiness}</td>
                     <td className="py-4">
                       <span className="exam-results-badge">
                         {student.mostRecentExamResults}

@@ -5,10 +5,18 @@ import "../css/studentToolBar.css";
 export default function StudentToolBar({
   searchTerm,
   onSearchChange,
-  totalStudents = 0,
+  selectedFilter,
+  onFilterChange,
+  totalStudents,
   onAddStudent,
 }) {
-  const [selectedTag, setSelectedTag] = useState(null);
+  const handleTagClick = (tag) => {
+    if (selectedFilter === tag) {
+      onFilterChange(null);
+    } else {
+      onFilterChange(tag);
+    }
+  };
 
   return (
     <div className="student-dashboard-container">
@@ -32,8 +40,10 @@ export default function StudentToolBar({
             {["RPL", "PPL", "CPL"].map((tag) => (
               <span
                 key={tag}
-                className={`filter-tag ${selectedTag === tag ? "active" : ""}`}
-                onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+                className={`filter-tag ${
+                  selectedFilter === tag ? "active" : ""
+                }`}
+                onClick={() => handleTagClick(tag)}
               >
                 {tag}
               </span>
@@ -68,7 +78,7 @@ export default function StudentToolBar({
         <div className="toolbar-section bordered-section">
           <div className="section-content">
             <span className="section-label">Total Enrolled Students</span>
-            <span className="section-value" style={{ fontSize: "35px" }}>
+            <span className="section-value" style={{ fontSize: "40px" }}>
               {totalStudents}
             </span>
           </div>
@@ -77,31 +87,41 @@ export default function StudentToolBar({
         <div className="toolbar-section bordered-section">
           <div className="section-content">
             <span className="section-label">Student Groups</span>
-            <span className="section-value" style={{ fontSize: "20px" }}>
+            <span
+              className="section-value "
+              style={{ fontSize: "20px", padding: "12px 20px" }}
+            >
               Allocate Student
             </span>
           </div>
         </div>
 
         <div className="toolbar-section bordered-section">
-          <button className="add-student-btn" onClick={onAddStudent}>
-            <svg
-              className="add-icon"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
+          <div className="section-content">
+            <span className="section-label">Add New Students</span>
+            <button
+              className="add-student-btn"
+              onClick={onAddStudent}
+              style={{ fontSize: "20px" }}
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4v16m8-8H4"
-              />
-            </svg>
-            Add New Student
-          </button>
+              <svg
+                className="add-icon"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
+              New Enrollments{" "}
+            </button>
+          </div>
         </div>
       </div>
     </div>
