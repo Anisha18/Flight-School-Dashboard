@@ -1,14 +1,37 @@
 const express = require('express');
+const mongoose = require('mongoose');
+const dotenv = require('dotenv');
+const studentRoutes = require('./routes/students');
+const errorHandler = require('./middlewares/errorHandler');
+
+dotenv.config(); // Load .env variables
+
 const app = express();
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 app.use(express.json());
-app.get('/', (req, res) => {
-  res.send('Hello from Node.js backend!');
-});
-app.post('/api/data', (req, res) => {
-  res.json({ received: req.body });
+
+// MongoDB Connection with Mongoose
+mongoose.connect(process.env.MONGO_URI, {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+})
+.then(() => console.log('Connected to MongoDB via Mongoose'))
+.catch((err) => {
+  console.error('MongoDB connection error:', err);
+  process.exit(1); // Exit app if DB connection fails
 });
 
+// Routes
+app.use('/api/students', studentRoutes);
+
+// Default route
+app.get('/', (req, res) => {
+  res.send('Welcome to Aviation Academy Backend!');
+});
+
+// Error middleware
+app.use(errorHandler);
+
 app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+  console.log(`🚀 Server running at http://localhost:${PORT}`);
 });
