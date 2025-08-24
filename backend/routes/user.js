@@ -1,0 +1,16 @@
+const express = require("express");
+const { body } = require("express-validator");
+const { createUser } = require("../controllers/userController");
+const router = express.Router();
+
+router.post(
+  "/user",
+  body("firstName").notEmpty().withMessage("First name required"),
+  body("lastName").notEmpty().withMessage("Last name required"),
+  body("email").isEmail().withMessage("Valid email required").normalizeEmail(),
+  body("groupId").isMongoId().withMessage("Valid group required"),
+  body("instructorId").isMongoId().withMessage("Valid instructor required"),
+  createUser
+);
+
+module.exports = router;
