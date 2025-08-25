@@ -6,12 +6,12 @@ exports.createUser = async (req, res) => {
   if (!errors.isEmpty())
     return res.status(400).json({ message: "Invalid input", errors: errors.array() });
 
-  const { firstName, lastName, email, groupId, instructorId } = req.body;
+  const { firstName, lastName, email, dob, groupId, instructorId } = req.body;
   try {
     const exists = await User.findOne({ email }).lean();
     if (exists) return res.status(409).json({ message: "Email already exists" });
 
-    const user = new User({ firstName, lastName, email, group: groupId, instructor: instructorId });
+    const user = new User({ firstName, lastName, email, dob, group: groupId, instructor: instructorId });
     const saved = await user.save();
 
     res.status(201).json({
@@ -19,6 +19,7 @@ exports.createUser = async (req, res) => {
       firstName: saved.firstName,
       lastName: saved.lastName,
       email: saved.email,
+      dob: saved.dob,  
       group: saved.group,
       instructor: saved.instructor
     });

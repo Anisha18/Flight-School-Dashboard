@@ -25,15 +25,16 @@ export default function Dashboard() {
       {/* Success Modal */}
       {successOpen && (
         <div className="modal-backdrop">
-          <div className="modal">
+          <div className="success-modal">
             <h2>Success!</h2>
             <p>Student successfully added.</p>
-            <div className="actions">
-              <button className="btn btn-primary" onClick={() => setSuccessOpen(false)}>Close</button>
-            </div>
+            <button className="btn btn-primary" onClick={() => setSuccessOpen(false)}>
+              Close
+            </button>
           </div>
         </div>
       )}
+
     </div>
   );
 }

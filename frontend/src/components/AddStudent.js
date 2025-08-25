@@ -6,6 +6,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [dob, setDob] = useState("");
   const [groupId, setGroupId] = useState("");
   const [instructorId, setInstructorId] = useState("");
   const [errors, setErrors] = useState({});
@@ -24,7 +25,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
   useEffect(() => {
     if (!visible) return;
 
-    setFirstName(""); setLastName(""); setEmail("");
+    setFirstName(""); setLastName(""); setEmail(""); setDob("");
     setGroupId(""); setInstructorId("");
     setGroupSearch(""); setInstructorSearch("");
     setErrors({});
@@ -53,6 +54,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
     if (!lastName.trim()) e.lastName = "Last name required";
     if (!email.trim()) e.email = "Email required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Invalid email";
+    if (!dob) e.dob = "Date of birth required";
     if (!groupId) e.groupId = "Select a group";
     if (!instructorId) e.instructorId = "Select an instructor";
     setErrors(e);
@@ -66,7 +68,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
     setMsg(null);
 
     try {
-      const payload = { firstName, lastName, email, groupId, instructorId };
+      const payload = { firstName, lastName, email, dob, groupId, instructorId };
       await api.post("/api/user", payload);
 
       // Notify parent to show separate success modal
@@ -104,6 +106,12 @@ export default function AddStudent({ visible, onClose, onSaved }) {
           <label className="label">Email</label>
           <input className="input" value={email} onChange={e => setEmail(e.target.value)} />
           {errors.email && <div className="error">{errors.email}</div>}
+        </div>
+        
+        <div className="field">
+          <label className="label">Date of Birth</label>
+          <input className="input" type="date" value={dob} onChange={e => setDob(e.target.value)} />
+          {errors.dob && <div className="error">{errors.dob}</div>}
         </div>
 
         {/* Group Dropdown */}
