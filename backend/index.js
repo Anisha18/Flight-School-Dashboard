@@ -3,12 +3,14 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 const studentRoutes = require('./routes/students');
 const errorHandler = require('./middlewares/errorHandler');
+const cors = require("cors");
 
 dotenv.config(); // Load .env variables
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 app.use(express.json());
+app.use(cors());
 
 // MongoDB Connection with Mongoose
 mongoose.connect(process.env.MONGO_URI, {

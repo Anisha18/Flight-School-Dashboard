@@ -1,0 +1,32 @@
+/* .studentDashboard {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  padding: 20px;
+  min-height: 100vh;
+  overflow-x: auto;
+} */
+
+.studentDashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-height: auto;
+  overflow-x: auto;
+}
+
+.logo-container {
+  background: #1271ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  width: 100vw;
+}
+
+.logo-container img {
+  width: 200px;
+  height: auto;
+  max-width: 100%;
+}
