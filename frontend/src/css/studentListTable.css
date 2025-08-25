@@ -15,15 +15,15 @@
 
 .student-table td {
   height: 58px;
-  padding-right: 30px;
+  padding-right: 15px;
 }
 
 .student-table thead tr:first-child th {
-  padding-left: 30px;
+  padding-left: 15px;
 }
 
 .student-table tbody td {
-  padding-left: 30px;
+  padding-left: 15px;
 }
 
 .student-table tbody tr:last-child td {
@@ -31,7 +31,7 @@
 }
 
 .student-table {
-  --inset: 30px;
+  --inset: 15px;
   --sep: 1.5px;
 }
 .student-table tbody tr {
@@ -46,12 +46,12 @@
 .table-header {
   font-family: "Montserrat", sans-serif;
   font-weight: normal;
-  font-size: 18px;
+  font-size: 14px;
   line-height: 100%;
   letter-spacing: 0%;
   height: 58px;
   text-align: left;
-  padding-right: 30px;
+  padding-right: 15px;
 }
 
 .progress-container {
@@ -130,4 +130,37 @@
 .button-container button:hover {
   background-color: #1271ff;
   color: white;
+}
+
+.student-table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1.5px solid #1271ff;
+  border-radius: 20px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.student-table-scroll {
+  overflow-x: auto;
+}
+
+@media (max-width: 900px) {
+  .student-table th,
+  .student-table td {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .table-header {
+    font-size: 16px;
+  }
+  .progress-bar {
+    width: 64px;
+  }
+}
+@media (max-width: 600px) {
+  .table-header {
+    font-size: 14px;
+  }
 }

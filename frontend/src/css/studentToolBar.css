@@ -1,32 +1,57 @@
 .toolbar-container {
   display: flex;
   gap: 16px;
-  align-items: center;
-  padding-bottom: 0;
+  align-items: stretch;
+  padding-bottom: 16px;
+}
+
+.toolbar-section {
+  flex: 1 auto;
+  min-width: 0;
 }
 
 .search-section {
   flex: 1;
   height: 141px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  border-radius: 20px;
+  background-color: white;
+  padding: 20px;
+}
+
+.search-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
 }
 
 .search-wrapper {
   position: relative;
-  max-width: 308px;
+  width: 100%;
+  min-width: 0;
 }
 
 .search-input {
   width: 100%;
-  padding: 12px 50px 12px;
-  border: 0px solid #f7f7f7;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px 44px 12px 16px;
+  border: 0;
   border-radius: 10px;
   font-size: 20px;
   font-weight: 700;
   font-family: "Montserrat", sans-serif;
   outline: none;
-  transition: all 0.3s ease;
   background-color: #f7f7f7;
-  height: 57px;
+  height: 50px;
   text-align: left;
 }
 
@@ -43,9 +68,9 @@
 
 .search-icon {
   position: absolute;
-  margin-left: 358px;
+  right: 14px;
   top: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
   color: #9ca3af;
   pointer-events: none;
 }
@@ -53,9 +78,9 @@
 .bordered-section {
   border: 1.5px solid #1271ff;
   border-radius: 20px;
-  padding: 30px 20px;
+  padding: 20px 20px;
   background-color: white;
-  height: 80px;
+  height: 100px;
   display: flex;
   align-items: top;
 }
@@ -75,7 +100,7 @@
   font-size: 15px;
   font-weight: 500;
   color: black;
-  text-align: center;
+  text-align: left;
 }
 
 .section-value {
@@ -85,86 +110,27 @@
   text-align: center;
 }
 
-.add-student-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background-color: white;
-  color: #1271ff;
-  border: none;
-  border-radius: 20px;
-  padding: 12px 20px;
-  font-family: "Montserrat", sans-serif;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  width: 100%;
-  justify-content: center;
-}
-
-.add-student-btn:hover {
-  background-color: #1271ff;
-  color: white;
-  transform: scale(1.02);
-}
-
-.add-student-btn:active {
-  background-color: #0f5fd4;
-  transform: scale(0.98);
-  transition: all 0.1s ease;
-}
-
-.add-icon {
-  flex-shrink: 0;
-}
-
-@media (max-width: 768px) {
-  .toolbar-container {
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .search-section {
-    width: 100%;
-  }
-
-  .search-wrapper {
-    max-width: none;
-  }
-
-  .bordered-section {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .section-content {
-    min-width: auto;
-  }
-}
-
-@media (max-width: 1024px) {
+@media (max-width: 1400px) {
   .toolbar-container {
     flex-wrap: wrap;
   }
-
-  .search-section {
+  .toolbar-section:first-child {
     flex-basis: 100%;
   }
-
   .bordered-section {
-    flex: 1;
-    min-width: 150px;
+    min-height: 140px;
   }
 }
 
 .tags-container {
-  display: flex;
-  gap: 33px;
-  flex-wrap: wrap;
-  height: 40px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(72px, 1fr));
+  column-gap: clamp(8px, 4vw, 12px);
+
   width: 100%;
-  padding-bottom: 20px;
+  height: 40px;
+  padding-bottom: 10px;
+  justify-content: center;
 }
 
 .filter-tag {
@@ -178,8 +144,10 @@
   cursor: pointer;
   transition: all 0.3s ease;
   user-select: none;
-  width: 82px;
   text-align: center;
+  display: grid;
+  place-items: center;
+  min-width: 72px;
   display: grid;
   place-items: center;
 }
@@ -208,4 +176,27 @@
   .tags-container {
     justify-content: center;
   }
+}
+
+.hoverable-section {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.hoverable-section:hover {
+  background-color: #1271ff;
+  transform: scale(1.02);
+}
+
+.hoverable-section:hover .section-label,
+.hoverable-section:hover .section-value,
+.hoverable-section:hover .add-icon {
+  color: white;
+  stroke: white;
+}
+
+.hoverable-section:active {
+  background-color: #1271ff;
+  transform: scale(0.98);
+  transition: all 0.1s ease;
 }

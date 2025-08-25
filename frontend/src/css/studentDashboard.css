@@ -1,9 +1,18 @@
-.studentDashboard {
+/* .studentDashboard {
   display: grid;
   grid-template-columns: 1fr;
   gap: 20px;
   padding: 20px;
   min-height: 100vh;
+  overflow-x: auto;
+} */
+
+.studentDashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-height: auto;
   overflow-x: auto;
 }
 

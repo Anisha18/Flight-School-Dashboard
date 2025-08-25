@@ -37,8 +37,34 @@
   }
 }
 
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap");
 
 * {
-  font-family: 'Montserrat', sans-serif;
+  font-family: "Montserrat", sans-serif;
+}
+
+.app-container {
+  display: flex;
+  min-height: 100vh;
+  gap: 20px;
+  padding: 20px;
+  background-color: #f5f6fa;
+}
+
+.main-content {
+  flex: 1;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .app-container {
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .main-content {
+    width: 100%;
+  }
 }

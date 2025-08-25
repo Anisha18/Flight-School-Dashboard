@@ -24,6 +24,7 @@ const mockStudents = [
     examReadiness: "High",
     mostRecentExamResults: "78%",
   },
+
   {
     id: 3,
     name: "Noah Roberts",
@@ -113,15 +114,17 @@ export default function StudentDashboard() {
 
   return (
     <div className="studentDashboard">
-      <StudentToolBar
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        totalStudents={totalStudents}
-        selectedFilter={selectedFilter}
-        onFilterChange={setSelectedFilter}
-        onAddStudent={() => console.log("Add new student")}
-      />
-      <StudentListTable students={filteredStudents} />
+      <div className="mainContent">
+        <StudentToolBar
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          totalStudents={totalStudents}
+          selectedFilter={selectedFilter}
+          onFilterChange={setSelectedFilter}
+          onAddStudent={() => console.log("Add new student")}
+        />
+        <StudentListTable students={filteredStudents} />
+      </div>
     </div>
   );
 }

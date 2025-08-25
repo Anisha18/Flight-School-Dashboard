@@ -46,10 +46,10 @@ export default function StudentListTable({ students = [] }) {
         </div>
       ) : (
         <div
-          className="rounded-xl ring-[3px]"
+          className="rounded-xl ring-[3px] student-table-container"
           style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}
         >
-          <div className="overflow-x-auto rounded-[inherit] p-4 md:p-6">
+          <div className="student-table-scroll rounded-[inherit] p-4 md:p-6">
             <table className="student-table w-full text-left">
               <thead>
                 <tr className="">
