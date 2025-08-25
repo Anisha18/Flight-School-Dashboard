@@ -1,0 +1,166 @@
+.student-table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  border: 0px solid;
+  border-radius: 0px;
+  overflow: hidden;
+  min-width: 800px;
+  width: 100%;
+}
+
+.student-table th {
+  border-bottom: 1.5px solid #1271ff;
+  height: 58px;
+}
+
+.student-table td {
+  height: 58px;
+  padding-right: 15px;
+}
+
+.student-table thead tr:first-child th {
+  padding-left: 15px;
+}
+
+.student-table tbody td {
+  padding-left: 15px;
+}
+
+.student-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.student-table {
+  --inset: 15px;
+  --sep: 1.5px;
+}
+.student-table tbody tr {
+  background: linear-gradient(#1271ff 0 0) left var(--inset) bottom /
+    calc(100% - 2 * var(--inset)) var(--sep) no-repeat;
+}
+
+.student-table tbody tr:last-child {
+  background: none;
+}
+
+.table-header {
+  font-family: "Montserrat", sans-serif;
+  font-weight: normal;
+  font-size: 14px;
+  line-height: 100%;
+  letter-spacing: 0%;
+  height: 58px;
+  text-align: left;
+  padding-right: 15px;
+}
+
+.progress-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.progress-bar {
+  width: 80px;
+  height: 8px;
+  background-color: #e5e7eb;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background-color: #1271ff;
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+.exam-results-badge {
+  display: inline-block;
+  background-color: #f3f4f6;
+  color: #374151;
+  padding: 12px 15px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.student-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.student-avatar {
+  width: 32px;
+  height: 32px;
+  background-color: #efefef;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(0, 0, 0);
+  font-size: 14px;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.student-name {
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.button-container {
+  display: flex;
+  justify-content: right;
+  padding: 20px 0;
+}
+.button-container button {
+  padding: 10px 20px;
+  background-color: white;
+  color: #1271ff;
+  border: 1px solid #1271ff;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.button-container button:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.student-table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1.5px solid #1271ff;
+  border-radius: 20px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.student-table-scroll {
+  overflow-x: auto;
+}
+
+@media (max-width: 900px) {
+  .student-table th,
+  .student-table td {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .table-header {
+    font-size: 16px;
+  }
+  .progress-bar {
+    width: 64px;
+  }
+}
+@media (max-width: 600px) {
+  .table-header {
+    font-size: 14px;
+  }
+}

@@ -55,6 +55,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
     if (!email.trim()) e.email = "Email required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Invalid email";
     if (!dob) e.dob = "Date of birth required";
+    else if (new Date(dob) > new Date()) e.dob = "Date of birth cannot be in the future";
     if (!groupId) e.groupId = "Select a group";
     if (!instructorId) e.instructorId = "Select an instructor";
     setErrors(e);
@@ -71,12 +72,11 @@ export default function AddStudent({ visible, onClose, onSaved }) {
       const payload = { firstName, lastName, email, dob, groupId, instructorId };
       await api.post("/api/user", payload);
 
-      // Notify parent to show separate success modal
       onSaved();
 
     } catch (err) {
       const text = err?.response?.data?.message || "Failed to add student.";
-      setMsg(text); // show inline error in AddStudent modal
+      setMsg(text); 
     } finally {
       setLoading(false);
     }
@@ -92,19 +92,19 @@ export default function AddStudent({ visible, onClose, onSaved }) {
         <div className="row">
           <div className="field">
             <label className="label">First Name</label>
-            <input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} />
+            <input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="e.g., John"/>
             {errors.firstName && <div className="error">{errors.firstName}</div>}
           </div>
           <div className="field">
             <label className="label">Last Name</label>
-            <input className="input" value={lastName} onChange={e => setLastName(e.target.value)} />
+            <input className="input" value={lastName} onChange={e => setLastName(e.target.value)} placeholder="e.g., Blair" />
             {errors.lastName && <div className="error">{errors.lastName}</div>}
           </div>
         </div>
 
         <div className="field">
           <label className="label">Email</label>
-          <input className="input" value={email} onChange={e => setEmail(e.target.value)} />
+          <input className="input" value={email} onChange={e => setEmail(e.target.value)} placeholder="e.g., jblair@gmail.com"/>
           {errors.email && <div className="error">{errors.email}</div>}
         </div>
         

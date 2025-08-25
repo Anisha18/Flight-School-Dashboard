@@ -1,0 +1,89 @@
+/* .studentDashboard {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  padding: 20px;
+  min-height: 100vh;
+  overflow-x: auto;
+} */
+
+.studentDashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-height: auto;
+  overflow-x: auto;
+}
+
+.logo-container {
+  background: #1271ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  width: 100vw;
+}
+
+.logo-container img {
+  width: 200px;
+  height: auto;
+  max-width: 100%;
+}
+
+/* Success message box */
+.success-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.3);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: center;  
+  align-items: center;    
+  z-index: 10000;          
+}
+
+.success-modal {
+  background: #fff;
+  padding: 28px 36px;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 380px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+  border: 2px solid #1271ff;
+  text-align: center;
+  animation: fadeIn 0.25s ease;
+}
+
+.success-modal h2 {
+  font-size: 22px;
+  margin-bottom: 10px;
+  color: #1271ff;
+}
+
+.success-modal p {
+  font-size: 15px;
+  margin-bottom: 20px;
+  color: #334155;
+}
+
+.success-modal .btn {
+  display: inline-block;
+  padding: 10px 20px;
+  border-radius: 6px;
+  background: #1271ff;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.success-modal .btn:hover {
+  background: #0284c7;
+}
+
+/* Animation */
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
