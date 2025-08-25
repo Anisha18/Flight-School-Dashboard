@@ -1,12 +1,18 @@
 import React, { useState } from "react";
 import "../css/Sidebar.css";
 import logo from "../assets/AAD_Large_Logo.svg";
+import mediaIcon from "../assets/media.png";
 
 // simple inline icons (inherit currentColor)
-const IconDashboard = () => <span className="aa-emoji">📊</span>;
-const IconStudents = () => <span className="aa-emoji">👩‍🎓</span>;
-const IconMedia = () => <span className="aa-emoji">🎞️</span>;
-
+const IconDashboard = () => (
+  <span className="material-symbols-outlined">dashboard</span>
+);
+const IconStudents = () => (
+  <span className="material-symbols-outlined">chat</span>
+);
+const IconMedia = () => (
+  <span className="material-symbols-outlined">article</span>
+);
 // ❗ No "Flying Syllabus" here
 const MENU = [
   { key: "dashboard", label: "Dashboard", href: "#", icon: <IconDashboard /> },

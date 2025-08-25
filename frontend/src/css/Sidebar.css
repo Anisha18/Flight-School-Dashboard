@@ -4,6 +4,7 @@
   --aa-muted: #6b7280;
   --aa-border: #d6e3ff;
   --aa-appbg: #f5f6fa;
+  --aa-inactive: #a3aed0;
 }
 
 /* Sidebar with Figma-like blue frame */
@@ -42,11 +43,11 @@
 .aa-link {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 20px;
   padding: 10px 12px;
   border-radius: 10px;
   text-decoration: none;
-  color: var(--aa-text);
+  color: var(--aa-inactive);
   font-weight: 600;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -63,9 +64,6 @@
   width: 20px;
   display: inline-flex;
   justify-content: center;
-}
-.aa-emoji {
-  line-height: 1;
 }
 
 .aa-bottom {
@@ -87,4 +85,8 @@
     min-height: auto;
     border-radius: 0;
   }
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
 }

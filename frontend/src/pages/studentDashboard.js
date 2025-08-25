@@ -9,7 +9,7 @@ const mockStudents = [
     name: "Olivia Thompson",
     mostRecentEnrollment: "RPL",
     group: "RPL Students",
-    overallTheoryCompleted: "100%",
+    overallTheoryCompleted: "70%",
     weakestArea: "Navigation",
     examReadiness: "Moderate",
     mostRecentExamResults: "92%",
