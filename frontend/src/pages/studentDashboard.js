@@ -4,16 +4,14 @@ import StudentListTable from "../components/ studentListTable";
 import StudentToolBar from "../components/studentToolBar";
 import axios from "axios";
 
-
 const API_BASE = process.env.REACT_APP_API_BASE;
-
 
 function mapApiStudent(s, idx) {
   const name = [s.firstName, s.lastName].filter(Boolean).join(" ") || "Unknown";
   return {
     id: s._id || s.id || idx,
     name,
-  
+
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
     group: s.group || "PPL Students",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
@@ -39,14 +37,13 @@ export default function StudentDashboard() {
         setLoading(true);
         setError("");
         const res = await axios.get(`${API_BASE}/api/students`, {
-          signal: controller.signal,   
+          signal: controller.signal,
           timeout: 10000,
         });
         const data = res.data;
         const list = Array.isArray(data?.students) ? data.students : [];
         setStudents(list.map(mapApiStudent));
       } catch (e) {
-        
         if (e.name !== "CanceledError" && e.name !== "AbortError") {
           console.error(e);
           setError("Failed to load students. Please check the API endpoint.");
@@ -59,7 +56,6 @@ export default function StudentDashboard() {
     load();
     return () => controller.abort();
   }, []);
-
 
   const filteredStudents = useMemo(() => {
     let list = students;
@@ -78,21 +74,19 @@ export default function StudentDashboard() {
 
   return (
     <div className="studentDashboard">
-      <div className="mainContent">
-        <StudentToolBar
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          totalStudents={students.length}
-          selectedFilter={selectedFilter}
-          onFilterChange={setSelectedFilter}
-          onAddStudent={() => console.log("Add new student")}
-        />
-        <StudentListTable
-          students={filteredStudents}
-          loading={loading}
-          error={error}
-        />
-      </div>
+      <StudentToolBar
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        totalStudents={students.length}
+        selectedFilter={selectedFilter}
+        onFilterChange={setSelectedFilter}
+        onAddStudent={() => console.log("Add new student")}
+      />
+      <StudentListTable
+        students={filteredStudents}
+        loading={loading}
+        error={error}
+      />
     </div>
   );
 }

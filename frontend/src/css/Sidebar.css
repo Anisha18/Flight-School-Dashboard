@@ -10,15 +10,16 @@
 /* Sidebar with Figma-like blue frame */
 .aa-sidebar {
   width: 260px;
-  min-height: 100vh;
+  /* min-height: 100vh; */
   background: #fff;
-  border: 2px solid var(--aa-blue);
-  border-radius: 8px;
-  padding: 16px 12px;
+  /* border: 1.5px solid var(--aa-blue); */
+  /* border-radius: 8px; */
+  padding: 16px 20px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   padding-top: 0;
+  height: 650px;
 }
 
 .aa-brand {
@@ -27,6 +28,7 @@
   display: grid;
   place-items: center;
   padding: 12px 0;
+  padding-top: 32px;
 }
 
 .aa-logo {

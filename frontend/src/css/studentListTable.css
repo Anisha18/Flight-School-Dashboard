@@ -140,6 +140,7 @@
   border-radius: 20px;
   background: #fff;
   box-sizing: border-box;
+  overflow-y: visible;
 }
 
 .student-table-scroll {

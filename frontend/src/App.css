@@ -47,7 +47,7 @@
   display: flex;
   min-height: 100vh;
   gap: 20px;
-  padding: 20px;
+  /* padding: 20px; */
   background-color: #f5f6fa;
 }
 
@@ -57,7 +57,7 @@
   min-width: 0;
 }
 
-@media (max-width: 900px) {
+/* @media (max-width: 900px) {
   .app-container {
     flex-direction: column;
     gap: 12px;
@@ -67,6 +67,52 @@
   .main-content {
     width: 100%;
   }
-}
+} */
 
 @import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+@media (min-width: 901px) {
+  body {
+    overflow: hidden;
+    background-color: #f5f6fa;
+  }
+
+  .app-container {
+    min-height: 100vh;
+  }
+
+  .main-content {
+    height: 100vh;
+    overflow: auto;
+    overflow-x: auto;
+    height: calc(100vh - 40px);
+    /* height: calc(100vh - 40px); */
+  }
+}
+
+@media (max-width: 900px) {
+  body {
+    overflow: auto;
+  }
+  .aa-sidebar {
+    position: static;
+    top: auto;
+    left: auto;
+    height: auto;
+    width: 100%;
+    border-radius: 0;
+  }
+  .main-content {
+    margin-left: 0;
+    height: auto;
+    overflow: visible;
+    width: 100%;
+    padding: 12px;
+  }
+}

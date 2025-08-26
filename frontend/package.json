@@ -7,11 +7,8 @@
     "@testing-library/jest-dom": "^6.7.0",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^13.5.0",
-<<<<<<< HEAD
-=======
     "axios": "^1.11.0",
     "dotenv": "^17.2.1",
->>>>>>> fe35b2d5a96717a133d0c2df613cda121d634602
     "install": "^0.13.0",
     "npm": "^11.5.2",
     "react": "^19.1.1",

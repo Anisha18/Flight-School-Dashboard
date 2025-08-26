@@ -28,6 +28,7 @@ export default function StudentToolBar({
             fontWeight: 700,
             fontSize: "24px",
             lineHeight: "26px",
+            marginTop: "44px",
           }}
         >
           Student Dashboard
