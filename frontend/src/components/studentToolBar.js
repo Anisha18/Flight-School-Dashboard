@@ -103,7 +103,7 @@ export default function StudentToolBar({
 
         <div
           className="toolbar-section bordered-section hoverable-section"
-          onClick={onAddStudent}   // <-- Add this
+          onClick={onAddStudent}   
           style={{ cursor: "pointer" }}  // optional: show pointer on hover
         >
           <div className="section-content">
