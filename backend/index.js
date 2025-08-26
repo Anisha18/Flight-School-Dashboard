@@ -2,6 +2,9 @@ const express = require('express');
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 const studentRoutes = require('./routes/students');
+const userRoutes = require('./routes/user');
+const groupRoutes = require('./routes/groups');
+const instructorRoutes = require('./routes/instructors');
 const errorHandler = require('./middlewares/errorHandler');
 const cors = require("cors");
 
@@ -25,6 +28,9 @@ mongoose.connect(process.env.MONGO_URI, {
 
 // Routes
 app.use('/api/students', studentRoutes);
+app.use("/api", groupRoutes);
+app.use("/api", instructorRoutes);
+app.use("/api", userRoutes);
 
 // Default route
 app.get('/', (req, res) => {
