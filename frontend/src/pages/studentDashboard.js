@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import "../css/studentDashboard.css";
 import StudentListTable from "../components/ studentListTable";
 import StudentToolBar from "../components/studentToolBar";
+import AddStudent from "../components/AddStudent";
 import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
@@ -11,7 +12,6 @@ function mapApiStudent(s, idx) {
   return {
     id: s._id || s.id || idx,
     name,
-
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
     group: s.group || "PPL Students",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
@@ -29,19 +29,25 @@ export default function StudentDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState(null);
 
+  // ✅ Modal states
+  const [open, setOpen] = useState(false);
+  const [successOpen, setSuccessOpen] = useState(false);
+
+  // Fetch all students on mount
   useEffect(() => {
     const controller = new AbortController();
 
-    async function load() {
+    async function loadStudents() {
       try {
         setLoading(true);
         setError("");
+
         const res = await axios.get(`${API_BASE}/api/students`, {
           signal: controller.signal,
           timeout: 10000,
         });
-        const data = res.data;
-        const list = Array.isArray(data?.students) ? data.students : [];
+
+        const list = Array.isArray(res.data?.students) ? res.data.students : [];
         setStudents(list.map(mapApiStudent));
       } catch (e) {
         if (e.name !== "CanceledError" && e.name !== "AbortError") {
@@ -53,40 +59,83 @@ export default function StudentDashboard() {
       }
     }
 
-    load();
+    loadStudents();
     return () => controller.abort();
   }, []);
 
+  // Filtered + searched students
   const filteredStudents = useMemo(() => {
     let list = students;
+
     if (selectedFilter) {
       const f = String(selectedFilter).toLowerCase();
       list = list.filter(
         (s) => String(s.mostRecentEnrollment).toLowerCase() === f
       );
     }
+
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
       list = list.filter((s) => String(s.name).toLowerCase().includes(q));
     }
+
     return list;
   }, [students, selectedFilter, searchTerm]);
 
   return (
     <div className="studentDashboard">
-      <StudentToolBar
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        totalStudents={students.length}
-        selectedFilter={selectedFilter}
-        onFilterChange={setSelectedFilter}
-        onAddStudent={() => console.log("Add new student")}
-      />
-      <StudentListTable
-        students={filteredStudents}
-        loading={loading}
-        error={error}
-      />
+      <div className="mainContent">
+        {/* Toolbar */}
+        <StudentToolBar
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          totalStudents={students.length}
+          selectedFilter={selectedFilter}
+          onFilterChange={setSelectedFilter}
+          onAddStudent={() => setOpen(true)}
+        />
+
+        <StudentListTable
+          students={filteredStudents}
+          loading={loading}
+          error={error}
+        />
+
+        <AddStudent
+          visible={open}
+          onClose={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            setSuccessOpen(true);
+
+            // Refresh student list after adding
+            axios
+              .get(`${API_BASE}/api/students`)
+              .then((res) => {
+                const list = Array.isArray(res.data?.students)
+                  ? res.data.students
+                  : [];
+                setStudents(list.map(mapApiStudent));
+              })
+              .catch((err) => console.error(err));
+          }}
+        />
+
+        {successOpen && (
+          <div className="modal-backdrop">
+            <div className="success-modal">
+              <h2>Success!</h2>
+              <p>Student successfully added.</p>
+              <button
+                className="btn btn-primary"
+                onClick={() => setSuccessOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

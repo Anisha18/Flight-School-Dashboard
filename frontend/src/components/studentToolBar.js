@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+//import { useRef, useEffect, useState } from "react";
 import React from "react";
 import "../css/studentToolBar.css";
 
@@ -102,11 +102,15 @@ export default function StudentToolBar({
           </div>
         </div>
 
-        <div className="toolbar-section bordered-section hoverable-section">
+        <div
+          className="toolbar-section bordered-section hoverable-section"
+          onClick={onAddStudent}   // <-- Add this
+          style={{ cursor: "pointer" }}  // optional: show pointer on hover
+        >
           <div className="section-content">
             <span className="section-label">Add New Students</span>
             <span
-              className="section-value "
+              className="section-value"
               style={{ fontSize: "20px", padding: "12px 20px" }}
             >
               New Enrollments
