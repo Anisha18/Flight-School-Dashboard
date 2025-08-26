@@ -1,116 +1,80 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "../css/studentDashboard.css";
 import StudentListTable from "../components/ studentListTable";
 import StudentToolBar from "../components/studentToolBar";
+import axios from "axios";
 
-const mockStudents = [
-  {
-    id: 1,
-    name: "Olivia Thompson",
-    mostRecentEnrollment: "RPL",
-    group: "RPL Students",
-    overallTheoryCompleted: "70%",
-    weakestArea: "Navigation",
-    examReadiness: "Moderate",
-    mostRecentExamResults: "92%",
-  },
-  {
-    id: 2,
-    name: "Emma Wilson",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "72%",
-    weakestArea: "Weather Systems",
-    examReadiness: "High",
-    mostRecentExamResults: "78%",
-  },
 
-  {
-    id: 3,
-    name: "Noah Roberts",
-    mostRecentEnrollment: "RPL",
-    group: "RPL Students",
-    overallTheoryCompleted: "94%",
-    weakestArea: "Radio Communications",
-    examReadiness: "Ready",
-    mostRecentExamResults: "89%",
-  },
-  {
-    id: 4,
-    name: "Ava Taylor",
-    mostRecentEnrollment: "RPL",
-    group: "RPL Students",
-    overallTheoryCompleted: "68%",
-    weakestArea: "Aircraft Systems",
-    examReadiness: "High",
-    mostRecentExamResults: "65%",
-  },
-  {
-    id: 5,
-    name: "Lucy Liu",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "AGK",
-    examReadiness: "High",
-    mostRecentExamResults: "95%",
-  },
+const API_BASE = process.env.REACT_APP_API_BASE;
 
-  {
-    id: 6,
-    name: "Elizabeth Williams",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "Human Factors",
-    examReadiness: "High",
-    mostRecentExamResults: "91%",
-  },
 
-  {
-    id: 7,
-    name: "Dora Newhouse",
-    mostRecentEnrollment: "PPL",
-    group: "PPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "Metrology",
-    examReadiness: "Moderate",
-    mostRecentExamResults: "95%",
-  },
-
-  {
-    id: 8,
-    name: "David Wilson",
-    mostRecentEnrollment: "CPL",
-    group: "CPL Students",
-    overallTheoryCompleted: "91%",
-    weakestArea: "Aerodynamics",
-    examReadiness: "High",
-    mostRecentExamResults: "99%",
-  },
-];
+function mapApiStudent(s, idx) {
+  const name = [s.firstName, s.lastName].filter(Boolean).join(" ") || "Unknown";
+  return {
+    id: s._id || s.id || idx,
+    name,
+  
+    mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
+    group: s.group || "PPL Students",
+    overallTheoryCompleted: s.overallTheoryCompleted || "0%",
+    weakestArea: s.weakestArea || "-",
+    examReadiness: s.examReadiness || "In Progress",
+    mostRecentExamResults: s.mostRecentExamResults || "-",
+  };
+}
 
 export default function StudentDashboard() {
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState(null);
-  const totalStudents = mockStudents.length;
 
-  const getFilteredStudents = () => {
-    let filtered = mockStudents;
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        setLoading(true);
+        setError("");
+        const res = await axios.get(`${API_BASE}/api/students`, {
+          signal: controller.signal,   
+          timeout: 10000,
+        });
+        const data = res.data;
+        const list = Array.isArray(data?.students) ? data.students : [];
+        setStudents(list.map(mapApiStudent));
+      } catch (e) {
+        
+        if (e.name !== "CanceledError" && e.name !== "AbortError") {
+          console.error(e);
+          setError("Failed to load students. Please check the API endpoint.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, []);
+
+
+  const filteredStudents = useMemo(() => {
+    let list = students;
     if (selectedFilter) {
-      filtered = filtered.filter(
-        (student) => student.mostRecentEnrollment === selectedFilter
+      const f = String(selectedFilter).toLowerCase();
+      list = list.filter(
+        (s) => String(s.mostRecentEnrollment).toLowerCase() === f
       );
     }
     if (searchTerm) {
-      filtered = filtered.filter((student) =>
-        student.name.toLowerCase().includes(searchTerm.toLowerCase())
-      );
+      const q = searchTerm.toLowerCase();
+      list = list.filter((s) => String(s.name).toLowerCase().includes(q));
     }
-    return filtered;
-  };
-
-  const filteredStudents = getFilteredStudents();
+    return list;
+  }, [students, selectedFilter, searchTerm]);
 
   return (
     <div className="studentDashboard">
@@ -118,12 +82,16 @@ export default function StudentDashboard() {
         <StudentToolBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
-          totalStudents={totalStudents}
+          totalStudents={students.length}
           selectedFilter={selectedFilter}
           onFilterChange={setSelectedFilter}
           onAddStudent={() => console.log("Add new student")}
         />
-        <StudentListTable students={filteredStudents} />
+        <StudentListTable
+          students={filteredStudents}
+          loading={loading}
+          error={error}
+        />
       </div>
     </div>
   );
