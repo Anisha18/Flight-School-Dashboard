@@ -1,6 +1,8 @@
 import "./App.css";
 import { Routes, Route, Navigate } from "react-router-dom";
 import StudentDashboard from "./pages/studentDashboard";
+import Dashboard from "./pages/dashboard";
+import MediaLibrary from "./pages/mediaLibrary";
 import Sidebar from "./components/Sidebar";
 
 function App() {
@@ -8,7 +10,13 @@ function App() {
     <div className="app-container">
       <Sidebar />
       <main className="main-content">
-        <StudentDashboard />
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/students" element={<StudentDashboard />} />
+          <Route path="/media" element={<MediaLibrary />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>{" "}
       </main>
     </div>
   );
