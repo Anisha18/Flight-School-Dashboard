@@ -1,9 +1,14 @@
 import { useRef, useEffect, useState } from "react";
 import "../css/studentListTable.css";
 
-export default function StudentListTable({ students = [], loading = false, error = "" }) {
+export default function StudentListTable({
+  students = [],
+  loading = false,
+  error = "",
+}) {
   const tableRef = useRef(null);
   const [columnCount, setColumnCount] = useState(7);
+  const [visibleCount, setVisibleCount] = useState(6);
 
   useEffect(() => {
     if (tableRef.current) {
@@ -11,6 +16,10 @@ export default function StudentListTable({ students = [], loading = false, error
       setColumnCount(thCount || 7);
     }
   }, []);
+
+  useEffect(() => {
+    setVisibleCount(6);
+  }, [students]);
 
   const getExamReadinessStyle = (readiness) => {
     switch (String(readiness)) {
@@ -28,6 +37,13 @@ export default function StudentListTable({ students = [], loading = false, error
     }
   };
 
+  const handleViewMore = () => {
+    setVisibleCount((n) => Math.min(n + 10, students.length));
+  };
+
+  const visibleStudents = students.slice(0, visibleCount);
+  const hasMore = visibleCount < students.length;
+
   return (
     <div className="mt-4 bg-white p-6 shadow text-black">
       {loading ? (
@@ -44,16 +60,24 @@ export default function StudentListTable({ students = [], loading = false, error
               <thead>
                 <tr>
                   <th className="table-header text-left py-4">Student</th>
-                  <th className="table-header text-left py-4">Most Recent Enrollment</th>
+                  <th className="table-header text-left py-4">
+                    Most Recent Enrollment
+                  </th>
                   <th className="table-header text-left py-4">Group</th>
-                  <th className="table-header text-left py-4">Overall Theory Completed</th>
+                  <th className="table-header text-left py-4">
+                    Overall Theory Completed
+                  </th>
                   <th className="table-header text-left py-4">Weakest Area</th>
-                  <th className="table-header text-left py-4">Exam Readiness</th>
-                  <th className="table-header text-left py-4">Most Recent Exam Results</th>
+                  <th className="table-header text-left py-4">
+                    Exam Readiness
+                  </th>
+                  <th className="table-header text-left py-4">
+                    Most Recent Exam Results
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {students.map((student) => (
+                {visibleStudents.map((student) => (
                   <tr key={student.id} className="border-b border-gray-200">
                     <td className="py-4">
                       <div className="student-info">
@@ -77,36 +101,53 @@ export default function StudentListTable({ students = [], loading = false, error
                             style={{ width: student.overallTheoryCompleted }}
                           />
                         </div>
-                        <span className="py-4">{student.overallTheoryCompleted}</span>
+                        <span className="py-4">
+                          {student.overallTheoryCompleted}
+                        </span>
                       </div>
                     </td>
                     <td className="py-4">{student.weakestArea}</td>
-                    <td className={`py-4 ${getExamReadinessStyle(student.examReadiness)}`}>
+                    <td
+                      className={`py-4 ${getExamReadinessStyle(
+                        student.examReadiness
+                      )}`}
+                    >
                       {student.examReadiness}
                     </td>
                     <td className="py-4">
-                      <span className="exam-results-badge">{student.mostRecentExamResults}</span>
+                      <span className="exam-results-badge">
+                        {student.mostRecentExamResults}
+                      </span>
                     </td>
                   </tr>
                 ))}
 
                 {students.length === 0 && (
                   <tr>
-                    <td colSpan={columnCount} className="py-8 text-center text-gray-500">
+                    <td
+                      colSpan={columnCount}
+                      className="py-8 text-center text-gray-500"
+                    >
                       No students found.
                     </td>
                   </tr>
                 )}
 
-                <tr>
-                  <td colSpan={columnCount} className="py-4">
-                    <div className="button-container">
-                      <button onClick={() => console.log("Navigate more students")}>
-                        View More Students
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                {hasMore && (
+                  <tr>
+                    <td colSpan={columnCount} className="py-4">
+                      <div className="button-container">
+                        <button
+                          type="button"
+                          onClick={handleViewMore}
+                          aria-label="View more students"
+                        >
+                          View More Students
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

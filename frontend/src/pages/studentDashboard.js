@@ -7,14 +7,24 @@ import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
+function toTitleCase(str = "") {
+  return str
+    .toLowerCase()
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
 
 function mapApiStudent(s, idx) {
-  const name = [s.firstName, s.lastName].filter(Boolean).join(" ") || "Unknown";
+  const first = toTitleCase(s.firstName || "");
+  const last = toTitleCase(s.lastName || "");
+  const name = [first, last].filter(Boolean).join(" ") || "Unknown";
   return {
     id: s._id || s.id || idx,
     name,
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
-    group: s.group || "PPL Students",
+    group: s.group?.name || "PPL Students",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
     weakestArea: s.weakestArea || "-",
     examReadiness: s.examReadiness || "In Progress",
@@ -96,14 +106,12 @@ export default function StudentDashboard() {
           onAddStudent={() => setOpen(true)}
         />
 
-       
         <StudentListTable
           students={filteredStudents}
           loading={loading}
           error={error}
         />
 
-        
         <AddStudent
           visible={open}
           onClose={() => setOpen(false)}
@@ -112,16 +120,18 @@ export default function StudentDashboard() {
             setSuccessOpen(true);
 
             // Refresh student list after adding
-            axios.get(`${API_BASE}/api/students`)
-              .then(res => {
-                const list = Array.isArray(res.data?.students) ? res.data.students : [];
+            axios
+              .get(`${API_BASE}/api/students`)
+              .then((res) => {
+                const list = Array.isArray(res.data?.students)
+                  ? res.data.students
+                  : [];
                 setStudents(list.map(mapApiStudent));
               })
-              .catch(err => console.error(err));
+              .catch((err) => console.error(err));
           }}
         />
 
-      
         {successOpen && (
           <div className="modal-backdrop">
             <div className="success-modal">

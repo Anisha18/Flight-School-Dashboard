@@ -28,6 +28,7 @@ export default function StudentToolBar({
             fontWeight: 700,
             fontSize: "24px",
             lineHeight: "26px",
+            marginTop: "44px",
           }}
         >
           Student Dashboard
@@ -103,7 +104,7 @@ export default function StudentToolBar({
 
         <div
           className="toolbar-section bordered-section hoverable-section"
-          onClick={onAddStudent}   
+          onClick={onAddStudent}   // <-- Add this
           style={{ cursor: "pointer" }}  // optional: show pointer on hover
         >
           <div className="section-content">
