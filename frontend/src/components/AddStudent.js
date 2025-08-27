@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import api from "../api";
+import axios from "axios";
 import "../css/AddStudent.css";
-
+const API_BASE = process.env.REACT_APP_API_BASE;
 export default function AddStudent({ visible, onClose, onSaved }) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -34,8 +34,8 @@ export default function AddStudent({ visible, onClose, onSaved }) {
     const fetchOptions = async () => {
       try {
         const [g, i] = await Promise.all([
-          api.get("/api/groups"),
-          api.get("/api/instructors")
+          await axios.get(`${API_BASE}/api/groups`),
+          await axios.get(`${API_BASE}/api/instructors`)
         ]);
         setGroups(g.data || []);
         setInstructors(i.data || []);
@@ -70,7 +70,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
 
     try {
       const payload = { firstName, lastName, email, dob, groupId, instructorId };
-      await api.post("/api/user", payload);
+      await axios.post(`${API_BASE}/api/user`, payload);
 
       onSaved();
 
