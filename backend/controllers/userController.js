@@ -4,6 +4,7 @@ const Exam = require("../models/examModel");
 const QuestionRecord = require("../models/questionRecordModel");
 const Question = require("../models/questionModel");
 const { validationResult } = require("express-validator");
+const mongoose = require("mongoose"); 
 
 // ---- Create User ----
 exports.createUser = async (req, res) => {
@@ -43,47 +44,67 @@ exports.createUser = async (req, res) => {
 // ---- Helper: Get Weakest Area ----
 async function getWeakestArea(userId) {
   try {
-    // 1. Get last 5 exam records
-    const lastExams = await ExamRecord.find({ user: userId })
-      .sort({ cts: -1 })
-      .limit(5)
-      .lean();
+    const results = await ExamRecord.aggregate([
+      {
+        $match: { "user.$id": new mongoose.Types.ObjectId(userId) }
+      },
+      { $sort: { cts: -1 } },
+      { $limit: 5 },
+      {
+        $lookup: {
+          from: "questionRecord",
+          let: { examId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $eq: ["$examRecord.$id", "$$examId"] },
+                correct: false
+              }
+            },
+            {
+              $lookup: {
+                from: "question",
+                localField: "question.$id",
+                foreignField: "_id",
+                as: "q"
+              }
+            },
+            { $unwind: "$q" },
+            { $unwind: "$q.tags" },
+            {
+              $match: {
+                "q.tags": { $in: ["PERF", "AERO", "HUF", "LAW", "BAK", "NAV", "MET"] }
+              }
+            },
+            {
+              $group: {
+                _id: "$q.tags",
+                wrongCount: { $sum: 1 }
+              }
+            }
+          ],
+          as: "wrongByTag"
+        }
+      },
+      { $unwind: "$wrongByTag" },
+      {
+        $group: {
+          _id: "$wrongByTag._id",
+          totalWrong: { $sum: "$wrongByTag.wrongCount" }
+        }
+      },
+      { $sort: { totalWrong: -1 } },
+      { $limit: 1 } // only weakest subject
+    ]);
 
-    if (!lastExams.length) return "-";
-    console.log(`User ${userId}: no exams`);
-
-    const examIds = lastExams.map(e => e._id);
-
-    // 2. Find wrong answers from those exams
-    const wrongAnswers = await QuestionRecord.find({
-      examRecord: { $in: examIds },
-      correct: false
-    })
-      .populate("question", "tags")
-      .lean();
-
-    if (!wrongAnswers.length) return "-";
-    console.log(`User ${userId}: no wrong answers`);
-
-    // 3. Count wrong tags
-    const counts = {};
-    wrongAnswers.forEach(r => {
-      (r.question?.tags || []).forEach(tag => {
-        counts[tag] = (counts[tag] || 0) + 1;
-      });
-    });
-
-    if (!Object.keys(counts).length) return "-";
-    console.log(`User ${userId}: weakest area counts`, counts);
-
-    // 4. Pick subject with highest wrong count
-    return Object.keys(counts).reduce((a, b) =>
-      counts[a] >= counts[b] ? a : b
-    );
+    if (results.length > 0) {
+      return results[0]._id; // e.g. "AERO"
+    } else {
+      return "-";
+    }
   } catch (err) {
-    console.error("Error calculating weakest area:", err);
+    console.error("Error in getWeakestArea:", err);
     return "-";
-    
   }
 }
 
