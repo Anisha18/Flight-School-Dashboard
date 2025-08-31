@@ -109,6 +109,7 @@ async function getWeakestArea(userId) {
 }
 
 // ---- List Students ----
+// ---- List Students ----
 exports.listStudents = async (req, res, next) => {
   try {
     // ----------------------------
@@ -283,17 +284,64 @@ exports.listStudents = async (req, res, next) => {
     ]);
 
     // ----------------------------
-    // 3. Merge results (add Weakest Area)
+    // 3. Most Recent Enrollment Pipeline
+    // ----------------------------
+    const recentEnrollment = await User.aggregate([
+      {
+        $lookup: {
+          from: "enrollment",
+          let: { userId: "$_id" },
+          pipeline: [
+            { $match: { $expr: { $eq: ["$user.$id", "$$userId"] } } },
+            { $sort: { createdDate: -1 } }, // most recent enrollment
+            { $limit: 1 },
+            {
+              $lookup: {
+                from: "course",
+                localField: "course.$id",
+                foreignField: "_id",
+                as: "courseDetails"
+              }
+            },
+            { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
+            {
+              $project: {
+                shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] }
+              }
+            }
+          ],
+          as: "mostRecentEnrollment"
+        }
+      },
+      {
+        $addFields: {
+          mostRecentEnrollment: {
+            $cond: [
+              { $gt: [{ $size: "$mostRecentEnrollment" }, 0] },
+              { $arrayElemAt: ["$mostRecentEnrollment.shortTitle", 0] },
+              "-"
+            ]
+          }
+        }
+      },
+      { $project: { _id: 0, userId: "$_id", mostRecentEnrollment: 1 } }
+    ]);
+
+    // ----------------------------
+    // 4. Merge results (add Weakest Area + Enrollment)
     // ----------------------------
     const examMap = new Map(examResults.map((e) => [e.userId.toString(), e]));
+    const enrollMap = new Map(recentEnrollment.map((e) => [e.userId.toString(), e]));
 
     const students = await Promise.all(
       overallTheory.map(async (s) => {
         const exam = examMap.get(s.userId.toString()) || {};
+        const enroll = enrollMap.get(s.userId.toString()) || {};
         const weakestArea = await getWeakestArea(s.userId);
 
         return {
           ...s,
+          mostRecentEnrollment: enroll.mostRecentEnrollment || "-",
           mostRecentExamResults: exam.mostRecentExamResults || "-",
           examReadiness: exam.examReadiness || "Low",
           weakestArea
