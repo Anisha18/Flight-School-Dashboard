@@ -195,15 +195,34 @@ exports.listStudents = async (req, res, next) => {
         }
       },
       {
+        $lookup: {
+          from: "groups",
+          localField: "group",
+          foreignField: "_id",
+          as: "groupDetails",
+        },
+      },
+      {
+        $addFields: {
+          groupName: {
+            $cond: [
+              { $gt: [{ $size: "$groupDetails" }, 0] },
+              { $arrayElemAt: ["$groupDetails.name", 0] },
+              "-",
+            ],
+          },
+        },
+      },
+      {
         $project: {
           _id: 0,
           userId: "$_id",
           firstName: 1,
           lastName: 1,
-          group: 1,
-          overallTheoryCompleted: 1
-        }
-      }
+          group: "$groupName",
+          overallTheoryCompleted: 1,
+        },
+      },
     ]);
 
     // ----------------------------

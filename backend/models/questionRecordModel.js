@@ -8,6 +8,6 @@ const questionRecordSchema = new Schema({
   answers: [String],
   cts: { type: Date, default: Date.now },
   uts: { type: Date, default: Date.now }
-});
+},{collection: "questionRecord"});
 
 module.exports = mongoose.model("QuestionRecord", questionRecordSchema);
