@@ -288,11 +288,12 @@ exports.listStudents = async (req, res, next) => {
               in: {
                 $switch: {
                   branches: [
-                    { case: { $eq: ["$$percentages", []] }, then: "Low" },
+                    { case: { $eq: ["$$percentages", []] }, then: "-" }, //no exam records
                     { case: { $gte: [{ $avg: "$$percentages" }, 80] }, then: "High" },
-                    { case: { $gte: [{ $avg: "$$percentages" }, 70] }, then: "Moderate" }
+                    { case: { $gte: [{ $avg: "$$percentages" }, 70] }, then: "Moderate" },
+                    { case: { $lt: [{ $avg: "$$percentages" }, 70] }, then: "Low" }
                   ],
-                  default: "Low"
+                  default: "-"
                 }
               }
             }

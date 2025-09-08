@@ -27,7 +27,7 @@ function mapApiStudent(s, idx) {
     group: s.group || "-",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
     weakestArea: s.weakestArea || "-",
-    examReadiness: s.examReadiness || "In Progress",
+    examReadiness: s.examReadiness || "-",
     mostRecentExamResults: s.mostRecentExamResults || "-",
   };
 }
