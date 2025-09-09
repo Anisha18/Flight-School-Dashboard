@@ -23,19 +23,17 @@ export default function StudentListTable({
 
   const getExamReadinessStyle = (readiness) => {
     switch (String(readiness)) {
-      case "Ready":
       case "High":
         return "text-green-600 font-semibold";
-      case "In Progress":
       case "Moderate":
         return "text-yellow-600 font-semibold";
-      case "Needs Review":
       case "Low":
         return "text-red-600 font-semibold";
       default:
         return "text-gray-600";
     }
   };
+
 
   const handleViewMore = () => {
     setVisibleCount((n) => Math.min(n + 10, students.length));
