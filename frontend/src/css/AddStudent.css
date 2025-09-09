@@ -124,9 +124,13 @@ h2 {
   margin-top: 20px;
 }
 
+.combo {
+  position: relative;
+}
+
 .suggestion-list {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
   background: white;
@@ -150,4 +154,9 @@ h2 {
 
 .suggestion-list li:hover {
   background: #f1f5f9;
+}
+
+.suggestion-list li.empty {
+  color: #64748b;
+  cursor: default;
 }
