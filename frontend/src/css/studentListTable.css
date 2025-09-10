@@ -108,8 +108,21 @@
 
 .student-name {
   font-weight: 400;
-  text-decoration: underline;
+  font-size: 16px;
+
   text-underline-offset: 4px;
+}
+
+.student-name.clickable {
+  cursor: pointer;
+
+  transition: color 0.2s ease;
+}
+
+.student-name.clickable:hover {
+  color: #1271ff;
+  text-decoration-color: #1271ff;
+  text-decoration: underline;
 }
 
 .button-container {

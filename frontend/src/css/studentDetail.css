@@ -1,0 +1,73 @@
+.bar-container {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+  padding-bottom: 16px;
+}
+
+.bar-section {
+  flex: 1 auto;
+  min-width: 0;
+}
+
+.bordered-section {
+  border: 1.5px solid #1271ff;
+  border-radius: 20px;
+  padding: 20px 20px;
+  background-color: white;
+  /* height: 100px; */
+  display: flex;
+  align-items: top;
+}
+
+.section-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  min-width: 120px;
+}
+
+.section-label {
+  font-family: "Montserrat", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: black;
+  text-align: left;
+}
+
+.section-value {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  color: rgb(0, 0, 0);
+  text-align: center;
+}
+
+.student-detail {
+  padding: 2rem;
+  background-color: #f8fafc;
+  min-height: 100vh;
+  color: #1a202c;
+}
+
+.back-button {
+  background-color: white;
+  color: black;
+  border: 1.5px;
+  padding: 6px;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* transition: background-color 0.2s ease; */
+}
+
+.back-button:hover {
+  color: #1271ff;
+  transform: translateY(3px) scale(0.98);
+}

@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "../css/studentListTable.css";
 
 export default function StudentListTable({
@@ -7,6 +8,7 @@ export default function StudentListTable({
   error = "",
 }) {
   const tableRef = useRef(null);
+  const navigate = useNavigate();
   const [columnCount, setColumnCount] = useState(7);
   const [visibleCount, setVisibleCount] = useState(6);
 
@@ -37,6 +39,10 @@ export default function StudentListTable({
 
   const handleViewMore = () => {
     setVisibleCount((n) => Math.min(n + 10, students.length));
+  };
+
+  const handleStudentClick = (studentId) => {
+    navigate(`/students/${studentId}`);
   };
 
   const visibleStudents = students.slice(0, visibleCount);
@@ -86,7 +92,13 @@ export default function StudentListTable({
                             .join("")
                             .toUpperCase()}
                         </div>
-                        <span className="student-name">{student.name}</span>
+                        <span 
+                          className="student-name clickable"
+                          onClick={() => handleStudentClick(student.id)}
+                          title="Click to view student details"
+                        >
+                          {student.name}
+                        </span>
                       </div>
                     </td>
                     <td className="py-4">{student.mostRecentEnrollment}</td>
