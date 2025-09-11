@@ -16,21 +16,23 @@ function toTitleCase(str = "") {
     .join(" ");
 }
 
-function mapApiStudent(s, idx) {
+function mapApiStudent(s) {
   const first = toTitleCase(s.firstName || "");
   const last = toTitleCase(s.lastName || "");
   const name = [first, last].filter(Boolean).join(" ") || "Unknown";
+
   return {
-    id: s._id || s.id || idx,
+    id: s.userId || s._id, 
     name,
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
     group: s.group || "-",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
     weakestArea: s.weakestArea || "-",
-    examReadiness: s.examReadiness || "In Progress",
+    examReadiness: s.examReadiness || "-",
     mostRecentExamResults: s.mostRecentExamResults || "-",
   };
 }
+
 
 export default function StudentDashboard() {
   const [students, setStudents] = useState([]);
@@ -40,7 +42,7 @@ export default function StudentDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState(null);
 
-  // ✅ Modal states
+  
   const [open, setOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
 
@@ -74,6 +76,7 @@ export default function StudentDashboard() {
     return () => controller.abort();
   }, []);
 
+  
   // Filtered + searched students
   const filteredStudents = useMemo(() => {
     let list = students;
@@ -96,7 +99,7 @@ export default function StudentDashboard() {
   return (
     <div className="studentDashboard">
       <div className="mainContent">
-        {/* Toolbar */}
+        
         <StudentToolBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -119,7 +122,7 @@ export default function StudentDashboard() {
             setOpen(false);
             setSuccessOpen(true);
 
-            // Refresh student list after adding
+           
             axios
               .get(`${API_BASE}/api/students`)
               .then((res) => {

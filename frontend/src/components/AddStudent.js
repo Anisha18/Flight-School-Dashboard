@@ -9,6 +9,9 @@ export default function AddStudent({ visible, onClose, onSaved }) {
   const [dob, setDob] = useState("");
   const [groupId, setGroupId] = useState("");
   const [instructorId, setInstructorId] = useState("");
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [instrOpen, setInstrOpen] = useState(false);
+
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -115,25 +118,45 @@ export default function AddStudent({ visible, onClose, onSaved }) {
         </div>
 
         {/* Group Dropdown */}
-        <div className="field" style={{ position: "relative" }}>
-          <label className="label">Assign to Group</label>
-          <input 
-            className="input" 
-            placeholder="Select or start typing..." 
-            value={groupSearch} 
-            onFocus={() => setFilteredGroups(groups)}
+        <div className="field">
+        <label className="label">Assign to Group</label>
+
+        <div className="combo">
+          <input
+            className="input"
+            placeholder="Select or start typing..."
+            value={groupSearch}
+            onFocus={() => { setFilteredGroups(groups); setGroupOpen(true); }}
+            onBlur={() => setTimeout(() => setGroupOpen(false), 150)}
             onChange={e => {
               const value = e.target.value;
               setGroupSearch(value);
-              setGroupId("");
-              setFilteredGroups(groups.filter(g => g.name.toLowerCase().includes(value.toLowerCase())));
-            }} 
+              setGroupId("");                 // nothing selected while typing
+              setGroupOpen(true);
+              setFilteredGroups(
+                groups.filter(g => g.name.toLowerCase().includes(value.toLowerCase()))
+              );
+            }}
           />
-          {errors.groupId && <div className="error">{errors.groupId}</div>}
-          {filteredGroups.length > 0 && (
+
+          {groupOpen && groupSearch && !groupId && filteredGroups.length === 0 && (
+            <ul className="suggestion-list">
+              <li className="empty">No results found</li>
+            </ul>
+          )}
+
+          {groupOpen && filteredGroups.length > 0 && (
             <ul className="suggestion-list">
               {filteredGroups.map(g => (
-                <li key={g._id} onClick={() => { setGroupId(g._id); setGroupSearch(g.name); setFilteredGroups([]); }}>
+                <li
+                  key={g._id}
+                  onMouseDown={() => {
+                    setGroupId(g._id);
+                    setGroupSearch(g.name);
+                    setFilteredGroups([]);
+                    setGroupOpen(false);
+                  }}
+                >
                   {g.name}
                 </li>
               ))}
@@ -141,32 +164,61 @@ export default function AddStudent({ visible, onClose, onSaved }) {
           )}
         </div>
 
+        {errors.groupId && <div className="error">{errors.groupId}</div>}
+      </div>
+
         {/* Instructor Dropdown */}
-        <div className="field" style={{ position: "relative" }}>
-          <label className="label">Assign to Instructor</label>
-          <input 
-            className="input" 
-            placeholder="Select or start typing..." 
-            value={instructorSearch} 
-            onFocus={() => setFilteredInstructors(instructors)}
+        <div className="field">
+        <label className="label">Assign to Instructor</label>
+
+        <div className="combo">
+          <input
+            className="input"
+            placeholder="Select or start typing..."
+            value={instructorSearch}
+            onFocus={() => { setFilteredInstructors(instructors); setInstrOpen(true); }}
+            onBlur={() => setTimeout(() => setInstrOpen(false), 150)}
             onChange={e => {
               const value = e.target.value;
               setInstructorSearch(value);
-              setInstructorId("");
-              setFilteredInstructors(instructors.filter(i => `${i.firstName} ${i.lastName}`.toLowerCase().includes(value.toLowerCase())));
-            }} 
+              setInstructorId("");            // nothing selected while typing
+              setInstrOpen(true);
+              setFilteredInstructors(
+                instructors.filter(i =>
+                  `${i.firstName} ${i.lastName}`.toLowerCase().includes(value.toLowerCase())
+                )
+              );
+            }}
           />
-          {errors.instructorId && <div className="error">{errors.instructorId}</div>}
-          {filteredInstructors.length > 0 && (
+
+          {instrOpen && instructorSearch && !instructorId && filteredInstructors.length === 0 && (
+            <ul className="suggestion-list">
+              <li className="empty">No results found</li>
+            </ul>
+          )}
+
+          {instrOpen && filteredInstructors.length > 0 && (
             <ul className="suggestion-list">
               {filteredInstructors.map(i => (
-                <li key={i._id} onClick={() => { setInstructorId(i._id); setInstructorSearch(`${i.firstName} ${i.lastName}`); setFilteredInstructors([]); }}>
+                <li
+                  key={i._id}
+                  onMouseDown={() => {
+                    setInstructorId(i._id);
+                    setInstructorSearch(`${i.firstName} ${i.lastName}`);
+                    setFilteredInstructors([]);
+                    setInstrOpen(false);
+                  }}
+                >
                   {i.firstName} {i.lastName}
                 </li>
               ))}
             </ul>
           )}
         </div>
+
+        {errors.instructorId && <div className="error">{errors.instructorId}</div>}
+      </div>
+
 
         <div className="actions">
           <button className="btn btn-outline" onClick={onClose}>Cancel</button>

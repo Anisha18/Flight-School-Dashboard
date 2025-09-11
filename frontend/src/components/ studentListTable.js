@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "../css/studentListTable.css";
 
 export default function StudentListTable({
@@ -7,6 +8,7 @@ export default function StudentListTable({
   error = "",
 }) {
   const tableRef = useRef(null);
+  const navigate = useNavigate();
   const [columnCount, setColumnCount] = useState(7);
   const [visibleCount, setVisibleCount] = useState(6);
 
@@ -34,12 +36,21 @@ export default function StudentListTable({
     }
   };
 
-
   const handleViewMore = () => {
     setVisibleCount((n) => Math.min(n + 10, students.length));
   };
 
-  const visibleStudents = students.slice(0, visibleCount);
+  const handleStudentClick = (studentId) => {
+    navigate(`/students/${studentId}`);
+  };
+
+  // normalize students so we always have id + name
+  const visibleStudents = students.slice(0, visibleCount).map((s) => ({
+    ...s,
+    id: s.userId || s._id || s.id, // ✅ ensure we always pass MongoDB ObjectId
+    name: s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
+  }));
+
   const hasMore = visibleCount < students.length;
 
   return (
@@ -86,7 +97,13 @@ export default function StudentListTable({
                             .join("")
                             .toUpperCase()}
                         </div>
-                        <span className="student-name">{student.name}</span>
+                        <span
+                          className="student-name clickable"
+                          onClick={() => handleStudentClick(student.id)}
+                          title="Click to view student details"
+                        >
+                          {student.name}
+                        </span>
                       </div>
                     </td>
                     <td className="py-4">{student.mostRecentEnrollment}</td>
