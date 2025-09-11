@@ -4,6 +4,7 @@ const Exam = require("../models/examModel");
 const QuestionRecord = require("../models/questionRecordModel");
 const Question = require("../models/questionModel");
 const { validationResult } = require("express-validator");
+const mongoose = require("mongoose"); 
 
 // ---- Create User ----
 exports.createUser = async (req, res) => {
@@ -43,50 +44,71 @@ exports.createUser = async (req, res) => {
 // ---- Helper: Get Weakest Area ----
 async function getWeakestArea(userId) {
   try {
-    // 1. Get last 5 exam records
-    const lastExams = await ExamRecord.find({ user: userId })
-      .sort({ cts: -1 })
-      .limit(5)
-      .lean();
+    const results = await ExamRecord.aggregate([
+      {
+        $match: { "user.$id": new mongoose.Types.ObjectId(userId) }
+      },
+      { $sort: { cts: -1 } },
+      { $limit: 5 },
+      {
+        $lookup: {
+          from: "questionRecord",
+          let: { examId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $eq: ["$examRecord.$id", "$$examId"] },
+                correct: false
+              }
+            },
+            {
+              $lookup: {
+                from: "question",
+                localField: "question.$id",
+                foreignField: "_id",
+                as: "q"
+              }
+            },
+            { $unwind: "$q" },
+            { $unwind: "$q.tags" },
+            {
+              $match: {
+                "q.tags": { $in: ["PERF", "AERO", "HUF", "LAW", "BAK", "NAV", "MET"] }
+              }
+            },
+            {
+              $group: {
+                _id: "$q.tags",
+                wrongCount: { $sum: 1 }
+              }
+            }
+          ],
+          as: "wrongByTag"
+        }
+      },
+      { $unwind: "$wrongByTag" },
+      {
+        $group: {
+          _id: "$wrongByTag._id",
+          totalWrong: { $sum: "$wrongByTag.wrongCount" }
+        }
+      },
+      { $sort: { totalWrong: -1 } },
+      { $limit: 1 } // only weakest subject
+    ]);
 
-    if (!lastExams.length) return "-";
-    console.log(`User ${userId}: no exams`);
-
-    const examIds = lastExams.map(e => e._id);
-
-    // 2. Find wrong answers from those exams
-    const wrongAnswers = await QuestionRecord.find({
-      examRecord: { $in: examIds },
-      correct: false
-    })
-      .populate("question", "tags")
-      .lean();
-
-    if (!wrongAnswers.length) return "-";
-    console.log(`User ${userId}: no wrong answers`);
-
-    // 3. Count wrong tags
-    const counts = {};
-    wrongAnswers.forEach(r => {
-      (r.question?.tags || []).forEach(tag => {
-        counts[tag] = (counts[tag] || 0) + 1;
-      });
-    });
-
-    if (!Object.keys(counts).length) return "-";
-    console.log(`User ${userId}: weakest area counts`, counts);
-
-    // 4. Pick subject with highest wrong count
-    return Object.keys(counts).reduce((a, b) =>
-      counts[a] >= counts[b] ? a : b
-    );
+    if (results.length > 0) {
+      return results[0]._id; // e.g. "AERO"
+    } else {
+      return "-";
+    }
   } catch (err) {
-    console.error("Error calculating weakest area:", err);
+    console.error("Error in getWeakestArea:", err);
     return "-";
-    
   }
 }
 
+// ---- List Students ----
 // ---- List Students ----
 exports.listStudents = async (req, res, next) => {
   try {
@@ -173,15 +195,34 @@ exports.listStudents = async (req, res, next) => {
         }
       },
       {
+        $lookup: {
+          from: "groups",
+          localField: "group",
+          foreignField: "_id",
+          as: "groupDetails",
+        },
+      },
+      {
+        $addFields: {
+          groupName: {
+            $cond: [
+              { $gt: [{ $size: "$groupDetails" }, 0] },
+              { $arrayElemAt: ["$groupDetails.name", 0] },
+              "-",
+            ],
+          },
+        },
+      },
+      {
         $project: {
           _id: 0,
           userId: "$_id",
           firstName: 1,
           lastName: 1,
-          group: 1,
-          overallTheoryCompleted: 1
-        }
-      }
+          group: "$groupName",
+          overallTheoryCompleted: 1,
+        },
+      },
     ]);
 
     // ----------------------------
@@ -262,17 +303,64 @@ exports.listStudents = async (req, res, next) => {
     ]);
 
     // ----------------------------
-    // 3. Merge results (add Weakest Area)
+    // 3. Most Recent Enrollment Pipeline
+    // ----------------------------
+    const recentEnrollment = await User.aggregate([
+      {
+        $lookup: {
+          from: "enrollment",
+          let: { userId: "$_id" },
+          pipeline: [
+            { $match: { $expr: { $eq: ["$user.$id", "$$userId"] } } },
+            { $sort: { createdDate: -1 } }, // most recent enrollment
+            { $limit: 1 },
+            {
+              $lookup: {
+                from: "course",
+                localField: "course.$id",
+                foreignField: "_id",
+                as: "courseDetails"
+              }
+            },
+            { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
+            {
+              $project: {
+                shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] }
+              }
+            }
+          ],
+          as: "mostRecentEnrollment"
+        }
+      },
+      {
+        $addFields: {
+          mostRecentEnrollment: {
+            $cond: [
+              { $gt: [{ $size: "$mostRecentEnrollment" }, 0] },
+              { $arrayElemAt: ["$mostRecentEnrollment.shortTitle", 0] },
+              "-"
+            ]
+          }
+        }
+      },
+      { $project: { _id: 0, userId: "$_id", mostRecentEnrollment: 1 } }
+    ]);
+
+    // ----------------------------
+    // 4. Merge results (add Weakest Area + Enrollment)
     // ----------------------------
     const examMap = new Map(examResults.map((e) => [e.userId.toString(), e]));
+    const enrollMap = new Map(recentEnrollment.map((e) => [e.userId.toString(), e]));
 
     const students = await Promise.all(
       overallTheory.map(async (s) => {
         const exam = examMap.get(s.userId.toString()) || {};
+        const enroll = enrollMap.get(s.userId.toString()) || {};
         const weakestArea = await getWeakestArea(s.userId);
 
         return {
           ...s,
+          mostRecentEnrollment: enroll.mostRecentEnrollment || "-",
           mostRecentExamResults: exam.mostRecentExamResults || "-",
           examReadiness: exam.examReadiness || "Low",
           weakestArea

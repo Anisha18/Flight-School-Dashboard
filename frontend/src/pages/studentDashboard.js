@@ -24,7 +24,7 @@ function mapApiStudent(s, idx) {
     id: s._id || s.id || idx,
     name,
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
-    group: s.group?.name || "PPL Students",
+    group: s.group || "-",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
     weakestArea: s.weakestArea || "-",
     examReadiness: s.examReadiness || "In Progress",
