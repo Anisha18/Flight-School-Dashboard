@@ -36,7 +36,6 @@ export default function StudentListTable({
     }
   };
 
-
   const handleViewMore = () => {
     setVisibleCount((n) => Math.min(n + 10, students.length));
   };
@@ -45,7 +44,13 @@ export default function StudentListTable({
     navigate(`/students/${studentId}`);
   };
 
-  const visibleStudents = students.slice(0, visibleCount);
+  // normalize students so we always have id + name
+  const visibleStudents = students.slice(0, visibleCount).map((s) => ({
+    ...s,
+    id: s.userId || s._id || s.id, // ✅ ensure we always pass MongoDB ObjectId
+    name: s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
+  }));
+
   const hasMore = visibleCount < students.length;
 
   return (
@@ -92,7 +97,7 @@ export default function StudentListTable({
                             .join("")
                             .toUpperCase()}
                         </div>
-                        <span 
+                        <span
                           className="student-name clickable"
                           onClick={() => handleStudentClick(student.id)}
                           title="Click to view student details"

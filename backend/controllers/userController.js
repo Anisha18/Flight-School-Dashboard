@@ -4,7 +4,9 @@ const Exam = require("../models/examModel");
 const QuestionRecord = require("../models/questionRecordModel");
 const Question = require("../models/questionModel");
 const { validationResult } = require("express-validator");
-const mongoose = require("mongoose"); 
+const Enrollment = require("../models/enrolmentModel");
+const mongoose = require("mongoose");
+const Module = require("../models/moduleModel")
 
 // ---- Create User ----
 exports.createUser = async (req, res) => {
@@ -337,7 +339,7 @@ exports.listStudents = async (req, res, next) => {
         $addFields: {
           mostRecentEnrollment: {
             $cond: [
-              { $gt: [{ $size: "$mostRecentEnrollment" }, 0] },
+              { $gt: [{ $size: { $ifNull: ["$mostRecentEnrollment", []] } }, 0] },
               { $arrayElemAt: ["$mostRecentEnrollment.shortTitle", 0] },
               "-"
             ]
@@ -372,5 +374,279 @@ exports.listStudents = async (req, res, next) => {
     res.json({ total: students.length, students });
   } catch (err) {
     next(err);
+  }
+
+};
+
+exports.getStudentById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const objectId = new mongoose.Types.ObjectId(id);
+
+    // --- Basic info ---
+    const user = await User.findById(objectId).lean();
+    if (!user) return res.status(404).json({ message: "Student not found" });
+
+    // --- Subject mapping ---
+    const subject_mapping = {
+      "Aerodynamics": "AERO",
+      "Duc's Version of Aerodynamics": "AERO",
+      "Human Factors": "HUF",
+      "Dupe of Human Factors": "HUF",
+      "Performance": "PERF",
+      "Navigation": "NAV",
+      "Meteorology": "MET",
+      "Law": "LAW",
+      "Basic Aeronautical Knowledge": "BAK",
+      "Aircraft General Knowledge": "AGK",
+      "Radio Telephony": "COM",
+      "Flight Planning": "FPL"
+    };
+
+    // --- Enrollments ---
+    const enrollments = await Enrollment.aggregate([
+      { $match: { "user.$id": objectId } },
+      {
+        $lookup: {
+          from: "course",
+          localField: "course.$id",
+          foreignField: "_id",
+          as: "courseDetails"
+        }
+      },
+      { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: "module",
+          localField: "courseDetails.modules.$id",
+          foreignField: "_id",
+          as: "modules"
+        }
+      },
+      {
+        $project: {
+          enrollmentId: "$_id",
+          course: { $ifNull: ["$courseDetails.shortTitle", "-"] },
+          createdDate: 1,
+          completedLessons: 1,
+          modules: {
+            $map: {
+              input: "$modules",
+              as: "mod",
+              in: {
+                title: "$$mod.title",
+                code: "$$mod.code",
+                lessonIds: "$$mod.lessons.$id",
+                totalLessons: { $size: { $ifNull: ["$$mod.lessons", []] } }
+              }
+            }
+          }
+        }
+      }
+    ]);
+
+    // --- Exams with course linkage ---
+    const exams = await ExamRecord.aggregate([
+      { $match: { "user.$id": objectId } },
+      {
+        $lookup: {
+          from: "exam",
+          localField: "exam.$id",
+          foreignField: "_id",
+          as: "examDetails"
+        }
+      },
+      { $unwind: "$examDetails" },
+      {
+        $lookup: {
+          from: "course",
+          localField: "examDetails.course.$id",
+          foreignField: "_id",
+          as: "courseDetails"
+        }
+      },
+      { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          correctAnswers: 1,
+          totalQuestions: { $size: { $ifNull: ["$examDetails.questions", []] } },
+          course: {
+            $cond: [
+              { $gt: [{ $size: { $ifNull: ["$courseDetails", []] } }, 0] }, // FIX 1
+              "$courseDetails.shortTitle",
+              { $arrayElemAt: ["$examDetails.tags", 0] }
+            ]
+          }
+        }
+      }
+    ]);
+
+    // --- Build response ---
+    const theoryProgress = [];
+    const subjectBreakdowns = [];
+    const allSubjectsInvolvedSet = new Set();
+
+    for (const enr of enrollments) {
+      const completedLessons = (enr.completedLessons || []).map((c) =>
+        c.toString()
+      );
+
+      // Normalize subjects
+      const courseSubjects = [
+        ...new Set(
+          enr.modules.map(
+            (m) => subject_mapping[m.title] || m.code || m.title
+          )
+        )
+      ];
+
+      // Track global subjects
+      courseSubjects.forEach((s) => allSubjectsInvolvedSet.add(s));
+
+      // Per-subject totals
+      const subjectTotals = {};
+      enr.modules.forEach((mod) => {
+        const code = subject_mapping[mod.title] || mod.code || mod.title;
+        if (!subjectTotals[code]) {
+          subjectTotals[code] = { total: 0, completed: 0 };
+        }
+        subjectTotals[code].total += mod.totalLessons || 0;
+        subjectTotals[code].completed += completedLessons.filter((cl) =>
+          mod.lessonIds.map((x) => x.toString()).includes(cl)
+        ).length;
+      });
+
+      // Per-subject %
+      const modules = courseSubjects.map((code) => {
+        const data = subjectTotals[code] || { total: 0, completed: 0 };
+        return {
+          subject: code,
+          percentage:
+            data.total > 0
+              ? Math.round((data.completed / data.total) * 100)
+              : 0
+        };
+      });
+
+      // Overall %
+      const totalLessons = Object.values(subjectTotals).reduce(
+        (sum, s) => sum + s.total,
+        0
+      );
+      const totalCompleted = Object.values(subjectTotals).reduce(
+        (sum, s) => sum + s.completed,
+        0
+      );
+      const overall =
+        totalLessons > 0
+          ? `${Math.round((totalCompleted / totalLessons) * 100)}%`
+          : "0%";
+
+      theoryProgress.push({
+        enrollmentId: enr.enrollmentId,
+        course: enr.course,
+        createdDate: enr.createdDate,
+        modules,
+        overall,
+        subjects: courseSubjects
+      });
+
+      // Exam performance per subject
+      let breakdown = [];
+      if (courseSubjects.length > 0) {
+        const subjectAgg = await QuestionRecord.aggregate([
+          { $match: { "examRecord.$id": { $in: exams.map((e) => e._id) } } },
+          {
+            $lookup: {
+              from: "question",
+              localField: "question.$id",
+              foreignField: "_id",
+              as: "q"
+            }
+          },
+          { $unwind: "$q" },
+          { $unwind: "$q.tags" },
+          { $match: { "q.tags": { $in: courseSubjects } } },
+          {
+            $group: {
+              _id: "$q.tags",
+              total: { $sum: 1 },
+              correct: { $sum: { $cond: ["$correct", 1, 0] } }
+            }
+          },
+          {
+            $project: {
+              subject: "$_id",
+              percentage: {
+                $cond: [
+                  { $gt: ["$total", 0] },
+                  {
+                    $round: [
+                      { $multiply: [{ $divide: ["$correct", "$total"] }, 100] },
+                      0
+                    ]
+                  },
+                  0
+                ]
+              }
+            }
+          }
+        ]);
+
+        breakdown = courseSubjects.map((code) => {
+          const found = subjectAgg.find((s) => s.subject === code);
+          return { subject: code, percentage: found ? found.percentage : 0 };
+        });
+      }
+
+      subjectBreakdowns.push({
+        enrollmentId: enr.enrollmentId,
+        course: enr.course,
+        breakdown
+      });
+    }
+
+    // --- Course exam results (trend + most recent per course) ---
+    const courseExamResults = {};
+    for (const e of exams) {
+      const course = e.course || "-";
+      const percentage = e.totalQuestions
+        ? Math.round((e.correctAnswers / e.totalQuestions) * 100)
+        : 0;
+
+      if (!courseExamResults[course]) {
+        courseExamResults[course] = {
+          examHistoryTrend: [],
+          mostRecentExamResult: null
+        };
+      }
+      courseExamResults[course].examHistoryTrend.push(percentage);
+      courseExamResults[course].mostRecentExamResult = percentage;
+    }
+
+    // Reverse each course trend (oldest → newest)
+    for (const course in courseExamResults) {
+      courseExamResults[course].examHistoryTrend.reverse();
+    }
+
+    // --- Final response ---
+    res.json({
+      id: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      status: user.enabled ? "Active" : "Inactive",
+      theoryProgress,
+      enrolledDate: theoryProgress.length > 0 ? theoryProgress[0].createdDate : null,
+      subjectBreakdowns,
+      subjectsInvolved: [...allSubjectsInvolvedSet],
+      courseExamResults
+    });
+  } catch (err) {
+    console.error("Error in getStudentById:", err);
+    res.status(500).json({
+      message: "Internal server error",
+      error: err.message
+    });
   }
 };
