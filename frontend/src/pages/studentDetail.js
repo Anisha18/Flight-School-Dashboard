@@ -54,9 +54,12 @@ export default function StudentDetail() {
     fetchStudent();
   }, [id]);
 
-  if (loading) return <div className="student-detail-container">Loading...</div>;
-  if (error) return <div className="student-detail-container text-red-500">{error}</div>;
-  if (!student) return <div className="student-detail-container">No student found.</div>;
+  if (loading)
+    return <div className="student-detail-container">Loading...</div>;
+  if (error)
+    return <div className="student-detail-container text-red-500">{error}</div>;
+  if (!student)
+    return <div className="student-detail-container">No student found.</div>;
 
   const currentCourse = student.theoryProgress.find(
     (c) => c.course === activeCourse
@@ -104,7 +107,15 @@ export default function StudentDetail() {
         style={{ display: "flex", gap: "16px", alignItems: "stretch" }}
       >
         {/* Left column */}
-        <div className="column" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div
+          className="column"
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
           {/* Student info */}
           <div className="bar-section bordered-section">
             <div className="section-content">
@@ -138,7 +149,6 @@ export default function StudentDetail() {
             </div>
           </div>
 
-         
           <div className="bar-section bordered-section">
             <div className="section-content">
               <span className="section-label" style={{ fontWeight: "Bold" }}>
@@ -151,9 +161,15 @@ export default function StudentDetail() {
           </div>
         </div>
 
-       
-        <div className="column" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "12px" }}>
-         
+        <div
+          className="column"
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
           <div className="bar-section bordered-section" style={{ flex: 1 }}>
             <div className="section-content">
               <span className="section-label" style={{ fontWeight: "Bold" }}>
@@ -177,8 +193,15 @@ export default function StudentDetail() {
           </div>
         </div>
 
-        
-        <div className="column" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div
+          className="column"
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
           <div className="bar-section bordered-section" style={{ flex: 1 }}>
             <div className="section-content">
               <span
@@ -188,8 +211,9 @@ export default function StudentDetail() {
                 Learning Progress
               </span>
 
-          
-              <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+              <div
+                style={{ display: "flex", gap: "8px", marginBottom: "12px" }}
+              >
                 {student.theoryProgress?.map((enr) => (
                   <button
                     key={enr.enrollmentId}
@@ -201,7 +225,8 @@ export default function StudentDetail() {
                       backgroundColor:
                         activeCourse === enr.course ? "#1271ff" : "#f3f4f6",
                       color: activeCourse === enr.course ? "#fff" : "#000",
-                      fontWeight: activeCourse === enr.course ? "bold" : "normal",
+                      fontWeight:
+                        activeCourse === enr.course ? "bold" : "normal",
                     }}
                   >
                     {enr.course}
@@ -209,7 +234,6 @@ export default function StudentDetail() {
                 ))}
               </div>
 
-             
               {currentCourse?.modules?.map((m) => (
                 <div
                   key={m.subject}
@@ -220,12 +244,16 @@ export default function StudentDetail() {
                     marginBottom: "6px",
                   }}
                 >
-                  <div className="progress-bar" style={{ flex: 1, marginRight: "8px" }}>
+                  <div
+                    className="progress-bar"
+                    style={{ flex: 1, marginRight: "8px" }}
+                  >
                     <div
                       className="progress-fill"
                       style={{
                         width: `${m.percentage}%`,
-                        backgroundColor: m.percentage > 0 ? "#1271ff" : "#d1d5db",
+                        backgroundColor:
+                          m.percentage > 0 ? "#1271ff" : "#d1d5db",
                         height: "10px",
                         borderRadius: "4px",
                       }}
@@ -246,7 +274,10 @@ export default function StudentDetail() {
                     marginTop: "10px",
                   }}
                 >
-                  <div className="progress-bar" style={{ flex: 1, marginRight: "8px" }}>
+                  <div
+                    className="progress-bar"
+                    style={{ flex: 1, marginRight: "8px" }}
+                  >
                     <div
                       className="progress-fill"
                       style={{
@@ -267,64 +298,139 @@ export default function StudentDetail() {
         </div>
       </div>
 
-      
       <div
         className="bar-container"
-        style={{ marginTop: "20px", display: "flex", gap: "16px" }}
+        style={{
+          display: "flex",
+          gap: "16px",
+          alignItems: "flex-start",
+          height: "auto",
+          minHeight: "400px",
+        }}
       >
-        
         <div
+          className="bar-section bordered-section"
           style={{
-            flex: 1,
-            backgroundColor: "#1271ff",
-            color: "#fff",
-            borderRadius: "12px",
             display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            alignItems: "center",
+            gap: "16px",
+            height: "auto",
             padding: "20px",
+            alignItems: "stretch",
           }}
         >
-          <span style={{ fontSize: "18px" }}>Most Recent Exam Result</span>
-          <span style={{ fontSize: "32px", fontWeight: "bold" }}>
-            {examDataForCourse.mostRecentExamResult !== null
-              ? `${examDataForCourse.mostRecentExamResult}%`
-              : "-"}
-          </span>
-        </div>
+          <div
+            style={{
+              flex: 1,
+              backgroundColor: "#1271ff",
+              color: "#fff",
+              borderRadius: "12px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              alignItems: "flex-start",
+              padding: "20px",
+              minHeight: "250px",
+            }}
+          >
+            <span
+              style={{
+                fontSize: "16px",
+                textAlign: "center",
+                fontWeight: "bold",
+              }}
+            >
+              Most Recent Exam Result
+            </span>
+            <span
+              style={{
+                fontSize: "40px",
+                marginTop: "10px",
+              }}
+            >
+              {examDataForCourse.mostRecentExamResult !== null
+                ? `${examDataForCourse.mostRecentExamResult}%`
+                : "-"}
+            </span>
+          </div>
 
-        {/* Exam History Trend */}
-        <div style={{ flex: 2, background: "#fff", padding: "12px", borderRadius: "12px" }}>
-          <h3 style={{ textAlign: "center" }}>Exam History Trend</h3>
-          <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="attempt" />
-              <YAxis domain={[0, 100]} />
-              <Tooltip />
-              <Line
-                type="monotone"
-                dataKey="score"
-                stroke="#1271ff"
-                strokeWidth={2}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+          {/* Exam History Trend */}
+          <div
+            style={{
+              flex: 2,
+              background: "#fff",
+              padding: "16px",
+              borderRadius: "12px",
+              display: "flex",
+              flexDirection: "column",
+              minHeight: "250px",
+            }}
+          >
+            <span
+              style={{
+                textAlign: "center",
+                margin: "0 0 16px 0",
+                fontSize: "16px",
+              }}
+            >
+              Exam History Trend
+            </span>
+            <div style={{ flex: 1, minHeight: "200px" }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={chartData}
+                  margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="attempt" fontSize={12} />
+                  <YAxis domain={[0, 100]} fontSize={12} />
+                  <Tooltip />
+                  <Line
+                    type="monotone"
+                    dataKey="score"
+                    stroke="#1271ff"
+                    strokeWidth={2}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
 
-        {/* Subject Breakdown */}
-        <div style={{ flex: 2, background: "#fff", padding: "12px", borderRadius: "12px" }}>
-          <h3 style={{ textAlign: "center" }}>Subject Breakdown</h3>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={breakdownData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="subject" />
-              <YAxis domain={[0, 100]} />
-              <Tooltip />
-              <Bar dataKey="percentage" fill="#1271ff" />
-            </BarChart>
-          </ResponsiveContainer>
+          {/* Subject Breakdown */}
+          <div
+            style={{
+              flex: 2,
+              background: "#fff",
+              padding: "16px",
+              borderRadius: "12px",
+              display: "flex",
+              flexDirection: "column",
+              minHeight: "250px",
+            }}
+          >
+            <span
+              style={{
+                textAlign: "center",
+                margin: "0 0 16px 0",
+                fontSize: "16px",
+              }}
+            >
+              Subject Breakdown (Correctly Answer Questions)
+            </span>
+            <div style={{ flex: 1, minHeight: "200px" }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={breakdownData}
+                  margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="subject" fontSize={12} />
+                  <YAxis domain={[0, 100]} fontSize={12} />
+                  <Tooltip />
+                  <Bar dataKey="percentage" fill="#1271ff" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
       </div>
     </div>
