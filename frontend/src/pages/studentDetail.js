@@ -14,12 +14,11 @@ import {
   Bar,
 } from "recharts";
 import SuccessMessage from "../components/successMessage";
+import NotesEditor from "../components/notesEditor";
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
 );
-
-const IconEdit = () => <span className="material-symbols-outlined">edit</span>;
 
 export default function StudentDetail() {
   const { id } = useParams();
@@ -29,7 +28,8 @@ export default function StudentDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeCourse, setActiveCourse] = useState(null);
-  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+  const [showRemoveSuccess, setShowRemoveSuccess] = useState(false);
+  const [showNotesSuccess, setShowNotesSuccess] = useState(false);
   const handleBackClick = () => {
     navigate("/students");
   };
@@ -91,13 +91,14 @@ export default function StudentDetail() {
     .filter((s) => s.percentage < 70)
     .map((s) => s.subject);
 
+  // Handle remove student
   const handleRemoveStudent = async () => {
     try {
       // await removeStudentAPI(student.id);
 
       console.log("Remove student:", student);
 
-      setShowSuccessMessage(true);
+      setShowRemoveSuccess(true);
 
       // Optionally route back to students list
       // setTimeout(() => {
@@ -108,17 +109,51 @@ export default function StudentDetail() {
     }
   };
 
-  const handleCloseSuccessMessage = () => {
-    setShowSuccessMessage(false);
+  const handleCloseRemoveSuccess = () => {
+    setShowRemoveSuccess(false);
+  };
+
+  const handleCloseNotesSuccess = () => {
+    setShowNotesSuccess(false);
+  };
+
+  const handleSaveNotes = async (notes) => {
+    try {
+      // await save notes API
+      // await axios.put(
+      //   `${process.env.REACT_APP_API_BASE}/api/students/${id}/notes`,
+      //   {
+      //     notes: notes,
+      //   }
+      // );
+
+      setStudent((prev) => ({
+        ...prev,
+        notes: notes,
+      }));
+
+      // display success message
+      setShowNotesSuccess(true);
+      console.log("Notes saved successfully");
+    } catch (error) {
+      console.error("Error saving notes:", error);
+      throw error;
+    }
   };
 
   return (
     <div className="student-detail-container">
-      {/* === SUCCESS MESSAGE === */}
+      {/* === SUCCESS MESSAGES === */}
       <SuccessMessage
-        show={showSuccessMessage}
-        message="Student removed successfully !"
-        onClose={handleCloseSuccessMessage}
+        show={showRemoveSuccess}
+        message="Student removed successfully!"
+        onClose={handleCloseRemoveSuccess}
+      />
+
+      <SuccessMessage
+        show={showNotesSuccess}
+        message="Notes saved successfully!"
+        onClose={handleCloseNotesSuccess}
       />
 
       {/* === BACK BUTTON === */}
@@ -239,13 +274,12 @@ export default function StudentDetail() {
             style={{ flex: 2, position: "relative" }}
           >
             <div className="section-content">
-              <span className="section-label" style={{ fontWeight: "Bold" }}>
-                Notes:
-              </span>
+              <NotesEditor
+                initialNotes={student?.notes || ""}
+                onSave={handleSaveNotes}
+                placeholder="Click edit to add notes ..."
+              />
             </div>
-            <button className="note-button">
-              <IconEdit />
-            </button>
           </div>
         </div>
 
