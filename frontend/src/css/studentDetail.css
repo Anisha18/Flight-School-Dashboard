@@ -28,19 +28,20 @@
   text-align: left;
   gap: 2px;
   min-width: 120px;
+  width: 100%; /* fill available space */
 }
 
 .section-label {
   font-family: "Montserrat", sans-serif;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 400;
   color: black;
   text-align: left;
 }
 
 .section-value {
   font-family: "Montserrat", sans-serif;
-  font-weight: 700;
+  font-weight: 400;
   color: rgb(0, 0, 0);
   text-align: center;
 }
@@ -64,10 +65,217 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  /* transition: background-color 0.2s ease; */
 }
 
 .back-button:hover {
   color: #1271ff;
   transform: translateY(3px) scale(0.98);
+}
+
+.remove-button {
+  position: absolute;
+  background-color: white;
+  border: 1px solid #ff4d4f;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  bottom: 20px;
+  right: 20px;
+  color: #ff4d4f;
+}
+
+.remove-button:hover {
+  background-color: #ff4d4f;
+  color: white;
+}
+
+.note-button {
+  position: absolute;
+  background-color: white;
+  border: 0px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 400;
+  transition: all 0.2s ease;
+  bottom: 20px;
+  right: 20px;
+  color: black;
+}
+
+.note-button:hover {
+  transform: translateY(3px) scale(0.98);
+}
+
+/* Learning Progress Section */
+.learning-progress-title {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+/* Course Selection Buttons */
+.course-buttons-container {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.course-button {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #1271ff;
+  font-weight: normal;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.course-button.active {
+  background-color: #1271ff;
+  color: #fff;
+  font-weight: bold;
+}
+
+.course-button.inactive {
+  background-color: #f3f4f6;
+  color: #000;
+}
+
+.course-button:hover {
+  transform: translateY(-1px);
+}
+
+/* Progress Containers */
+.progress-container {
+  display: flex;
+  align-items: center;
+  margin-top: 20px;
+}
+
+.progress-bar {
+  flex: 1;
+  margin-right: 8px;
+  min-width: 150px;
+  background-color: #e5e7eb;
+  border-radius: 4px;
+  height: 10px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 10px;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progress-fill.active {
+  background-color: #1271ff;
+}
+
+.progress-fill.inactive {
+  background-color: #1b4bab;
+}
+
+/* Progress Text */
+.progress-percentage {
+  min-width: 40px;
+  font-size: 14px;
+  text-align: right;
+}
+
+.progress-subject {
+  margin-left: 6px;
+  font-size: 14px;
+}
+
+.progress-overall-label {
+  margin-left: 6px;
+  white-space: normal;
+  word-break: break-word;
+  font-size: 14px;
+}
+
+/* Charts Container */
+.charts-container {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  height: auto;
+  min-height: 400px;
+}
+
+.charts-section {
+  display: flex;
+  gap: 16px;
+  height: auto;
+  padding: 20px;
+  align-items: stretch;
+}
+
+/* Exam Result Card */
+.exam-result-card {
+  flex: 1;
+  background-color: #1271ff;
+  color: #fff;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px;
+  min-height: 250px;
+}
+
+.exam-result-title {
+  font-size: 16px;
+  text-align: left;
+  font-weight: bold;
+}
+
+.exam-result-score {
+  font-size: 40px;
+  margin-top: 10px;
+}
+
+/* Chart Containers */
+.chart-container {
+  flex: 2;
+  background: #fff;
+  padding: 16px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 250px;
+}
+
+.chart-title {
+  text-align: center;
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  font-weight: 400;
+  color: #333;
+}
+
+.chart-wrapper {
+  flex: 1;
+  min-height: 200px;
+}
+
+/* Chart Styling */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: #f0f0f0;
+}
+
+.recharts-tooltip-wrapper {
+  border-radius: 6px;
+}
+
+.recharts-default-tooltip {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid #e0e0e0 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
 }
