@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import SuccessMessage from "../components/successMessage";
 import NotesEditor from "../components/notesEditor";
+import AssignGroupForStudent from "../components/assignGroupForStudent";
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
@@ -30,6 +31,7 @@ export default function StudentDetail() {
   const [activeCourse, setActiveCourse] = useState(null);
   const [showRemoveSuccess, setShowRemoveSuccess] = useState(false);
   const [showNotesSuccess, setShowNotesSuccess] = useState(false);
+  const [showAssignGroupModal, setShowAssignGroupModal] = useState(false);
   const handleBackClick = () => {
     navigate("/students");
   };
@@ -117,6 +119,20 @@ export default function StudentDetail() {
     setShowNotesSuccess(false);
   };
 
+  const handleEditAccessGroups = () => {
+    setShowAssignGroupModal(true);
+  };
+
+  const handleCloseAssignGroupModal = () => {
+    setShowAssignGroupModal(false);
+  };
+
+  const handleAssignGroupSaved = () => {
+    setShowAssignGroupModal(false);
+    // TODO: Refresh student data to show updated groups
+    // You can implement data refresh logic here
+  };
+
   const handleSaveNotes = async (notes) => {
     try {
       // await save notes API
@@ -154,6 +170,16 @@ export default function StudentDetail() {
         show={showNotesSuccess}
         message="Notes saved successfully!"
         onClose={handleCloseNotesSuccess}
+      />
+
+      {/* === ASSIGN GROUP MODAL === */}
+      <AssignGroupForStudent
+        visible={showAssignGroupModal}
+        onClose={handleCloseAssignGroupModal}
+        onSaved={handleAssignGroupSaved}
+        studentId={student?.id}
+        studentName={`${student?.firstName || ''} ${student?.lastName || ''}`.trim()}
+        currentGroups={student?.theoryProgress || []}
       />
 
       {/* === BACK BUTTON === */}
@@ -202,11 +228,42 @@ export default function StudentDetail() {
           </div>
 
           {/* Access Groups */}
-          <div className="bar-section bordered-section">
+          <div
+            className="bar-section bordered-section"
+            style={{ position: "relative" }}
+          >
             <div className="section-content">
-              <span className="section-label" style={{ fontWeight: "Bold" }}>
-                Access Groups
-              </span>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: "8px",
+                }}
+              >
+                <span className="section-label" style={{ fontWeight: "Bold" }}>
+                  Access Groups
+                </span>
+                <button
+                  className="edit-button"
+                  onClick={handleEditAccessGroups}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "black",
+                    cursor: "pointer",
+                    padding: "4px",
+                    paddingLeft: "10px",
+                    borderRadius: "4px",
+                    display: "flex",
+                    alignItems: "center",
+                    fontSize: "16px",
+                  }}
+                  title="Edit Access Groups"
+                >
+                  <span className="material-symbols-outlined">edit</span>
+                </button>
+              </div>
               <div className="section-value">
                 {student.theoryProgress?.map((p, index) => (
                   <p key={index}>{p.course}</p>
