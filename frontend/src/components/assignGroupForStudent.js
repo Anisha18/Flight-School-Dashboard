@@ -1,0 +1,194 @@
+import "../css/assignGroupForStudent.css";
+
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+import "../css/AddStudent.css";
+const API_BASE = process.env.REACT_APP_API_BASE;
+export default function AssignGroupForStudent({
+  visible,
+  onClose,
+  onSaved,
+  studentId,
+  studentName,
+  currentGroups = [],
+}) {
+  const [groupId, setGroupId] = useState("");
+  const [groupOpen, setGroupOpen] = useState(false);
+
+  const [msg, setMsg] = useState(null);
+
+  const [groups, setGroups] = useState([]);
+  const [filteredGroups, setFilteredGroups] = useState([]);
+  const [groupSearch, setGroupSearch] = useState("");
+  const [modifiedGroups, setModifiedGroups] = useState([]);
+
+  // Handle removing a group
+  const handleRemoveGroup = (indexToRemove) => {
+    const updatedGroups = modifiedGroups.filter(
+      (_, index) => index !== indexToRemove
+    );
+    setModifiedGroups(updatedGroups);
+  };
+
+  // Handle adding a group
+  const handleAddGroup = () => {
+    if (groupId && groupSearch) {
+      const selectedGroup = groups.find((g) => g._id === groupId);
+      if (selectedGroup) {
+        // Check if group is already assigned
+        const isAlreadyAssigned = modifiedGroups.some((group) => {
+          const groupName =
+            typeof group === "string" ? group : group.course || group.name;
+          return groupName === selectedGroup.name;
+        });
+
+        if (!isAlreadyAssigned) {
+          setModifiedGroups([...modifiedGroups, selectedGroup]);
+          setGroupId("");
+          setGroupSearch("");
+          setGroupOpen(false);
+        } else {
+          setMsg("This group is already assigned to the student.");
+          setTimeout(() => setMsg(null), 3000);
+        }
+      }
+    }
+  };
+
+  // Reset form and fetch dropdowns whenever modal opens
+  useEffect(() => {
+    if (!visible) return;
+
+    setGroupId("");
+    setGroupSearch("");
+    setMsg(null);
+
+    // Initialize modifiedGroups with currentGroups
+    setModifiedGroups([...currentGroups]);
+
+    const fetchOptions = async () => {
+      try {
+        const response = await axios.get(`${API_BASE}/api/groups`);
+        setGroups(response.data || []);
+      } catch (e) {
+        setMsg("Failed to load groups data.");
+      }
+    };
+    fetchOptions();
+  }, [visible]);
+
+  if (!visible) return null;
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal">
+        <div className="modal-header">
+          <h2>{studentName || "Student"}</h2>
+          <button className="close-btn" onClick={onClose} title="Close">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        {msg && <div className="alert alert-error">{msg}</div>}
+
+        {/* Current Groups Display */}
+        <div className="field">
+          <label className="label">Current Group Allocation</label>
+
+          {modifiedGroups && modifiedGroups.length > 0 ? (
+            <div className="current-groups-list">
+              {modifiedGroups.map((group, index) => (
+                <div key={index} className="group-item-box">
+                  <span className="group-name">
+                    {typeof group === "string"
+                      ? group
+                      : group.course || group.name || "Unknown Group"}
+                  </span>
+                  <button
+                    className="remove-group-btn"
+                    onClick={() => handleRemoveGroup(index)}
+                    title="Remove from group"
+                  >
+                    Remove from Group
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="no-groups-message">
+              No groups currently assigned
+            </div>
+          )}
+        </div>
+
+        {/* Group Dropdown */}
+        <div className="field">
+          <label className="label">Assign New Group</label>
+
+          <div className="assign-group-container">
+            <div className="combo">
+              <input
+                className="input"
+                placeholder="Select or start typing..."
+                value={groupSearch}
+                onFocus={() => {
+                  setFilteredGroups(groups);
+                  setGroupOpen(true);
+                }}
+                onBlur={() => setTimeout(() => setGroupOpen(false), 150)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setGroupSearch(value);
+                  setGroupId(""); // nothing selected while typing
+                  setGroupOpen(true);
+                  setFilteredGroups(
+                    groups.filter((g) =>
+                      g.name.toLowerCase().includes(value.toLowerCase())
+                    )
+                  );
+                }}
+              />
+
+              {groupOpen &&
+                groupSearch &&
+                !groupId &&
+                filteredGroups.length === 0 && (
+                  <ul className="suggestion-list">
+                    <li className="empty">No results found</li>
+                  </ul>
+                )}
+
+              {groupOpen && filteredGroups.length > 0 && (
+                <ul className="suggestion-list">
+                  {filteredGroups.map((g) => (
+                    <li
+                      key={g._id}
+                      onMouseDown={() => {
+                        setGroupId(g._id);
+                        setGroupSearch(g.name);
+                        setFilteredGroups([]);
+                        setGroupOpen(false);
+                      }}
+                    >
+                      {g.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <button
+              className="add-group-btn"
+              onClick={handleAddGroup}
+              disabled={!groupId}
+              title="Add to group"
+            >
+              Add to a Group
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}

@@ -15,6 +15,8 @@ import {
 } from "recharts";
 import SuccessMessage from "../components/successMessage";
 import NotesEditor from "../components/notesEditor";
+import AssignGroupForStudent from "../components/assignGroupForStudent";
+
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
@@ -34,6 +36,7 @@ export default function StudentDetail() {
   const [activeCourse, setActiveCourse] = useState(null);
   const [showRemoveSuccess, setShowRemoveSuccess] = useState(false);
   const [showNotesSuccess, setShowNotesSuccess] = useState(false);
+  const [showAssignGroupModal, setShowAssignGroupModal] = useState(false);
 
   const handleBackClick = () => navigate("/students");
 
@@ -128,6 +131,19 @@ export default function StudentDetail() {
       setError("Failed to save note.");
     }
   };
+  const handleEditAccessGroups = () => {
+    setShowAssignGroupModal(true);
+  };
+  const handleCloseAssignGroupModal = () => {
+    setShowAssignGroupModal(false);
+  };
+
+  const handleAssignGroupSaved = () => {
+    setShowAssignGroupModal(false);
+    // TODO: Refresh student data to show updated groups
+    // You can implement data refresh logic here
+  };
+
 
   return (
     <div className="student-detail-container">
@@ -141,6 +157,14 @@ export default function StudentDetail() {
         show={showNotesSuccess}
         message="Note saved successfully!"
         onClose={handleCloseNotesSuccess}
+      />
+      <AssignGroupForStudent
+        visible={showAssignGroupModal}
+        onClose={handleCloseAssignGroupModal}
+        onSaved={handleAssignGroupSaved}
+        studentId={student?.id}
+        studentName={`${student?.firstName || ''} ${student?.lastName || ''}`.trim()}
+        currentGroups={student?.theoryProgress || []}
       />
 
       {/* === BACK BUTTON === */}
@@ -177,14 +201,47 @@ export default function StudentDetail() {
           </div>
 
           {/* Access Groups */}
-          <div className="bar-section bordered-section">
+          <div
+            className="bar-section bordered-section"
+            style={{ position: "relative" }}
+          >
             <div className="section-content">
-              <span className="section-label flex items-center gap-2" style={{ fontWeight: "bold" }}>
-                Access Groups <button className="edit-button"><IconEdit /></button>
-              </span>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: "8px",
+                }}
+              >
+                <span className="section-label" style={{ fontWeight: "Bold" }}>
+                  Access Groups
+                </span>
+                <button
+                  className="edit-button"
+                  onClick={handleEditAccessGroups}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "black",
+                    cursor: "pointer",
+                    padding: "4px",
+                    paddingLeft: "10px",
+                    borderRadius: "4px",
+                    display: "flex",
+                    alignItems: "center",
+                    fontSize: "16px",
+                  }}
+                  title="Edit Access Groups"
+                >
+                  <span className="material-symbols-outlined">edit</span>
+                </button>
+              </div>
               <div className="section-value">
-                {/* Correctly displays the groups string */}
-                {student.groups || "-"}
+                {student.theoryProgress?.map((p, index) => (
+                  <p key={index}>{p.course}</p>
+                ))}
+                {student.groups || '-'}
               </div>
             </div>
           </div>
@@ -232,7 +289,7 @@ export default function StudentDetail() {
           {/* Notes */}
           <div className="bar-section bordered-section" style={{ flex: 2 }}>
             <div className="section-content">
-              <h3>Notes</h3>
+              
               <NotesEditor
                 initialNotes={note}
                 onSave={handleSaveNote}
