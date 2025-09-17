@@ -40,11 +40,11 @@ const UserSchema = new Schema({
   tags: [{
     type: String
   }],
-  group: {
+  group: [{
     type: Schema.Types.ObjectId,
     ref: "Group",
     required: true
-  },
+  }],
   instructor: {
     type: Schema.Types.ObjectId,
     ref: "Instructor",
