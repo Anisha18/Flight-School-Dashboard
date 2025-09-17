@@ -15,7 +15,8 @@ exports.createUser = async (req, res) => {
   if (!errors.isEmpty())
     return res.status(400).json({ message: "Invalid input", errors: errors.array() });
 
-  const { firstName, lastName, email, dob, groups, instructorId } = req.body;
+  const { firstName, lastName, email, dob, groupId, instructorId } = req.body;
+
   try {
     const exists = await User.findOne({ email }).lean();
     if (exists) return res.status(409).json({ message: "Email already exists" });
@@ -25,13 +26,17 @@ exports.createUser = async (req, res) => {
       lastName,
       email,
       dob,
-      groups: groupId ? [groupId] : [], // The `groups` field now accepts an array of IDs
+      groups: groupId ? [groupId] : [],
       instructor: instructorId
     });
+
     const saved = await user.save();
+
+    // Populate groups to return names
     const savedUser = await User.findById(saved._id)
       .populate("groups", "name") // only populate 'name' field of groups
       .lean();
+
     res.status(201).json({
       id: savedUser._id,
       firstName: savedUser.firstName,
@@ -40,9 +45,10 @@ exports.createUser = async (req, res) => {
       dob: savedUser.dob,
       groups: savedUser.groups.map(g => g.name), // array of group names
       instructor: savedUser.instructor
-      
     });
+
   } catch (err) {
+    console.error("Error creating user:", err);
     res.status(500).json({ message: "Server error while creating user" });
   }
 };
