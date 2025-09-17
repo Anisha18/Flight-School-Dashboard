@@ -25,19 +25,22 @@ exports.createUser = async (req, res) => {
       lastName,
       email,
       dob,
-      groups, // The `groups` field now accepts an array of IDs
+      groups: groupId ? [groupId] : [], // The `groups` field now accepts an array of IDs
       instructor: instructorId
     });
     const saved = await user.save();
-
+    const savedUser = await User.findById(saved._id)
+      .populate("groups", "name") // only populate 'name' field of groups
+      .lean();
     res.status(201).json({
-      id: saved._id,
-      firstName: saved.firstName,
-      lastName: saved.lastName,
-      email: saved.email,
-      dob: saved.dob,
-      groups: saved.groups,
-      instructor: saved.instructor
+      id: savedUser._id,
+      firstName: savedUser.firstName,
+      lastName: savedUser.lastName,
+      email: savedUser.email,
+      dob: savedUser.dob,
+      groups: savedUser.groups.map(g => g.name), // array of group names
+      instructor: savedUser.instructor
+      
     });
   } catch (err) {
     res.status(500).json({ message: "Server error while creating user" });
@@ -168,9 +171,10 @@ exports.listStudents = async (req, res, next) => {
           _id: "$_id",
           firstName: { $first: "$firstName" },
           lastName: { $first: "$lastName" },
-          groups: { $first: "$groups" }, // Preserve the groups array
+          // ---- groups: { $first: "$groups" }, // <-- keep array of group ObjectIds
           totalLessons: { $sum: "$totalLessons" },
-          completedLessonsCount: { $sum: "$completedLessonsCount" }
+          completedLessonsCount: { $sum: "$completedLessonsCount" },
+          allGroups: { $first: "$groups" } // keep full array for lookup
         }
       },
       {
@@ -196,13 +200,36 @@ exports.listStudents = async (req, res, next) => {
           }
         }
       },
-      // --- Use $lookup on the groups array to get group names ---
+      // ---- Fetch all groups as array ----
       {
         $lookup: {
           from: "groups",
-          localField: "groups",
+          localField: "allGroups",
           foreignField: "_id",
           as: "groupDetails"
+        }
+      },
+      {
+        $addFields: {
+          mostRecentGroup: {
+            $let: {
+              vars: { lastGroupId: { $arrayElemAt: ["$allGroups", -1] } },
+              in: {
+                $first: {
+                  $filter: {
+                    input: "$groupDetails",
+                    as: "g",
+                    cond: { $eq: ["$$g._id", "$$lastGroupId"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        $addFields: {
+          groups: { $ifNull: ["$mostRecentGroup.name", "-"] }
         }
       },
       {
@@ -211,32 +238,14 @@ exports.listStudents = async (req, res, next) => {
           userId: "$_id",
           firstName: 1,
           lastName: 1,
-          overallTheoryCompleted: 1,
-          group: {
-            $cond: [
-              { $gt: [{ $size: "$groupDetails" }, 0] },
-              {
-                $reduce: {
-                  input: "$groupDetails.name",
-                  initialValue: "",
-                  in: {
-                    $cond: [
-                      { $eq: ["$$value", ""] },
-                      "$$this",
-                      { $concat: ["$$value", ", ", "$$this"] }
-                    ]
-                  }
-                }
-              },
-              "-"
-            ]
-          },
+          groups: 1,
+          overallTheoryCompleted: 1
         }
-      },
+      }
     ]);
 
     // ----------------------------
-    // 2. Exam Records Pipeline
+    // 2. Exam Records Pipeline (unchanged)
     // ----------------------------
     const examResults = await User.aggregate([
       {
@@ -314,7 +323,7 @@ exports.listStudents = async (req, res, next) => {
     ]);
 
     // ----------------------------
-    // 3. Most Recent Enrollment Pipeline
+    // 3. Most Recent Enrollment Pipeline (unchanged)
     // ----------------------------
     const recentEnrollment = await User.aggregate([
       {
@@ -335,9 +344,7 @@ exports.listStudents = async (req, res, next) => {
             },
             { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
             {
-              $project: {
-                shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] }
-              }
+              $project: { shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] } }
             }
           ],
           as: "mostRecentEnrollment"
@@ -347,7 +354,7 @@ exports.listStudents = async (req, res, next) => {
         $addFields: {
           mostRecentEnrollment: {
             $cond: [
-              { $gt: [{ $size: { $ifNull: ["$mostRecentEnrollment", []] } }, 0] },
+              { $gt: [{ $size: "$mostRecentEnrollment" }, 0] },
               { $arrayElemAt: ["$mostRecentEnrollment.shortTitle", 0] },
               "-"
             ]
@@ -358,7 +365,7 @@ exports.listStudents = async (req, res, next) => {
     ]);
 
     // ----------------------------
-    // 4. Merge results
+    // 4. Merge results (add Weakest Area + Enrollment)
     // ----------------------------
     const examMap = new Map(examResults.map((e) => [e.userId.toString(), e]));
     const enrollMap = new Map(recentEnrollment.map((e) => [e.userId.toString(), e]));
