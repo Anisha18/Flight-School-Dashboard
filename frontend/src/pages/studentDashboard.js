@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "../css/studentDashboard.css";
-import StudentListTable from "../components/ studentListTable";
+import StudentListTable from "../components/studentListTable";
 import StudentToolBar from "../components/studentToolBar";
 import AddStudent from "../components/AddStudent";
 import axios from "axios";

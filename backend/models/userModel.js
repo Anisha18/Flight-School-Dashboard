@@ -54,8 +54,7 @@ const UserSchema = new Schema({
   }
 }, {
   collection: "user",
-  timestamps: true // optional: adds createdAt & updatedAt automatically
+  timestamps: true
 });
 
-// Export model
-module.exports = mongoose.model("User", UserSchema);  
+module.exports = mongoose.model("User", UserSchema);
