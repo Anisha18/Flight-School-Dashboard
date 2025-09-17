@@ -33,13 +33,13 @@ exports.getUsersWithGroups = async (req, res) => {
         // If group not found, return empty list
         return res.json([]);
       }
-      query.group = group._id; // Filter users by this group ID
+      query.groups = group._id; // Filter users by this group ID
     }
 
     // Fetch users with optional filtering
     const users = await User.find(query)
-      .select("firstName lastName group")
-      .populate("group", "name -_id") // Only include group name
+      .select("firstName lastName groups")
+      .populate("groups", "name -_id") // Only include group name
       .sort({ lastName: 1, firstName: 1 }) // Optional: sort alphabetically
       .lean();
 
@@ -47,7 +47,7 @@ exports.getUsersWithGroups = async (req, res) => {
     const result = users.map(u => ({
       firstName: u.firstName,
       lastName: u.lastName,
-      groupName: u.group?.name || null
+      groups: u.groups?.map(g => g.name) || []
     }));
 
     res.json(result);
@@ -77,5 +77,43 @@ exports.updateGroup = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to update group name" });
+  }
+};
+
+exports.addUserToGroup = async (req, res) => {
+  try {
+    const { userId, groupId } = req.params;
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $addToSet: { groups: groupId } }, // ✅ prevent duplicates
+      { new: true }
+    ).populate("groups", "name");
+
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    res.json(user);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to add user to group" });
+  }
+};
+
+exports.removeUserFromGroup = async (req, res) => {
+  try {
+    const { userId, groupId } = req.params;
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $pull: { groups: groupId } }, // ✅ remove group from array
+      { new: true }
+    ).populate("groups", "name");
+
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    res.json(user);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to remove user from group" });
   }
 };

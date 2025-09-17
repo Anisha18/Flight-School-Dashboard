@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "../css/studentDashboard.css";
-import StudentListTable from "../components/ studentListTable";
+import StudentListTable from "../components/studentListTable";
 import StudentToolBar from "../components/studentToolBar";
 import AddStudent from "../components/AddStudent";
 import axios from "axios";
@@ -24,7 +24,7 @@ function mapApiStudent(s, idx) {
     id: s._id || s.id || idx,
     name,
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
-    group: s.group || "-",
+    group: s.groups || "-",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
     weakestArea: s.weakestArea || "-",
     examReadiness: s.examReadiness || "-",
