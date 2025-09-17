@@ -238,9 +238,6 @@ export default function StudentDetail() {
                 </button>
               </div>
               <div className="section-value">
-                {student.theoryProgress?.map((p, index) => (
-                  <p key={index}>{p.course}</p>
-                ))}
                 {student.groups || '-'}
               </div>
             </div>

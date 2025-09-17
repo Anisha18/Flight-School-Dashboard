@@ -1,6 +1,5 @@
 const Group = require("../models/groupModel");
 const User = require("../models/userModel");
-const User = require("../models/userModel");
 
 exports.createGroup = async (req, res) => {
   try {
@@ -13,9 +12,7 @@ exports.createGroup = async (req, res) => {
 };
 
 exports.getAllGroups = async (req, res) => {
-exports.getAllGroups = async (req, res) => {
   try {
-    const groups = await Group.find().select("name _id").lean();
     const groups = await Group.find().select("name _id").lean();
     res.json(groups);
   } catch (err) {
