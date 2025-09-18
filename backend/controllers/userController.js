@@ -15,7 +15,6 @@ exports.createUser = async (req, res) => {
     return res.status(400).json({ message: "Invalid input", errors: errors.array() });
 
   const { firstName, lastName, email, dob, groupId, instructorId } = req.body;
-
   try {
     const exists = await User.findOne({ email }).lean();
     if (exists) return res.status(409).json({ message: "Email already exists" });
@@ -25,29 +24,21 @@ exports.createUser = async (req, res) => {
       lastName,
       email,
       dob,
-      groups: groupId ? [groupId] : [],
+      group: groupId,
       instructor: instructorId
     });
-
     const saved = await user.save();
 
-    // Populate groups to return names
-    const savedUser = await User.findById(saved._id)
-      .populate("groups", "name") // only populate 'name' field of groups
-      .lean();
-
     res.status(201).json({
-      id: savedUser._id,
-      firstName: savedUser.firstName,
-      lastName: savedUser.lastName,
-      email: savedUser.email,
-      dob: savedUser.dob,
-      groups: savedUser.groups.map(g => g.name), // array of group names
-      instructor: savedUser.instructor
+      id: saved._id,
+      firstName: saved.firstName,
+      lastName: saved.lastName,
+      email: saved.email,
+      dob: saved.dob,
+      group: saved.group,
+      instructor: saved.instructor
     });
-
   } catch (err) {
-    console.error("Error creating user:", err);
     res.status(500).json({ message: "Server error while creating user" });
   }
 };
@@ -120,6 +111,7 @@ async function getWeakestArea(userId) {
 }
 
 // ---- List Students ----
+// ---- List Students ----
 exports.listStudents = async (req, res, next) => {
   try {
     // ----------------------------
@@ -176,10 +168,9 @@ exports.listStudents = async (req, res, next) => {
           _id: "$_id",
           firstName: { $first: "$firstName" },
           lastName: { $first: "$lastName" },
-          // ---- groups: { $first: "$groups" }, // <-- keep array of group ObjectIds
+          group: { $first: "$group" },
           totalLessons: { $sum: "$totalLessons" },
-          completedLessonsCount: { $sum: "$completedLessonsCount" },
-          allGroups: { $first: "$groups" } // keep full array for lookup
+          completedLessonsCount: { $sum: "$completedLessonsCount" }
         }
       },
       {
@@ -205,37 +196,24 @@ exports.listStudents = async (req, res, next) => {
           }
         }
       },
-      // ---- Fetch all groups as array ----
       {
         $lookup: {
           from: "groups",
-          localField: "allGroups",
+          localField: "group",
           foreignField: "_id",
-          as: "groupDetails"
-        }
+          as: "groupDetails",
+        },
       },
       {
         $addFields: {
-          mostRecentGroup: {
-            $let: {
-              vars: { lastGroupId: { $arrayElemAt: ["$allGroups", -1] } },
-              in: {
-                $first: {
-                  $filter: {
-                    input: "$groupDetails",
-                    as: "g",
-                    cond: { $eq: ["$$g._id", "$$lastGroupId"] }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      {
-        $addFields: {
-          groups: { $ifNull: ["$mostRecentGroup.name", "-"] }
-        }
+          groupName: {
+            $cond: [
+              { $gt: [{ $size: "$groupDetails" }, 0] },
+              { $arrayElemAt: ["$groupDetails.name", 0] },
+              "-",
+            ],
+          },
+        },
       },
       {
         $project: {
@@ -243,14 +221,14 @@ exports.listStudents = async (req, res, next) => {
           userId: "$_id",
           firstName: 1,
           lastName: 1,
-          groups: 1,
-          overallTheoryCompleted: 1
-        }
-      }
+          group: "$groupName",
+          overallTheoryCompleted: 1,
+        },
+      },
     ]);
 
     // ----------------------------
-    // 2. Exam Records Pipeline (unchanged)
+    // 2. Exam Records Pipeline
     // ----------------------------
     const examResults = await User.aggregate([
       {
@@ -312,7 +290,7 @@ exports.listStudents = async (req, res, next) => {
               in: {
                 $switch: {
                   branches: [
-                    { case: { $eq: ["$$percentages", []] }, then: "-" },
+                    { case: { $eq: ["$$percentages", []] }, then: "-" }, //no exam records
                     { case: { $gte: [{ $avg: "$$percentages" }, 80] }, then: "High" },
                     { case: { $gte: [{ $avg: "$$percentages" }, 70] }, then: "Moderate" },
                     { case: { $lt: [{ $avg: "$$percentages" }, 70] }, then: "Low" }
@@ -328,7 +306,7 @@ exports.listStudents = async (req, res, next) => {
     ]);
 
     // ----------------------------
-    // 3. Most Recent Enrollment Pipeline (unchanged)
+    // 3. Most Recent Enrollment Pipeline
     // ----------------------------
     const recentEnrollment = await User.aggregate([
       {
@@ -337,7 +315,7 @@ exports.listStudents = async (req, res, next) => {
           let: { userId: "$_id" },
           pipeline: [
             { $match: { $expr: { $eq: ["$user.$id", "$$userId"] } } },
-            { $sort: { createdDate: -1 } },
+            { $sort: { createdDate: -1 } }, // most recent enrollment
             { $limit: 1 },
             {
               $lookup: {
@@ -349,7 +327,9 @@ exports.listStudents = async (req, res, next) => {
             },
             { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
             {
-              $project: { shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] } }
+              $project: {
+                shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] }
+              }
             }
           ],
           as: "mostRecentEnrollment"
