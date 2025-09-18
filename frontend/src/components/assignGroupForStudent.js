@@ -187,7 +187,6 @@ export default function AssignGroupForStudent({
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );
