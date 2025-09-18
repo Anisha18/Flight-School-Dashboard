@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "../css/studentDashboard.css";
 import StudentListTable from "../components/studentListTable";
 import StudentToolBar from "../components/studentToolBar";
@@ -35,6 +36,7 @@ function mapApiStudent(s) {
 
 
 export default function StudentDashboard() {
+  const navigate = useNavigate();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -45,6 +47,10 @@ export default function StudentDashboard() {
   
   const [open, setOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
+
+  const handleAllocateStudent = () => {
+    navigate("/student-groups");
+  };
 
   // Fetch all students on mount
   useEffect(() => {
@@ -107,6 +113,7 @@ export default function StudentDashboard() {
           selectedFilter={selectedFilter}
           onFilterChange={setSelectedFilter}
           onAddStudent={() => setOpen(true)}
+          onAllocateStudent={handleAllocateStudent}
         />
 
         <StudentListTable
