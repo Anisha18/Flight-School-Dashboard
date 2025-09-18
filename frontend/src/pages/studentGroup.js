@@ -1,0 +1,289 @@
+import React, { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import "../css/studentGroup.css";
+import StudentGroupListTable from "../components/studentGroupListTable";
+import axios from "axios";
+
+const IconBack = () => (
+  <span className="material-symbols-outlined">arrow_back_ios_new</span>
+);
+
+const API_BASE = process.env.REACT_APP_API_BASE;
+
+function toTitleCase(str = "") {
+  return str
+    .toLowerCase()
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function mapApiStudent(s) {
+  const first = toTitleCase(s.firstName || "");
+  const last = toTitleCase(s.lastName || "");
+  const name = [first, last].filter(Boolean).join(" ") || "Unknown";
+
+  return {
+    id: s.userId || s._id,
+    name,
+  };
+}
+
+export default function StudentGroup() {
+  const navigate = useNavigate();
+  const sliderRef = useRef(null);
+  const [students, setStudents] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState(null);
+  const [groupCounts, setGroupCounts] = useState({});
+
+  const handleBackClick = () => {
+    navigate("/students");
+  };
+
+  const scrollLeft = () => {
+    if (sliderRef.current) {
+      sliderRef.current.scrollBy({
+        left: -200,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  const scrollRight = () => {
+    if (sliderRef.current) {
+      sliderRef.current.scrollBy({
+        left: 200,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  const handleGroupClick = async (groupName) => {
+    try {
+      setLoading(true);
+      setSelectedGroup(groupName);
+      
+      // Fetch students for the selected group
+      const response = await axios.get(`${API_BASE}/api/users-with-groups`, {
+        params: { groupName },
+        timeout: 10000,
+      });
+
+      const studentsList = Array.isArray(response.data) ? response.data : [];
+      const mappedStudents = studentsList.map(s => ({
+        id: s.firstName + s.lastName, // temporary ID
+        name: `${s.firstName} ${s.lastName}`,
+        groups: s.groups ? s.groups.join(', ') : groupName, // Show group names or current group
+      }));
+      
+      setStudents(mappedStudents);
+    } catch (e) {
+      console.error("Error fetching group students:", e);
+      setError("Failed to load group students.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleShowAllStudents = async () => {
+    try {
+      setLoading(true);
+      setSelectedGroup(null);
+      
+      // Fetch all students
+      const response = await axios.get(`${API_BASE}/api/students`, {
+        timeout: 10000,
+      });
+
+      const studentsList = Array.isArray(response.data?.students) ? response.data.students : [];
+      setStudents(studentsList.map(mapApiStudent));
+    } catch (e) {
+      console.error("Error fetching all students:", e);
+      setError("Failed to load students.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch all students and groups on mount
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadData() {
+      try {
+        setLoading(true);
+        setError("");
+
+        // Load students and groups in parallel
+        const [studentsRes, groupsRes] = await Promise.all([
+          axios.get(`${API_BASE}/api/students`, {
+            signal: controller.signal,
+            timeout: 10000,
+          }),
+          axios.get(`${API_BASE}/api/groups`, {
+            signal: controller.signal,
+            timeout: 10000,
+          })
+        ]);
+
+        const studentsList = Array.isArray(studentsRes.data?.students) ? studentsRes.data.students : [];
+        setStudents(studentsList.map(mapApiStudent));
+
+        const groupsList = Array.isArray(groupsRes.data) ? groupsRes.data : [];
+        setGroups(groupsList);
+
+        // Get student count for each group
+        const counts = {};
+        for (const group of groupsList) {
+          try {
+            const countRes = await axios.get(`${API_BASE}/api/users-with-groups`, {
+              params: { groupName: group.name },
+              signal: controller.signal,
+              timeout: 10000,
+            });
+            counts[group.name] = Array.isArray(countRes.data) ? countRes.data.length : 0;
+          } catch (e) {
+            console.error(`Error getting count for group ${group.name}:`, e);
+            counts[group.name] = 0;
+          }
+        }
+        // Add total students count
+        counts.total = studentsList.length;
+        setGroupCounts(counts);
+      } catch (e) {
+        if (e.name !== "CanceledError" && e.name !== "AbortError") {
+          console.error(e);
+          setError("Failed to load data. Please check the API endpoint.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
+    return () => controller.abort();
+  }, []);
+
+  return (
+    <div className="studentGroup">
+      <div className="mainContent">
+        {/* === HEADER WITH BACK BUTTON === */}
+        <div className="header-with-back">
+          <button
+            className="back-button"
+            onClick={handleBackClick}
+          >
+            <IconBack />
+          </button>
+          <h3
+            className="text-xl font-semibold"
+            style={{
+              fontFamily: "Montserrat, sans-serif",
+              fontWeight: 700,
+              fontSize: "24px",
+            }}
+          >
+            Student Group
+          </h3>
+        </div>
+
+        {/* === GROUP LIST SECTION === */}
+        <div className="group-list-section">
+          <div className="group-list-header">
+            <h4 className="group-list-title">Group List</h4>
+            <button 
+              className="create-new-group-btn"
+              onClick={() => console.log('Create new group clicked')}
+              title="Create New Group"
+            >
+              Create New Group
+            </button>
+          </div>
+          
+          <div className="groups-slider-container">
+            <button 
+              className="slider-nav-btn left"
+              onClick={scrollLeft}
+              title="Scroll Left"
+            >
+              <span className="material-symbols-outlined">chevron_left</span>
+            </button>
+            
+            <div className="groups-slider" ref={sliderRef}>
+              {/* Show All Students option */}
+              <div 
+                className={`group-box ${selectedGroup === null ? 'selected' : ''}`}
+                onClick={handleShowAllStudents}
+              >
+                <div className="group-content">
+                  <span className="group-label">All Students</span>
+                  <span className="group-value">{groupCounts.total || 0}</span>
+                </div>
+              </div>
+              
+              {/* Existing Groups */}
+              {groups.length > 0 ? (
+                groups.map((group) => (
+                  <div 
+                    key={group._id} 
+                    className={`group-box ${selectedGroup === group.name ? 'selected' : ''}`}
+                    onClick={() => handleGroupClick(group.name)}
+                  >
+                    <div className="group-content">
+                      <span className="group-label">{group.name}</span>
+                      <span className="group-value">{groupCounts[group.name] || 0}</span>
+                    </div>
+                    <div className="group-actions">
+                      <button 
+                        className="group-action-btn edit-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          console.log('Edit group:', group.name);
+                        }}
+                        title="Edit Group"
+                      >
+                        <span className="material-symbols-outlined">edit</span>
+                      </button>
+                      <button 
+                        className="group-action-btn delete-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          console.log('Delete group:', group.name);
+                        }}
+                        title="Delete Group"
+                      >
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                !loading && <div className="no-groups-message">No groups found</div>
+              )}
+            </div>
+            
+            <button 
+              className="slider-nav-btn right"
+              onClick={scrollRight}
+              title="Scroll Right"
+            >
+              <span className="material-symbols-outlined">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <StudentGroupListTable
+          students={students}
+          loading={loading}
+          error={error}
+          showActionColumn={selectedGroup !== null}
+          selectedGroupName={selectedGroup}
+        />
+      </div>
+    </div>
+  );
+}

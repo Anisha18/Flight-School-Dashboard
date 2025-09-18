@@ -1,0 +1,224 @@
+.student-table-sgp {
+  border-collapse: collapse;
+  border-spacing: 0;
+  border: 0px solid;
+  border-radius: 0px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.student-table-sgp th {
+  border-bottom: 1.5px solid #1271ff;
+  height: 58px;
+}
+
+.student-table-sgp td {
+  height: 58px;
+  padding-right: 15px;
+}
+
+.student-table-sgp thead tr:first-child th {
+  padding-left: 15px;
+}
+
+.student-table-sgp tbody td {
+  padding-left: 15px;
+}
+
+.student-table-sgp tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.student-table-sgp {
+  --inset: 15px;
+  --sep: 1.5px;
+}
+.student-table-sgp tbody tr {
+  background: linear-gradient(#1271ff 0 0) left var(--inset) bottom /
+    calc(100% - 2 * var(--inset)) var(--sep) no-repeat;
+}
+
+.student-table-sgp tbody tr:last-child {
+  background: none;
+}
+
+.table-header-sgp {
+  font-family: "Montserrat", sans-serif;
+  font-weight: normal;
+  font-size: 14px;
+  line-height: 100%;
+  letter-spacing: 0%;
+  height: 58px;
+  text-align: left;
+  padding-right: 15px;
+}
+
+.table-header-sgp.text-right {
+  text-align: right;
+}
+
+.student-info-sgp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.student-avatar-sgp {
+  width: 32px;
+  height: 32px;
+  background-color: #efefef;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(0, 0, 0);
+  font-size: 14px;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.student-name-sgp {
+  font-weight: 400;
+  font-size: 16px;
+  text-underline-offset: 4px;
+}
+
+.student-name-sgp.clickable {
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.student-name-sgp.clickable:hover {
+  color: #1271ff;
+  text-decoration-color: #1271ff;
+  text-decoration: underline;
+}
+
+.button-container-sgp {
+  display: flex;
+  justify-content: right;
+  padding: 20px 0;
+  width: 100%;
+}
+
+.button-container-sgp button {
+  padding: 10px 20px;
+  background-color: white;
+  color: #1271ff;
+  border: 1px solid #1271ff;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.button-container-sgp button:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+/* Group Assignment Column Styles */
+.group-assignment-sgp {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.current-group-sgp {
+  font-weight: 400;
+  font-size: 16px;
+  color: #374151;
+}
+
+.remove-button-sgp {
+  background-color: white;
+  border: 1px solid #ff4d4f;
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #ff4d4f;
+}
+
+.remove-button-sgp:hover {
+  background-color: #ff4d4f;
+  color: white;
+}
+
+.add-button-sgp {
+  background-color: white;
+  border: 1px solid #1271ff;
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #1271ff;
+}
+
+.add-button-sgp:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.add-new-students-btn-sgp {
+  background-color: white;
+  border: 1px solid #1271ff;
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #1271ff;
+}
+
+.add-new-students-btn-sgp:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.group-table-title-sgp {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  margin-bottom: 16px;
+  margin-top: 10px;
+  color: #1271ff;
+}
+
+.student-table-container-sgp {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1.5px solid #1271ff;
+  border-radius: 20px;
+  background: #fff;
+  box-sizing: border-box;
+  overflow-y: visible;
+}
+
+.student-table-scroll-sgp {
+  overflow-x: hidden;
+}
+
+@media (max-width: 900px) {
+  .student-table-sgp th,
+  .student-table-sgp td {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .table-header-sgp {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .table-header-sgp {
+    font-size: 14px;
+  }
+}

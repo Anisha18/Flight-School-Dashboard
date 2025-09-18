@@ -4,7 +4,10 @@ const Exam = require("../models/examModel");
 const QuestionRecord = require("../models/questionRecordModel");
 const Question = require("../models/questionModel");
 const { validationResult } = require("express-validator");
-const mongoose = require("mongoose"); 
+const Enrollment = require("../models/enrolmentModel");
+const mongoose = require("mongoose");
+const Module = require("../models/moduleModel")
+const Group = require("../models/groupModel") // Assuming you have a Group model
 
 // ---- Create User ----
 exports.createUser = async (req, res) => {
@@ -94,11 +97,11 @@ async function getWeakestArea(userId) {
         }
       },
       { $sort: { totalWrong: -1 } },
-      { $limit: 1 } // only weakest subject
+      { $limit: 1 }
     ]);
 
     if (results.length > 0) {
-      return results[0]._id; // e.g. "AERO"
+      return results[0]._id;
     } else {
       return "-";
     }
@@ -372,5 +375,344 @@ exports.listStudents = async (req, res, next) => {
     res.json({ total: students.length, students });
   } catch (err) {
     next(err);
+  }
+};
+
+
+
+// ---- Get Student by ID ----
+exports.getStudentById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const objectId = new mongoose.Types.ObjectId(id);
+
+    // --- Basic info with groups ---
+    const user = await User.aggregate([
+      { $match: { _id: objectId } },
+      {
+        $lookup: {
+          from: "groups",
+          localField: "groups",
+          foreignField: "_id",
+          as: "groupDetails"
+        }
+      },
+      {
+        $project: {
+          _id: 1,
+          firstName: 1,
+          lastName: 1,
+          email: 1,
+          enabled: 1,
+          groups: {
+            $cond: [
+              { $gt: [{ $size: "$groupDetails" }, 0] },
+              {
+                $reduce: {
+                  input: "$groupDetails.name",
+                  initialValue: "",
+                  in: {
+                    $cond: [
+                      { $eq: ["$$value", ""] },
+                      "$$this",
+                      { $concat: ["$$value", ", ", "$$this"] }
+                    ]
+                  }
+                }
+              },
+              "-"
+            ]
+          }
+        }
+      }
+    ]);
+
+    const student = user[0];
+    if (!student) return res.status(404).json({ message: "Student not found" });
+
+    // --- Subject mapping ---
+    const subject_mapping = {
+      "Aerodynamics": "AERO",
+      "Duc's Version of Aerodynamics": "AERO",
+      "Human Factors": "HUF",
+      "Dupe of Human Factors": "HUF",
+      "Performance": "PERF",
+      "Navigation": "NAV",
+      "Meteorology": "MET",
+      "Law": "LAW",
+      "Basic Aeronautical Knowledge": "BAK",
+      "Aircraft General Knowledge": "AGK",
+      "Radio Telephony": "COM",
+      "Flight Planning": "FPL"
+    };
+
+    // --- Enrollments ---
+    const enrollments = await Enrollment.aggregate([
+      { $match: { "user.$id": objectId } },
+      {
+        $lookup: {
+          from: "course",
+          localField: "course.$id",
+          foreignField: "_id",
+          as: "courseDetails"
+        }
+      },
+      { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: "module",
+          localField: "courseDetails.modules.$id",
+          foreignField: "_id",
+          as: "modules"
+        }
+      },
+      {
+        $project: {
+          enrollmentId: "$_id",
+          course: { $ifNull: ["$courseDetails.shortTitle", "-"] },
+          createdDate: 1,
+          completedLessons: 1,
+          modules: {
+            $map: {
+              input: "$modules",
+              as: "mod",
+              in: {
+                title: "$$mod.title",
+                code: "$$mod.code",
+                lessonIds: "$$mod.lessons.$id",
+                totalLessons: { $size: { $ifNull: ["$$mod.lessons", []] } }
+              }
+            }
+          }
+        }
+      }
+    ]);
+
+    // --- Exams with course linkage ---
+    const exams = await ExamRecord.aggregate([
+      { $match: { "user.$id": objectId } },
+      {
+        $lookup: {
+          from: "exam",
+          localField: "exam.$id",
+          foreignField: "_id",
+          as: "examDetails"
+        }
+      },
+      { $unwind: "$examDetails" },
+      {
+        $lookup: {
+          from: "course",
+          localField: "examDetails.course.$id",
+          foreignField: "_id",
+          as: "courseDetails"
+        }
+      },
+      { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          correctAnswers: 1,
+          totalQuestions: { $size: { $ifNull: ["$examDetails.questions", []] } },
+          course: {
+            $cond: [
+              { $gt: [{ $size: { $ifNull: ["$courseDetails", []] } }, 0] },
+              "$courseDetails.shortTitle",
+              { $arrayElemAt: ["$examDetails.tags", 0] }
+            ]
+          }
+        }
+      }
+    ]);
+
+    // --- Build response ---
+    const theoryProgress = [];
+    const subjectBreakdowns = [];
+    const allSubjectsInvolvedSet = new Set();
+
+    for (const enr of enrollments) {
+      const completedLessons = (enr.completedLessons || []).map((c) =>
+        c.toString()
+      );
+
+      const courseSubjects = [
+        ...new Set(
+          enr.modules.map(
+            (m) => subject_mapping[m.title] || m.code || m.title
+          )
+        )
+      ];
+
+      courseSubjects.forEach((s) => allSubjectsInvolvedSet.add(s));
+
+      const subjectTotals = {};
+      enr.modules.forEach((mod) => {
+        const code = subject_mapping[mod.title] || mod.code || mod.title;
+        if (!subjectTotals[code]) {
+          subjectTotals[code] = { total: 0, completed: 0 };
+        }
+        subjectTotals[code].total += mod.totalLessons || 0;
+        subjectTotals[code].completed += completedLessons.filter((cl) =>
+          mod.lessonIds.map((x) => x.toString()).includes(cl)
+        ).length;
+      });
+
+      const modules = courseSubjects.map((code) => {
+        const data = subjectTotals[code] || { total: 0, completed: 0 };
+        return {
+          subject: code,
+          percentage:
+            data.total > 0
+              ? Math.round((data.completed / data.total) * 100)
+              : 0
+        };
+      });
+
+      const totalLessons = Object.values(subjectTotals).reduce(
+        (sum, s) => sum + s.total,
+        0
+      );
+      const totalCompleted = Object.values(subjectTotals).reduce(
+        (sum, s) => sum + s.completed,
+        0
+      );
+      const overall =
+        totalLessons > 0
+          ? `${Math.round((totalCompleted / totalLessons) * 100)}%`
+          : "0%";
+
+      theoryProgress.push({
+        enrollmentId: enr.enrollmentId,
+        course: enr.course,
+        createdDate: enr.createdDate,
+        modules,
+        overall,
+        subjects: courseSubjects
+      });
+
+      let breakdown = [];
+      if (courseSubjects.length > 0) {
+        const subjectAgg = await QuestionRecord.aggregate([
+          { $match: { "examRecord.$id": { $in: exams.map((e) => e._id) } } },
+          {
+            $lookup: {
+              from: "question",
+              localField: "question.$id",
+              foreignField: "_id",
+              as: "q"
+            }
+          },
+          { $unwind: "$q" },
+          { $unwind: "$q.tags" },
+          { $match: { "q.tags": { $in: courseSubjects } } },
+          {
+            $group: {
+              _id: "$q.tags",
+              total: { $sum: 1 },
+              correct: { $sum: { $cond: ["$correct", 1, 0] } }
+            }
+          },
+          {
+            $project: {
+              subject: "$_id",
+              percentage: {
+                $cond: [
+                  { $gt: ["$total", 0] },
+                  {
+                    $round: [
+                      { $multiply: [{ $divide: ["$correct", "$total"] }, 100] },
+                      0
+                    ]
+                  },
+                  0
+                ]
+              }
+            }
+          }
+        ]);
+
+        breakdown = courseSubjects.map((code) => {
+          const found = subjectAgg.find((s) => s.subject === code);
+          return { subject: code, percentage: found ? found.percentage : 0 };
+        });
+      }
+
+      subjectBreakdowns.push({
+        enrollmentId: enr.enrollmentId,
+        course: enr.course,
+        breakdown
+      });
+    }
+
+    const courseExamResults = {};
+    for (const e of exams) {
+      const course = e.course || "-";
+      const percentage = e.totalQuestions
+        ? Math.round((e.correctAnswers / e.totalQuestions) * 100)
+        : 0;
+
+      if (!courseExamResults[course]) {
+        courseExamResults[course] = {
+          examHistoryTrend: [],
+          mostRecentExamResult: null
+        };
+      }
+      courseExamResults[course].examHistoryTrend.push(percentage);
+      courseExamResults[course].mostRecentExamResult = percentage;
+    }
+
+    for (const course in courseExamResults) {
+      courseExamResults[course].examHistoryTrend.reverse();
+    }
+
+    res.json({
+      id: student._id,
+      firstName: student.firstName,
+      lastName: student.lastName,
+      email: student.email,
+      enabled: student.enabled,
+      groups: student.groups,
+      theoryProgress,
+      enrolledDate: theoryProgress.length > 0 ? theoryProgress[0].createdDate : null,
+      subjectBreakdowns,
+      subjectsInvolved: [...allSubjectsInvolvedSet],
+      courseExamResults
+    });
+  } catch (err) {
+    console.error("Error in getStudentById:", err);
+    res.status(500).json({
+      message: "Internal server error",
+      error: err.message
+    });
+  }
+};
+
+
+
+// ... (rest of your userController.js file) ...
+
+exports.updateStudentStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { enabled } = req.body;
+
+    if (typeof enabled !== "boolean") {
+      return res.status(400).json({ message: "enabled must be true or false" });
+    }
+
+    const updated = await User.findByIdAndUpdate(id, { enabled }, { new: true }).lean();
+    if (!updated) return res.status(404).json({ message: "Student not found" });
+
+    res.json({
+      message: `Student status updated to ${updated.enabled ? "Active" : "Inactive"}`,
+      student: {
+        id: updated._id,
+        firstName: updated.firstName,
+        lastName: updated.lastName,
+        enabled: updated.enabled, // Send the boolean to the frontend
+      },
+    });
+  } catch (err) {
+    console.error("Error updating student status:", err);
+    res.status(500).json({ message: "Server error while updating status" });
   }
 };
