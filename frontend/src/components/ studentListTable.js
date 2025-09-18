@@ -68,7 +68,12 @@ export default function StudentListTable({
             <table ref={tableRef} className="student-table w-full text-left">
               <thead>
                 <tr>
-                  <th className="table-header text-left py-4">Student</th>
+                  <th
+                    className="table-header text-left py-4"
+                    style={{ paddingLeft: "60px" }}
+                  >
+                    Student
+                  </th>
                   <th className="table-header text-left py-4">
                     Most Recent Enrollment
                   </th>

@@ -1,0 +1,291 @@
+.studentGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-height: auto;
+  overflow-x: auto;
+}
+
+.mainContent {
+  display: flex;
+  flex-direction: column;
+  /* gap: 20px; */
+  width: 100%;
+}
+
+.dashboard-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.header-with-back {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 44px;
+  margin-bottom: 12px;
+}
+
+.header-with-back h3 {
+  margin: 0;
+  line-height: 1;
+}
+
+.back-button {
+  background-color: white;
+  color: black;
+  border: 1.5px;
+  padding: 6px;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.back-button:hover {
+  color: #1271ff;
+  transform: translateY(3px) scale(0.98);
+}
+
+.group-list-section {
+  margin: 20px 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.group-list-title {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  margin-bottom: 16px;
+  margin-top: 10px;
+  color: #1271ff;
+}
+
+.group-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.create-new-group-btn {
+  background-color: white;
+  border: 1.5px solid #1271ff;
+  border-radius: 5px;
+  padding: 10px 20px;
+  color: #1271ff;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.create-new-group-btn:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.groups-slider-container {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: 3px;
+  margin-right: 3px;
+}
+
+.groups-slider {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 8px 0;
+  flex: 1;
+  padding-left: 6px;
+}
+
+.groups-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.groups-slider {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.slider-nav-btn {
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid #1271ff;
+  border-radius: 50%;
+  background-color: white;
+  color: #1271ff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.slider-nav-btn:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.slider-nav-btn .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.group-box {
+  border: 1.5px solid #1271ff;
+  border-radius: 20px;
+  padding: 20px 20px;
+  background-color: white;
+  height: 100px;
+  display: flex;
+  align-items: top;
+  width: 160px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.group-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.group-label {
+  font-family: "Montserrat", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: black;
+  text-align: left;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.group-value {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  color: rgb(0, 0, 0);
+  text-align: center;
+  font-size: 40px;
+}
+
+.group-box:hover {
+  background-color: #1271ff;
+  /* transform: scale(1.02); */
+}
+
+.group-box:hover .group-label,
+.group-box:hover .group-value {
+  color: white;
+}
+
+.group-box:active {
+  background-color: #1271ff;
+  /* transform: scale(0.98);
+  transition: all 0.1s ease; */
+}
+
+.group-box.selected {
+  background-color: #1271ff;
+  transform: scale(1.02);
+}
+
+.group-box.selected .group-label,
+.group-box.selected .group-value {
+  color: white;
+}
+
+/* Create New Group specific styles */
+.create-group-box {
+  border-style: dashed !important;
+  border-color: #1271ff !important;
+}
+
+.create-group-icon {
+  font-size: 72px !important;
+  font-weight: 500 !important;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.create-group-box:hover .create-group-icon {
+  color: white;
+}
+
+/* Group Action Buttons */
+.group-actions {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.group-action-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: none;
+  color: black;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.group-action-btn .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.group-action-btn.edit-btn:hover {
+  transform: scale(1.2);
+}
+
+.group-action-btn.delete-btn:hover {
+  color: #ff4d4f !important;
+}
+
+.group-box.selected .group-action-btn {
+  color: white;
+}
+
+.group-box:hover .group-action-btn {
+  color: white;
+}
+
+.loading-message,
+.no-groups-message {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  color: #6b7280;
+  font-style: italic;
+  padding: 20px;
+  text-align: center;
+  background-color: #f9fafb;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}

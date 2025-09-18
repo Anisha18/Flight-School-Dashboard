@@ -3,6 +3,7 @@ const { body } = require("express-validator");
 const { createUser } = require("../controllers/userController");
 const { listStudents } = require("../controllers/userController");
 const {getStudentById} = require("../controllers/userController");
+const {updateStudentStatus} = require("../controllers/userController")
 
 const router = express.Router();
 
@@ -19,6 +20,7 @@ router.post(
 
 router.get("/students", listStudents);
 router.get("/students/:id", getStudentById);
+router.patch("/:id/status", updateStudentStatus);
 
 
 module.exports = router;

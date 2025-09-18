@@ -9,6 +9,7 @@ export default function StudentToolBar({
   onFilterChange,
   totalStudents,
   onAddStudent,
+  onAllocateStudent,
 }) {
   const handleTagClick = (tag) => {
     if (selectedFilter === tag) {
@@ -84,13 +85,20 @@ export default function StudentToolBar({
         <div className="toolbar-section bordered-section">
           <div className="section-content">
             <span className="section-label">Total Enrolled Students</span>
-            <span className="section-value" style={{ fontSize: "40px" }}>
+            <span
+              className="section-value"
+              style={{ fontSize: "40px", fontWeight: "700" }}
+            >
               {totalStudents}
             </span>
           </div>
         </div>
 
-        <div className="toolbar-section bordered-section hoverable-section">
+        <div
+          className="toolbar-section bordered-section hoverable-section"
+          onClick={onAllocateStudent}
+          style={{ cursor: "pointer" }}
+        >
           <div className="section-content">
             <span className="section-label">Student Groups</span>
             <span
@@ -104,8 +112,8 @@ export default function StudentToolBar({
 
         <div
           className="toolbar-section bordered-section hoverable-section"
-          onClick={onAddStudent}   // <-- Add this
-          style={{ cursor: "pointer" }}  // optional: show pointer on hover
+          onClick={onAddStudent} // <-- Add this
+          style={{ cursor: "pointer" }} // optional: show pointer on hover
         >
           <div className="section-content">
             <span className="section-label">Add New Students</span>

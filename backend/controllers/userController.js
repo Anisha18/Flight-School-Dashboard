@@ -7,6 +7,7 @@ const { validationResult } = require("express-validator");
 const Enrollment = require("../models/enrolmentModel");
 const mongoose = require("mongoose");
 const Module = require("../models/moduleModel")
+const Group = require("../models/groupModel") // Assuming you have a Group model
 
 // ---- Create User ----
 exports.createUser = async (req, res) => {
@@ -96,11 +97,11 @@ async function getWeakestArea(userId) {
         }
       },
       { $sort: { totalWrong: -1 } },
-      { $limit: 1 } // only weakest subject
+      { $limit: 1 }
     ]);
 
     if (results.length > 0) {
-      return results[0]._id; // e.g. "AERO"
+      return results[0]._id;
     } else {
       return "-";
     }
@@ -339,7 +340,7 @@ exports.listStudents = async (req, res, next) => {
         $addFields: {
           mostRecentEnrollment: {
             $cond: [
-              { $gt: [{ $size: { $ifNull: ["$mostRecentEnrollment", []] } }, 0] },
+              { $gt: [{ $size: "$mostRecentEnrollment" }, 0] },
               { $arrayElemAt: ["$mostRecentEnrollment.shortTitle", 0] },
               "-"
             ]
@@ -375,17 +376,59 @@ exports.listStudents = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-
 };
 
+
+
+// ---- Get Student by ID ----
 exports.getStudentById = async (req, res, next) => {
   try {
     const { id } = req.params;
     const objectId = new mongoose.Types.ObjectId(id);
 
-    // --- Basic info ---
-    const user = await User.findById(objectId).lean();
-    if (!user) return res.status(404).json({ message: "Student not found" });
+    // --- Basic info with groups ---
+    const user = await User.aggregate([
+      { $match: { _id: objectId } },
+      {
+        $lookup: {
+          from: "groups",
+          localField: "groups",
+          foreignField: "_id",
+          as: "groupDetails"
+        }
+      },
+      {
+        $project: {
+          _id: 1,
+          firstName: 1,
+          lastName: 1,
+          email: 1,
+          enabled: 1,
+          groups: {
+            $cond: [
+              { $gt: [{ $size: "$groupDetails" }, 0] },
+              {
+                $reduce: {
+                  input: "$groupDetails.name",
+                  initialValue: "",
+                  in: {
+                    $cond: [
+                      { $eq: ["$$value", ""] },
+                      "$$this",
+                      { $concat: ["$$value", ", ", "$$this"] }
+                    ]
+                  }
+                }
+              },
+              "-"
+            ]
+          }
+        }
+      }
+    ]);
+
+    const student = user[0];
+    if (!student) return res.status(404).json({ message: "Student not found" });
 
     // --- Subject mapping ---
     const subject_mapping = {
@@ -472,7 +515,7 @@ exports.getStudentById = async (req, res, next) => {
           totalQuestions: { $size: { $ifNull: ["$examDetails.questions", []] } },
           course: {
             $cond: [
-              { $gt: [{ $size: { $ifNull: ["$courseDetails", []] } }, 0] }, // FIX 1
+              { $gt: [{ $size: { $ifNull: ["$courseDetails", []] } }, 0] },
               "$courseDetails.shortTitle",
               { $arrayElemAt: ["$examDetails.tags", 0] }
             ]
@@ -491,7 +534,6 @@ exports.getStudentById = async (req, res, next) => {
         c.toString()
       );
 
-      // Normalize subjects
       const courseSubjects = [
         ...new Set(
           enr.modules.map(
@@ -500,10 +542,8 @@ exports.getStudentById = async (req, res, next) => {
         )
       ];
 
-      // Track global subjects
       courseSubjects.forEach((s) => allSubjectsInvolvedSet.add(s));
 
-      // Per-subject totals
       const subjectTotals = {};
       enr.modules.forEach((mod) => {
         const code = subject_mapping[mod.title] || mod.code || mod.title;
@@ -516,7 +556,6 @@ exports.getStudentById = async (req, res, next) => {
         ).length;
       });
 
-      // Per-subject %
       const modules = courseSubjects.map((code) => {
         const data = subjectTotals[code] || { total: 0, completed: 0 };
         return {
@@ -528,7 +567,6 @@ exports.getStudentById = async (req, res, next) => {
         };
       });
 
-      // Overall %
       const totalLessons = Object.values(subjectTotals).reduce(
         (sum, s) => sum + s.total,
         0
@@ -551,7 +589,6 @@ exports.getStudentById = async (req, res, next) => {
         subjects: courseSubjects
       });
 
-      // Exam performance per subject
       let breakdown = [];
       if (courseSubjects.length > 0) {
         const subjectAgg = await QuestionRecord.aggregate([
@@ -606,7 +643,6 @@ exports.getStudentById = async (req, res, next) => {
       });
     }
 
-    // --- Course exam results (trend + most recent per course) ---
     const courseExamResults = {};
     for (const e of exams) {
       const course = e.course || "-";
@@ -624,18 +660,17 @@ exports.getStudentById = async (req, res, next) => {
       courseExamResults[course].mostRecentExamResult = percentage;
     }
 
-    // Reverse each course trend (oldest → newest)
     for (const course in courseExamResults) {
       courseExamResults[course].examHistoryTrend.reverse();
     }
 
-    // --- Final response ---
     res.json({
-      id: user._id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      status: user.enabled ? "Active" : "Inactive",
+      id: student._id,
+      firstName: student.firstName,
+      lastName: student.lastName,
+      email: student.email,
+      enabled: student.enabled,
+      groups: student.groups,
       theoryProgress,
       enrolledDate: theoryProgress.length > 0 ? theoryProgress[0].createdDate : null,
       subjectBreakdowns,
@@ -648,5 +683,36 @@ exports.getStudentById = async (req, res, next) => {
       message: "Internal server error",
       error: err.message
     });
+  }
+};
+
+
+
+// ... (rest of your userController.js file) ...
+
+exports.updateStudentStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { enabled } = req.body;
+
+    if (typeof enabled !== "boolean") {
+      return res.status(400).json({ message: "enabled must be true or false" });
+    }
+
+    const updated = await User.findByIdAndUpdate(id, { enabled }, { new: true }).lean();
+    if (!updated) return res.status(404).json({ message: "Student not found" });
+
+    res.json({
+      message: `Student status updated to ${updated.enabled ? "Active" : "Inactive"}`,
+      student: {
+        id: updated._id,
+        firstName: updated.firstName,
+        lastName: updated.lastName,
+        enabled: updated.enabled, // Send the boolean to the frontend
+      },
+    });
+  } catch (err) {
+    console.error("Error updating student status:", err);
+    res.status(500).json({ message: "Server error while updating status" });
   }
 };

@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const dotenv = require("dotenv");
 const userRoutes = require("./routes/user");
 const groupRoutes = require("./routes/groups");
+const noteRoutes = require("./routes/noteRoutes")
 const instructorRoutes = require("./routes/instructors");
 const errorHandler = require("./middlewares/errorHandler");
 const cors = require("cors");
@@ -31,6 +32,7 @@ mongoose
 app.use("/api", userRoutes);
 app.use("/api", groupRoutes);
 app.use("/api", instructorRoutes);
+app.use("/api/notes", noteRoutes)
 
 // Default route
 app.get("/", (req, res) => {
