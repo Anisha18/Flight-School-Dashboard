@@ -54,87 +54,99 @@ export default function StudentGroupListTable({
             style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}
           >
             <div className="student-table-scroll-sgp rounded-[inherit] p-4 md:p-6">
-            <table
-              ref={tableRef}
-              className="student-table-sgp w-full text-left"
-            >
-              <thead>
-                <tr>
-                  <th className="table-header-sgp text-left py-4">Student</th>
-                  {showActionColumn && (
-                    <th className="table-header-sgp text-right py-4">
-                      <button
-                        className="add-new-students-btn-sgp"
-                        onClick={() => console.log("Add new students clicked")}
-                        title="Add New Students"
-                      >
-                        Add New Students
-                      </button>
+              <table
+                ref={tableRef}
+                className="student-table-sgp w-full text-left"
+              >
+                <thead>
+                  <tr>
+                    <th
+                      className="table-header-sgp text-left py-4 "
+                      style={{ paddingLeft: "60px" }}
+                    >
+                      Student
                     </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {visibleStudents.map((student) => (
-                  <tr key={student.id} className="border-b border-gray-200">
-                    <td className="py-4">
-                      <div className="student-info-sgp">
-                        <div className="student-avatar-sgp">
-                          {String(student.name || "")
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .toUpperCase()}
-                        </div>
-                        <span className="student-name-sgp">{student.name}</span>
-                      </div>
-                    </td>
                     {showActionColumn && (
+                      <th className="table-header-sgp text-right py-4">
+                        <button
+                          className="add-new-students-btn-sgp"
+                          onClick={() =>
+                            console.log("Add new students clicked")
+                          }
+                          title="Add New Students"
+                        >
+                          Add New Students
+                        </button>
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleStudents.map((student) => (
+                    <tr key={student.id} className="border-b border-gray-200">
                       <td className="py-4">
-                        <div className="group-assignment-sgp">
+                        <div className="student-info-sgp">
+                          <div className="student-avatar-sgp">
+                            {String(student.name || "")
+                              .split(" ")
+                              .map((n) => n[0])
+                              .join("")
+                              .toUpperCase()}
+                          </div>
+                          <span className="student-name-sgp">
+                            {student.name}
+                          </span>
+                        </div>
+                      </td>
+                      {showActionColumn && (
+                        <td className="py-4">
+                          <div className="group-assignment-sgp">
+                            <button
+                              className="remove-button-sgp"
+                              onClick={() =>
+                                console.log(
+                                  "Remove student from group:",
+                                  student.name
+                                )
+                              }
+                              title="Remove from Group"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+
+                  {students.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={columnCount}
+                        className="py-8 text-center text-gray-500"
+                      >
+                        No students found.
+                      </td>
+                    </tr>
+                  )}
+
+                  {hasMore && (
+                    <tr>
+                      <td colSpan={2} className="py-4">
+                        <div className="button-container-sgp">
                           <button
-                            className="remove-button-sgp"
-                            onClick={() =>
-                              console.log("Remove student from group:", student.name)
-                            }
-                            title="Remove from Group"
+                            type="button"
+                            onClick={handleViewMore}
+                            aria-label="View more students"
                           >
-                            Remove
+                            View More Students
                           </button>
                         </div>
                       </td>
-                    )}
-                  </tr>
-                ))}
-
-                {students.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={columnCount}
-                      className="py-8 text-center text-gray-500"
-                    >
-                      No students found.
-                    </td>
-                  </tr>
-                )}
-
-                {hasMore && (
-                  <tr>
-                    <td colSpan={2} className="py-4">
-                      <div className="button-container-sgp">
-                        <button
-                          type="button"
-                          onClick={handleViewMore}
-                          aria-label="View more students"
-                        >
-                          View More Students
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </>

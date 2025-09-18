@@ -56,6 +56,7 @@
 .group-list-section {
   margin: 20px 0;
   margin-top: 0;
+  margin-bottom: 0;
 }
 
 .group-list-title {
@@ -67,13 +68,79 @@
   color: #1271ff;
 }
 
-.groups-container {
+.group-list-header {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.create-new-group-btn {
+  background-color: white;
+  border: 1.5px solid #1271ff;
+  border-radius: 5px;
+  padding: 10px 20px;
+  color: #1271ff;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.create-new-group-btn:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.groups-slider-container {
+  display: flex;
+  align-items: center;
   gap: 16px;
-  align-items: stretch;
   margin-left: 3px;
   margin-right: 3px;
+}
+
+.groups-slider {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 8px 0;
+  flex: 1;
+  padding-left: 6px;
+}
+
+.groups-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.groups-slider {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.slider-nav-btn {
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid #1271ff;
+  border-radius: 50%;
+  background-color: white;
+  color: #1271ff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.slider-nav-btn:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.slider-nav-btn .material-symbols-outlined {
+  font-size: 20px;
 }
 
 .group-box {
@@ -84,9 +151,8 @@
   height: 100px;
   display: flex;
   align-items: top;
-  flex: 1 auto;
-  min-width: 140px;
-  max-width: 200px;
+  width: 160px;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 0.3s ease;
   position: relative;

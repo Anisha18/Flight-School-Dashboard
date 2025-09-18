@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import "../css/studentGroup.css";
 import StudentGroupListTable from "../components/studentGroupListTable";
@@ -32,6 +32,7 @@ function mapApiStudent(s) {
 
 export default function StudentGroup() {
   const navigate = useNavigate();
+  const sliderRef = useRef(null);
   const [students, setStudents] = useState([]);
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +42,24 @@ export default function StudentGroup() {
 
   const handleBackClick = () => {
     navigate("/students");
+  };
+
+  const scrollLeft = () => {
+    if (sliderRef.current) {
+      sliderRef.current.scrollBy({
+        left: -200,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  const scrollRight = () => {
+    if (sliderRef.current) {
+      sliderRef.current.scrollBy({
+        left: 200,
+        behavior: 'smooth'
+      });
+    }
   };
 
   const handleGroupClick = async (groupName) => {
@@ -174,69 +193,86 @@ export default function StudentGroup() {
 
         {/* === GROUP LIST SECTION === */}
         <div className="group-list-section">
-          <h4 className="group-list-title">Group List</h4>
-          <div className="groups-container">
-            {/* Show All Students option */}
-            <div 
-              className={`group-box ${selectedGroup === null ? 'selected' : ''}`}
-              onClick={handleShowAllStudents}
-            >
-              <div className="group-content">
-                <span className="group-label">All Students</span>
-                <span className="group-value">{groupCounts.total || 0}</span>
-              </div>
-            </div>
-            
-            {/* Existing Groups */}
-            {groups.length > 0 ? (
-              groups.map((group) => (
-                <div 
-                  key={group._id} 
-                  className={`group-box ${selectedGroup === group.name ? 'selected' : ''}`}
-                  onClick={() => handleGroupClick(group.name)}
-                >
-                  <div className="group-content">
-                    <span className="group-label">{group.name}</span>
-                    <span className="group-value">{groupCounts[group.name] || 0}</span>
-                  </div>
-                  <div className="group-actions">
-                    <button 
-                      className="group-action-btn edit-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        console.log('Edit group:', group.name);
-                      }}
-                      title="Edit Group"
-                    >
-                      <span className="material-symbols-outlined">edit</span>
-                    </button>
-                    <button 
-                      className="group-action-btn delete-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        console.log('Delete group:', group.name);
-                      }}
-                      title="Delete Group"
-                    >
-                      <span className="material-symbols-outlined">delete</span>
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              !loading && <div className="no-groups-message">No groups found</div>
-            )}
-            
-            {/* Create New Group option - Always at the end */}
-            <div 
-              className="group-box create-group-box"
+          <div className="group-list-header">
+            <h4 className="group-list-title">Group List</h4>
+            <button 
+              className="create-new-group-btn"
               onClick={() => console.log('Create new group clicked')}
+              title="Create New Group"
             >
-              <div className="group-content">
-                <span className="group-label">Create New Group</span>
-                <span className="group-value create-group-icon">+</span>
+              Create New Group
+            </button>
+          </div>
+          
+          <div className="groups-slider-container">
+            <button 
+              className="slider-nav-btn left"
+              onClick={scrollLeft}
+              title="Scroll Left"
+            >
+              <span className="material-symbols-outlined">chevron_left</span>
+            </button>
+            
+            <div className="groups-slider" ref={sliderRef}>
+              {/* Show All Students option */}
+              <div 
+                className={`group-box ${selectedGroup === null ? 'selected' : ''}`}
+                onClick={handleShowAllStudents}
+              >
+                <div className="group-content">
+                  <span className="group-label">All Students</span>
+                  <span className="group-value">{groupCounts.total || 0}</span>
+                </div>
               </div>
+              
+              {/* Existing Groups */}
+              {groups.length > 0 ? (
+                groups.map((group) => (
+                  <div 
+                    key={group._id} 
+                    className={`group-box ${selectedGroup === group.name ? 'selected' : ''}`}
+                    onClick={() => handleGroupClick(group.name)}
+                  >
+                    <div className="group-content">
+                      <span className="group-label">{group.name}</span>
+                      <span className="group-value">{groupCounts[group.name] || 0}</span>
+                    </div>
+                    <div className="group-actions">
+                      <button 
+                        className="group-action-btn edit-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          console.log('Edit group:', group.name);
+                        }}
+                        title="Edit Group"
+                      >
+                        <span className="material-symbols-outlined">edit</span>
+                      </button>
+                      <button 
+                        className="group-action-btn delete-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          console.log('Delete group:', group.name);
+                        }}
+                        title="Delete Group"
+                      >
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                !loading && <div className="no-groups-message">No groups found</div>
+              )}
             </div>
+            
+            <button 
+              className="slider-nav-btn right"
+              onClick={scrollRight}
+              title="Scroll Right"
+            >
+              <span className="material-symbols-outlined">chevron_right</span>
+            </button>
           </div>
         </div>
 
