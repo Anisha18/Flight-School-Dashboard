@@ -40,11 +40,13 @@ const UserSchema = new Schema({
   tags: [{
     type: String
   }],
-  group: {
-    type: Schema.Types.ObjectId,
-    ref: "Group",
-    required: true
-  },
+  groups: [   // ✅ Updated: store multiple groups
+    {
+      type: Schema.Types.ObjectId,
+      ref: "Group",
+      required: true
+    }
+  ],
   instructor: {
     type: Schema.Types.ObjectId,
     ref: "Instructor",
@@ -52,8 +54,7 @@ const UserSchema = new Schema({
   }
 }, {
   collection: "user",
-  timestamps: true // optional: adds createdAt & updatedAt automatically
+  timestamps: true
 });
 
-// Export model
-module.exports = mongoose.model("User", UserSchema);  
+module.exports = mongoose.model("User", UserSchema);
