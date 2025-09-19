@@ -324,25 +324,43 @@ h2 {
 }
 
 .confirm-buttons {
-  margin-top: 16px;
+  margin-top: 20px;
   display: flex;
-  justify-content: space-around;
+  justify-content: center;
+  gap: 20px; /* spacing between Yes and No */
 }
 
-.confirm-btn {
-  background-color: #3ce74a;
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
+.confirm-btn,
 .cancel-btn {
-  background-color: #e7473c;
-  color: black;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
+  min-width: 100px; /* bigger button */
+  font-size: 15px;
+  font-weight: 500;
+  padding: 12px 20px;
+  border-radius: 8px;
   cursor: pointer;
+  transition: all 0.2s ease;
+  background: white; /* plain background by default */
 }
+
+/* YES button (green border + text, hover fills green) */
+.confirm-btn {
+  border: 1px solid #10b981;
+  color: #10b981;
+}
+
+.confirm-btn:hover {
+  background-color: #10b981;
+  color: white;
+}
+
+/* NO button (same style as remove button) */
+.cancel-btn {
+  border: 1px solid #ff4d4f;
+  color: #ff4d4f;
+}
+
+.cancel-btn:hover {
+  background-color: #ff4d4f;
+  color: white;
+}
+
