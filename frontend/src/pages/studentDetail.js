@@ -37,33 +37,35 @@ export default function StudentDetail() {
 
   const handleBackClick = () => navigate("/students");
 
-  useEffect(() => {
-    async function fetchStudent() {
-      try {
-        setLoading(true);
-        const res = await axios.get(
-          `${process.env.REACT_APP_API_BASE}/api/students/${id}`
-        );
+  // Reusable function to fetch student data
+  const fetchStudentData = async () => {
+    try {
+      setLoading(true);
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_BASE}/api/students/${id}`
+      );
 
-        const noteRes = await axios.get(
-          `${process.env.REACT_APP_API_BASE}/api/notes/${id}`
-        );
+      const noteRes = await axios.get(
+        `${process.env.REACT_APP_API_BASE}/api/notes/${id}`
+      );
 
-        setStudent(res.data);
-        setNote(noteRes.data?.content || "");
+      setStudent(res.data);
+      setNote(noteRes.data?.content || "");
 
-        if (res.data.theoryProgress?.length > 0) {
-          setActiveCourse(res.data.theoryProgress[0].course);
-        }
-      } catch (err) {
-        console.error(err);
-        setError("Failed to load student details.");
-      } finally {
-        setLoading(false);
+      if (res.data.theoryProgress?.length > 0) {
+        setActiveCourse(res.data.theoryProgress[0].course);
       }
+    } catch (err) {
+      console.error(err);
+      setError("Failed to load student details.");
+    } finally {
+      setLoading(false);
     }
+  };
 
-    fetchStudent();
+  // Fetch student data on component mount
+  useEffect(() => {
+    fetchStudentData();
   }, [id]);
 
   if (loading)
@@ -133,12 +135,12 @@ export default function StudentDetail() {
   };
   const handleCloseAssignGroupModal = () => {
     setShowAssignGroupModal(false);
+    fetchStudentData(); // Refresh student data to get updated groups
   };
 
   const handleAssignGroupSaved = () => {
     setShowAssignGroupModal(false);
-    // TODO: Refresh student data to show updated groups
-    // You can implement data refresh logic here
+    fetchStudentData(); // Refresh student data to get updated groups
   };
 
   return (

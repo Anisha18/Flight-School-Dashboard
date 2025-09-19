@@ -31,22 +31,34 @@ export default function AssignGroupForStudent({
   };
 
   // Handle adding a group
-  const handleAddGroup = () => {
+  const handleAddGroup = async () => {
     if (groupId && groupSearch) {
       const selectedGroup = groups.find((g) => g._id === groupId);
       if (selectedGroup) {
-        // Check if group is already assigned
         const isAlreadyAssigned = modifiedGroups.some((group) => {
-          const groupName =
-            typeof group === "string" ? group : group.name;
+          const groupName = typeof group === "string" ? group : group.name;
           return groupName === selectedGroup.name;
         });
 
         if (!isAlreadyAssigned) {
-          setModifiedGroups([...modifiedGroups, selectedGroup]);
-          setGroupId("");
-          setGroupSearch("");
-          setGroupOpen(false);
+          try {
+            // Call backend to add group
+            await axios.put(`${API_BASE}/api/groups/${groupId}/users/${studentId}`);
+
+            // Update local state
+            const updatedGroups = [...modifiedGroups, selectedGroup];
+            setModifiedGroups(updatedGroups);
+            setGroupId("");
+            setGroupSearch("");
+            setGroupOpen(false);
+            setMsg("Group added successfully!");
+            setTimeout(() => setMsg(null), 3000);
+          } catch (err) {
+            console.error(err);
+            setMsg("Failed to add group. Try again.");
+            // Notify parent
+            if (onSaved) onSaved();
+          }
         } else {
           setMsg("This group is already assigned to the student.");
           setTimeout(() => setMsg(null), 3000);
