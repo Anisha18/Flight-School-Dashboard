@@ -15,19 +15,57 @@ export default function AssignGroupForStudent({
   const [groupId, setGroupId] = useState("");
   const [groupOpen, setGroupOpen] = useState(false);
 
-  const [msg, setMsg] = useState(null);
+  const [msg, setMsg] = useState({ text: "", type: "" });
 
   const [groups, setGroups] = useState([]);
   const [filteredGroups, setFilteredGroups] = useState([]);
   const [groupSearch, setGroupSearch] = useState("");
   const [modifiedGroups, setModifiedGroups] = useState([]);
+  const [confirmRemove, setConfirmRemove] = useState({
+    visible: false,
+    index: null,
+    groupName: ""
+  });
 
   // Handle removing a group
-  const handleRemoveGroup = (indexToRemove) => {
-    const updatedGroups = modifiedGroups.filter(
-      (_, index) => index !== indexToRemove
-    );
-    setModifiedGroups(updatedGroups);
+  const handleRemoveGroup = (index) => {
+    const group = modifiedGroups[index];
+    const groupName = typeof group === "string" ? group : group.name;
+    
+    setConfirmRemove({
+      visible: true,
+      index,
+      groupName
+    });
+  };
+
+  const confirmRemoveGroup = async () => {
+    console.log("Confirm remove clicked", confirmRemove);
+    const group = modifiedGroups[confirmRemove.index];
+    const groupId = typeof group === "string" ? null : group._id;
+
+    if (groupId) {
+      try {
+        console.log("Calling API DELETE:", `${API_BASE}/api/groups/${groupId}/users/${studentId}`);
+        const response = await axios.delete(`${API_BASE}/api/groups/${groupId}/users/${studentId}`);
+        console.log("API Response:", response.data);
+        const updatedGroups = modifiedGroups.filter(
+          (_, i) => i !== confirmRemove.index
+        );
+        setModifiedGroups(updatedGroups);
+        setMsg({text: "Group removed successfully!", type:"success"});
+        setTimeout(() => setMsg({ text: "", type: "" }), 3000);
+      } catch (err) {
+        console.error(err);
+        setMsg({text: "Failed to remove group.", type:"error"});
+      }
+    }
+
+    setConfirmRemove({ visible: false, index: null, groupName: "" });
+  };
+
+  const cancelRemoveGroup = () => {
+    setConfirmRemove({ visible: false, index: null, groupName: "" });
   };
 
   // Handle adding a group
@@ -51,17 +89,17 @@ export default function AssignGroupForStudent({
             setGroupId("");
             setGroupSearch("");
             setGroupOpen(false);
-            setMsg("Group added successfully!");
-            setTimeout(() => setMsg(null), 3000);
+            setMsg({text: "Group added successfully!", type:"success"});
+            setTimeout(() => setMsg({ text: "", type: "" }), 3000);
           } catch (err) {
             console.error(err);
-            setMsg("Failed to add group. Try again.");
+            setMsg({text: "Failed to add group. Try again.", type:"error"});
             // Notify parent
             if (onSaved) onSaved();
           }
         } else {
-          setMsg("This group is already assigned to the student.");
-          setTimeout(() => setMsg(null), 3000);
+          setMsg({ text: "This group is already assigned to the student.", type: "error" });
+          setTimeout(() => setMsg({ text: "", type: "" }), 3000);
         }
       }
     }
@@ -73,7 +111,7 @@ export default function AssignGroupForStudent({
 
     setGroupId("");
     setGroupSearch("");
-    setMsg(null);
+    setMsg({ text: "", type: "" });
 
     // Initialize modifiedGroups with currentGroups
     setModifiedGroups([...currentGroups]);
@@ -83,7 +121,7 @@ export default function AssignGroupForStudent({
         const response = await axios.get(`${API_BASE}/api/groups`);
         setGroups(response.data || []);
       } catch (e) {
-        setMsg("Failed to load groups data.");
+        setMsg({text: "Failed to load groups data.", type:"error" });
       }
     };
     fetchOptions();
@@ -101,7 +139,11 @@ export default function AssignGroupForStudent({
           </button>
         </div>
 
-        {msg && <div className="alert alert-error">{msg}</div>}
+        {msg.text && (
+          <div className={`alert ${msg.type === "success" ? "alert-success" : "alert-error"}`}>
+            {msg.text}
+          </div>
+        )}
 
         {/* Current Groups Display */}
         <div className="field">
@@ -199,6 +241,23 @@ export default function AssignGroupForStudent({
             </button>
           </div>
         </div>
+        {confirmRemove.visible && (
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <p>
+                Are you sure you want to remove "{studentName}" from "{confirmRemove.groupName}"?
+              </p>
+              <div className="confirm-buttons">
+                <button className="confirm-btn" onClick={confirmRemoveGroup}>
+                  Yes
+                </button>
+                <button className="cancel-btn" onClick={cancelRemoveGroup}>
+                  No
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

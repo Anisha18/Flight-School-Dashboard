@@ -47,7 +47,7 @@ exports.getUsersWithGroups = async (req, res) => {
     // Fetch users with optional filtering
     const users = await User.find(query)
       .select("firstName lastName groups")
-      .populate("groups", "name -_id") // Only include group name
+      .populate("groups", "name _id") // Only include group name
       .sort({ lastName: 1, firstName: 1 }) // Optional: sort alphabetically
       .lean();
 

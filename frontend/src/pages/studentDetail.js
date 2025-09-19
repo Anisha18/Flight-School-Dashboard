@@ -34,6 +34,7 @@ export default function StudentDetail() {
   const [showRemoveSuccess, setShowRemoveSuccess] = useState(false);
   const [showNotesSuccess, setShowNotesSuccess] = useState(false);
   const [showAssignGroupModal, setShowAssignGroupModal] = useState(false);
+  const [allGroups, setAllGroups] = useState([]);
 
   const handleBackClick = () => navigate("/students");
 
@@ -41,20 +42,24 @@ export default function StudentDetail() {
   const fetchStudentData = async () => {
     try {
       setLoading(true);
-      const res = await axios.get(
-        `${process.env.REACT_APP_API_BASE}/api/students/${id}`
-      );
 
-      const noteRes = await axios.get(
-        `${process.env.REACT_APP_API_BASE}/api/notes/${id}`
-      );
-
+      // Fetch student
+      const res = await axios.get(`${process.env.REACT_APP_API_BASE}/api/students/${id}`);
       setStudent(res.data);
+
+      // Fetch notes
+      const noteRes = await axios.get(`${process.env.REACT_APP_API_BASE}/api/notes/${id}`);
       setNote(noteRes.data?.content || "");
 
+      // Fetch all groups for mapping
+      const groupsRes = await axios.get(`${process.env.REACT_APP_API_BASE}/api/groups`);
+      setAllGroups(groupsRes.data || []);
+
+      // Set active course
       if (res.data.theoryProgress?.length > 0) {
         setActiveCourse(res.data.theoryProgress[0].course);
       }
+
     } catch (err) {
       console.error(err);
       setError("Failed to load student details.");
@@ -143,6 +148,19 @@ export default function StudentDetail() {
     fetchStudentData(); // Refresh student data to get updated groups
   };
 
+  // Before the return statement
+  const normalizedGroups = Array.isArray(student.groups)
+    ? student.groups
+    : typeof student.groups === "string"
+      ? student.groups.split(",").map((g) => g.trim())
+      : [];
+
+  const currentGroups = normalizedGroups.map((g) => {
+    if (typeof g === "object" && g._id) return { name: g.name, _id: g._id };
+    const group = allGroups.find((grp) => grp.name === g);
+    return group ? { name: group.name, _id: group._id } : { name: g };
+  });
+
   return (
     <div className="student-detail-container">
       {/* === SUCCESS MESSAGES === */}
@@ -164,11 +182,7 @@ export default function StudentDetail() {
         studentName={`${student?.firstName || ""} ${
           student?.lastName || ""
         }`.trim()}
-        currentGroups={
-          student?.groups
-            ? student.groups.split(",").map((g) => ({ name: g.trim() }))
-            : []
-        }
+        currentGroups={currentGroups}
       />
 
       {/* === BACK BUTTON === */}
