@@ -706,10 +706,6 @@ exports.getStudentById = async (req, res, next) => {
   }
 };
 
-
-
-// ... (rest of your userController.js file) ...
-
 exports.updateStudentStatus = async (req, res) => {
   try {
     const { id } = req.params;
