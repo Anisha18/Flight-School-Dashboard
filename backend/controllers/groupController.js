@@ -1,37 +1,21 @@
-// controllers/groupController.js
 const Group = require("../models/groupModel");
 const User = require("../models/userModel");
 
-// POST /api/groups
 exports.createGroup = async (req, res) => {
   try {
-    const name = (req.body.name || "").trim();
-    const description = (req.body.description || "").trim();
-    if (!name) return res.status(400).json({ message: "Name required" });
-
-    const saved = await new Group({ name, description }).save();
-    res.status(201).json({ _id: saved._id, name: saved.name, description: saved.description });
+    const group = new Group({ name: req.body.name, description: req.body.description });
+    const saved = await group.save();
+    res.status(201).json(saved);
   } catch (err) {
-    // duplicate name (covers unique index w/ collation)
-    if (err && err.code === 11000) {
-      return res.status(409).json({ message: "Group name already exists" });
-    }
-    console.error("createGroup error:", err);
     res.status(500).json({ message: "Failed to create group" });
   }
 };
 
-// GET /api/groups -> [{ _id, name }]
-exports.getAllGroups = async (_req, res) => {
+exports.getAllGroups = async (req, res) => {
   try {
-    const groups = await Group.find()
-      .select("name _id")
-      .collation({ locale: "en", strength: 2 })   // case-insensitive sort
-      .sort({ name: 1 })
-      .lean();
+    const groups = await Group.find().select("name _id").lean();
     res.json(groups);
   } catch (err) {
-    console.error("getAllGroups error:", err);
     res.status(500).json({ message: "Failed to fetch groups" });
   }
 };
