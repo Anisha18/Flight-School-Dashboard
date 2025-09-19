@@ -157,7 +157,6 @@ export default function AssignGroupForStudent({
                     {typeof group === "string"
                       ? group
                       : group.name || "Unknown Group"}
-                      : group.name || "Unknown Group"}
                   </span>
                   <button
                     className="remove-group-btn"
