@@ -3,10 +3,18 @@ const User = require("../models/userModel");
 
 exports.createGroup = async (req, res) => {
   try {
-    const group = new Group({ name: req.body.name, description: req.body.description });
-    const saved = await group.save();
-    res.status(201).json(saved);
+    const name = (req.body.name || "").trim();
+    if (!name) return res.status(400).json({ message: "Group name is required" });
+    // duplicate guard (case-insensitive)
+    const dup = await Group.findOne({ name })
+      .collation({ locale: "en", strength: 2 })
+      .lean();
+    if (dup) return res.status(409).json({ message: "Group name already exists" });
+
+    const saved = await new Group({ name }).save();
+    res.status(201).json({ _id: saved._id, name: saved.name, createdAt: saved.createdAt });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ message: "Failed to create group" });
   }
 };
