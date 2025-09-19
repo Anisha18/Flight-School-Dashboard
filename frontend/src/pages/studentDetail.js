@@ -20,7 +20,6 @@ import AssignGroupForStudent from "../components/assignGroupForStudent";
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
 );
-const IconEdit = () => <span className="material-symbols-outlined">edit</span>;
 
 export default function StudentDetail() {
   const { id } = useParams();
@@ -162,7 +161,11 @@ export default function StudentDetail() {
         studentName={`${student?.firstName || ""} ${
           student?.lastName || ""
         }`.trim()}
-        currentGroups={student?.theoryProgress || []}
+        currentGroups={
+          student?.groups
+            ? student.groups.split(",").map((g) => ({ name: g.trim() }))
+            : []
+        }
       />
 
       {/* === BACK BUTTON === */}
