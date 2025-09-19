@@ -38,7 +38,7 @@ export default function AssignGroupForStudent({
         // Check if group is already assigned
         const isAlreadyAssigned = modifiedGroups.some((group) => {
           const groupName =
-            typeof group === "string" ? group : group.course || group.name;
+            typeof group === "string" ? group : group.name;
           return groupName === selectedGroup.name;
         });
 
@@ -102,7 +102,7 @@ export default function AssignGroupForStudent({
                   <span className="group-name">
                     {typeof group === "string"
                       ? group
-                      : group.course || group.name || "Unknown Group"}
+                      : group.name || "Unknown Group"}
                   </span>
                   <button
                     className="remove-group-btn"

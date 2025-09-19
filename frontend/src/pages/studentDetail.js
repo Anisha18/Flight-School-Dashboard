@@ -162,7 +162,11 @@ export default function StudentDetail() {
         studentName={`${student?.firstName || ""} ${
           student?.lastName || ""
         }`.trim()}
-        currentGroups={student?.theoryProgress || []}
+        currentGroups={
+          student?.groups
+            ? student.groups.split(",").map((g) => ({ name: g.trim() }))
+            : []
+        }
       />
 
       {/* === BACK BUTTON === */}
