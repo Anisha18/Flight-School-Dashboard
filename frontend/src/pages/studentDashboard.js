@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "../css/studentDashboard.css";
-import StudentListTable from "../components/studentListTable";
+import StudentListTable from "../components/ studentListTable";
 import StudentToolBar from "../components/studentToolBar";
 import AddStudent from "../components/AddStudent";
 import axios from "axios";
@@ -16,15 +17,16 @@ function toTitleCase(str = "") {
     .join(" ");
 }
 
-function mapApiStudent(s, idx) {
+function mapApiStudent(s) {
   const first = toTitleCase(s.firstName || "");
   const last = toTitleCase(s.lastName || "");
   const name = [first, last].filter(Boolean).join(" ") || "Unknown";
+
   return {
-    id: s._id || s.id || idx,
+    id: s.userId || s._id, 
     name,
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
-    group: s.groups || "-",
+    group: s.group || "-",
     overallTheoryCompleted: s.overallTheoryCompleted || "0%",
     weakestArea: s.weakestArea || "-",
     examReadiness: s.examReadiness || "-",
@@ -32,7 +34,9 @@ function mapApiStudent(s, idx) {
   };
 }
 
+
 export default function StudentDashboard() {
+  const navigate = useNavigate();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -40,9 +44,13 @@ export default function StudentDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState(null);
 
-  // ✅ Modal states
+  
   const [open, setOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
+
+  const handleAllocateStudent = () => {
+    navigate("/student-groups");
+  };
 
   // Fetch all students on mount
   useEffect(() => {
@@ -74,6 +82,7 @@ export default function StudentDashboard() {
     return () => controller.abort();
   }, []);
 
+  
   // Filtered + searched students
   const filteredStudents = useMemo(() => {
     let list = students;
@@ -96,7 +105,7 @@ export default function StudentDashboard() {
   return (
     <div className="studentDashboard">
       <div className="mainContent">
-        {/* Toolbar */}
+        
         <StudentToolBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -104,6 +113,7 @@ export default function StudentDashboard() {
           selectedFilter={selectedFilter}
           onFilterChange={setSelectedFilter}
           onAddStudent={() => setOpen(true)}
+          onAllocateStudent={handleAllocateStudent}
         />
 
         <StudentListTable
@@ -119,7 +129,7 @@ export default function StudentDashboard() {
             setOpen(false);
             setSuccessOpen(true);
 
-            // Refresh student list after adding
+           
             axios
               .get(`${API_BASE}/api/students`)
               .then((res) => {

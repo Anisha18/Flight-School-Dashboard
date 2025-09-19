@@ -1,0 +1,30 @@
+.success-message {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background-color: #1271ff;
+  color: white;
+  padding: 16px 24px;
+  border-radius: 12px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 300px;
+  animation: slideInFromRight 0.4s ease-out;
+  font-family: Montserrat, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.close-button {
+  background: none;
+  border: none;
+  color: white;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

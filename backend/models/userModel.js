@@ -40,7 +40,7 @@ const UserSchema = new Schema({
   tags: [{
     type: String
   }],
-  groups: [   // ✅ Updated: store multiple groups
+  groups: [   
     {
       type: Schema.Types.ObjectId,
       ref: "Group",
@@ -54,7 +54,8 @@ const UserSchema = new Schema({
   }
 }, {
   collection: "user",
-  timestamps: true
+  timestamps: true // optional: adds createdAt & updatedAt automatically
 });
 
-module.exports = mongoose.model("User", UserSchema);
+// Export model
+module.exports = mongoose.model("User", UserSchema);  
