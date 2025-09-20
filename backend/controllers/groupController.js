@@ -124,3 +124,31 @@ exports.removeUserFromGroup = async (req, res) => {
     res.status(500).json({ message: "Failed to remove user from group" });
   }
 };
+
+exports.deleteGroupAndCleanup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+
+    // Remove the group ref from all users
+    const pullRes = await User.updateMany(
+      { groups: groupId },
+      { $pull: { groups: groupId } }
+    );
+
+    // Delete the group document
+    const delRes = await Group.deleteOne({ _id: groupId });
+
+    if (delRes.deletedCount === 0) {
+      return res.status(404).json({ message: "Group not found" });
+    }
+
+    return res.json({
+      ok: true,
+      removedFromUsers: pullRes.modifiedCount || 0,
+      deletedGroupId: groupId,
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: "Failed to delete group" });
+  }
+};

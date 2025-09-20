@@ -5,7 +5,8 @@ const {
   getUsersWithGroups,
   updateGroup,
   addUserToGroup,
-  removeUserFromGroup
+  removeUserFromGroup,
+  deleteGroupAndCleanup
 } = require("../controllers/groupController");
 const router = express.Router();
 
@@ -15,5 +16,6 @@ router.get("/users-with-groups", getUsersWithGroups); // Get users with their gr
 router.put("/groups/:groupId", updateGroup);   // Update group name/description
 router.put("/groups/:groupId/users/:userId", addUserToGroup);
 router.delete("/groups/:groupId/users/:userId", removeUserFromGroup);
+router.delete("/groups/:groupId", deleteGroupAndCleanup);
 
 module.exports = router;

@@ -48,6 +48,11 @@ export default function StudentGroup() {
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [selectedGroupName, setSelectedGroupName] = useState(null);
 
+  // ⬇️ NEW: delete confirmation state
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmError, setConfirmError] = useState("");
 
   const handleBackClick = () => {
     navigate("/students");
@@ -67,8 +72,8 @@ export default function StudentGroup() {
   const handleGroupClick = async (group) => {
     try {
       setLoading(true);
-      setSelectedGroupId(group._id);    // store the ID for backend operations
-      setSelectedGroupName(group.name); // store the name for display
+      setSelectedGroupId(group._id);
+      setSelectedGroupName(group.name);
 
       const response = await axios.get(`${API_BASE}/api/users-with-groups`, {
         params: { groupId: group._id },
@@ -77,9 +82,9 @@ export default function StudentGroup() {
 
       const studentsList = Array.isArray(response.data) ? response.data : [];
       const mappedStudents = studentsList.map((s) => ({
-        id: s._id, // ObjectId
+        id: s._id,
         name: `${s.firstName || ""} ${s.lastName || ""}`.trim() || "Unknown",
-        groups: s.groups?.map(g => g.name).join(", ") || ""
+        groups: s.groups?.map((g) => g.name).join(", ") || "",
       }));
 
       setStudents(mappedStudents);
@@ -101,7 +106,9 @@ export default function StudentGroup() {
         timeout: 10000,
       });
 
-      const studentsList = Array.isArray(response.data?.students) ? response.data.students : [];
+      const studentsList = Array.isArray(response.data?.students)
+        ? response.data.students
+        : [];
       setStudents(studentsList.map(mapApiStudent));
     } catch (e) {
       console.error("Error fetching all students:", e);
@@ -111,7 +118,7 @@ export default function StudentGroup() {
     }
   };
 
-  // --------- REUSABLE REFRESH: load students + groups + counts ----------
+  // --------- REUSABLE REFRESH ----------
   const refresh = async (controller) => {
     try {
       setLoading(true);
@@ -128,7 +135,9 @@ export default function StudentGroup() {
         }),
       ]);
 
-      const studentsList = Array.isArray(studentsRes.data?.students) ? studentsRes.data.students : [];
+      const studentsList = Array.isArray(studentsRes.data?.students)
+        ? studentsRes.data.students
+        : [];
       setStudents(studentsList.map(mapApiStudent));
 
       const groupsList = Array.isArray(groupsRes.data) ? groupsRes.data : [];
@@ -137,12 +146,17 @@ export default function StudentGroup() {
       const counts = {};
       for (const group of groupsList) {
         try {
-          const countRes = await axios.get(`${API_BASE}/api/users-with-groups`, {
-            params: { groupName: group.name },
-            signal: controller?.signal,
-            timeout: 10000,
-          });
-          counts[group.name] = Array.isArray(countRes.data) ? countRes.data.length : 0;
+          const countRes = await axios.get(
+            `${API_BASE}/api/users-with-groups`,
+            {
+              params: { groupName: group.name },
+              signal: controller?.signal,
+              timeout: 10000,
+            }
+          );
+          counts[group.name] = Array.isArray(countRes.data)
+            ? countRes.data.length
+            : 0;
         } catch (e) {
           console.error(`Error getting count for group ${group.name}:`, e);
           counts[group.name] = 0;
@@ -159,7 +173,7 @@ export default function StudentGroup() {
       setLoading(false);
     }
   };
-  // ---------------------------------------------------------------------
+  // -------------------------------------
 
   // initial load
   useEffect(() => {
@@ -167,6 +181,63 @@ export default function StudentGroup() {
     refresh(controller);
     return () => controller.abort();
   }, []);
+
+  // open/close confirm
+  const openDeleteConfirm = (group) => {
+    setConfirmTarget(group);
+    setConfirmError("");
+    setConfirmOpen(true);
+  };
+  const closeDeleteConfirm = () => {
+    if (deleting) return;
+    setConfirmOpen(false);
+    setConfirmTarget(null);
+    setConfirmError("");
+  };
+
+  // delete in both places – users then group doc
+  const deleteGroupEverywhere = async (group) => {
+  // one call does both: remove from users + delete group doc
+  await axios.delete(`${API_BASE}/api/groups/${group._id}`, { timeout: 15000 });
+};
+
+
+  // confirm delete handler
+  const handleConfirmDelete = async () => {
+    if (!confirmTarget) return;
+    setDeleting(true);
+    setConfirmError("");
+
+    try {
+      await deleteGroupEverywhere(confirmTarget);
+
+      setGroups((prev) => prev.filter((g) => g._id !== confirmTarget._id));
+      setGroupCounts((prev) => {
+        const copy = { ...prev };
+        delete copy[confirmTarget.name];
+        return copy;
+      });
+
+      if (selectedGroupId === confirmTarget._id) {
+        await handleShowAllStudents();
+      }
+
+      setToast({ message: `Successfully deleted “${confirmTarget.name}” group`, type: "success" });
+      setDeleting(false);
+      closeDeleteConfirm();
+
+      // Final sync
+      refresh();
+    } catch (e) {
+      console.error("Delete failed:", e);
+      setConfirmError(
+        e?.response?.data?.message ||
+          e?.message ||
+          "Failed to delete group. Please try again."
+      );
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="studentGroup">
@@ -178,7 +249,11 @@ export default function StudentGroup() {
           </button>
           <h3
             className="text-xl font-semibold"
-            style={{ fontFamily: "Montserrat, sans-serif", fontWeight: 700, fontSize: "24px" }}
+            style={{
+              fontFamily: "Montserrat, sans-serif",
+              fontWeight: 700,
+              fontSize: "24px",
+            }}
           >
             Student Group
           </h3>
@@ -198,13 +273,22 @@ export default function StudentGroup() {
           </div>
 
           <div className="groups-slider-container">
-            <button className="slider-nav-btn left" onClick={scrollLeft} title="Scroll Left">
+            <button
+              className="slider-nav-btn left"
+              onClick={scrollLeft}
+              title="Scroll Left"
+            >
               <span className="material-symbols-outlined">chevron_left</span>
             </button>
 
             <div className="groups-slider" ref={sliderRef}>
               {/* Show All Students option */}
-              <div className={`group-box ${selectedGroupId === null ? "selected" : ""}`} onClick={handleShowAllStudents}>
+              <div
+                className={`group-box ${
+                  selectedGroupId === null ? "selected" : ""
+                }`}
+                onClick={handleShowAllStudents}
+              >
                 <div className="group-content">
                   <span className="group-label">All Students</span>
                   <span className="group-value">{groupCounts.total || 0}</span>
@@ -216,7 +300,9 @@ export default function StudentGroup() {
                 groups.map((group) => (
                   <div
                     key={group._id}
-                    className={`group-box ${selectedGroupId === group._id ? "selected" : ""}`}
+                    className={`group-box ${
+                      selectedGroupId === group._id ? "selected" : ""
+                    }`}
                     onClick={() => handleGroupClick(group)}
                   >
                     <div className="group-content">
@@ -226,13 +312,15 @@ export default function StudentGroup() {
                           className="group-edit-input"
                           value={editedGroupName}
                           onChange={(e) => setEditedGroupName(e.target.value)}
-                          onClick={(e) => e.stopPropagation()} // prevent group selection
+                          onClick={(e) => e.stopPropagation()}
                           autoFocus
                         />
                       ) : (
                         <span className="group-label">{group.name}</span>
                       )}
-                      <span className="group-value">{groupCounts[group.name] || 0}</span>
+                      <span className="group-value">
+                        {groupCounts[group.name] || 0}
+                      </span>
                     </div>
 
                     <div className="group-actions">
@@ -245,20 +333,32 @@ export default function StudentGroup() {
 
                               const newName = editedGroupName.trim();
                               if (!newName) {
-                                setToast({ message: "Group name cannot be empty.", type: "error" });
+                                setToast({
+                                  message: "Group name cannot be empty.",
+                                  type: "error",
+                                });
                                 return;
                               }
-                              // Check for duplicates in frontend
                               const nameExists = groups.some(
-                                (g) => g._id !== group._id && g.name.toLowerCase() === newName.toLowerCase()
+                                (g) =>
+                                  g._id !== group._id &&
+                                  g.name.toLowerCase() ===
+                                    newName.toLowerCase()
                               );
                               if (nameExists) {
-                                setToast({ message: "Group name already exists. Please choose a different name.", type: "error" });
+                                setToast({
+                                  message:
+                                    "Group name already exists. Please choose a different name.",
+                                  type: "error",
+                                });
                                 return;
                               }
                               try {
-                                await axios.put(`${API_BASE}/api/groups/${group._id}`, { name: newName });
-                                await refresh(); // reload groups with new name
+                                await axios.put(
+                                  `${API_BASE}/api/groups/${group._id}`,
+                                  { name: newName }
+                                );
+                                await refresh();
                                 setEditingGroupId(null);
                                 setEditedGroupName("");
                               } catch (err) {
@@ -268,7 +368,9 @@ export default function StudentGroup() {
                             }}
                             title="Save Group Name"
                           >
-                            <span className="material-symbols-outlined">check</span>
+                            <span className="material-symbols-outlined">
+                              check
+                            </span>
                           </button>
                           <button
                             className="group-action-btn cancel-btn"
@@ -279,7 +381,9 @@ export default function StudentGroup() {
                             }}
                             title="Cancel Edit"
                           >
-                            <span className="material-symbols-outlined">close</span>
+                            <span className="material-symbols-outlined">
+                              close
+                            </span>
                           </button>
                         </>
                       ) : (
@@ -293,17 +397,21 @@ export default function StudentGroup() {
                             }}
                             title="Edit Group"
                           >
-                            <span className="material-symbols-outlined">edit</span>
+                            <span className="material-symbols-outlined">
+                              edit
+                            </span>
                           </button>
                           <button
                             className="group-action-btn delete-btn"
                             onClick={(e) => {
                               e.stopPropagation();
-                              console.log("Delete group:", group.name);
+                              openDeleteConfirm(group);
                             }}
                             title="Delete Group"
                           >
-                            <span className="material-symbols-outlined">delete</span>
+                            <span className="material-symbols-outlined">
+                              delete
+                            </span>
                           </button>
                         </>
                       )}
@@ -315,7 +423,11 @@ export default function StudentGroup() {
               )}
             </div>
 
-            <button className="slider-nav-btn right" onClick={scrollRight} title="Scroll Right">
+            <button
+              className="slider-nav-btn right"
+              onClick={scrollRight}
+              title="Scroll Right"
+            >
               <span className="material-symbols-outlined">chevron_right</span>
             </button>
           </div>
@@ -329,27 +441,27 @@ export default function StudentGroup() {
           selectedGroupName={selectedGroupName}
           selectedGroupId={selectedGroupId}
           onStudentRemoved={(studentId) => {
-            // Only reduce count for the selected group
             if (selectedGroupName) {
               setGroupCounts((prev) => ({
                 ...prev,
-                [selectedGroupName]: Math.max((prev[selectedGroupName] || 1) - 1, 0),
+                [selectedGroupName]: Math.max(
+                  (prev[selectedGroupName] || 1) - 1,
+                  0
+                ),
               }));
             }
-
-            // Remove student from currently visible list
             setStudents((prev) => prev.filter((s) => s.id !== studentId));
           }}
         />
       </div>
-      
+
       <AddGroup
         visible={openCreate}
         onClose={() => setOpenCreate(false)}
         onSaved={async () => {
           setOpenCreate(false);
           setSuccessOpen(true);
-          await refresh(); // refresh groups + counts after creating
+          await refresh();
         }}
         onJumpToGroup={(group) => {
           setOpenCreate(false);
@@ -359,14 +471,76 @@ export default function StudentGroup() {
       />
 
       {successOpen && (
-        <div className="success-modal-backdrop" onClick={() => setSuccessOpen(false)}>
+        <div
+          className="success-modal-backdrop"
+          onClick={() => setSuccessOpen(false)}
+        >
           <div className="success-modal" onClick={(e) => e.stopPropagation()}>
             <h2>Success!</h2>
             <p>Group successfully created.</p>
-            <button className="btn" onClick={() => setSuccessOpen(false)}>Close</button>
+            <button className="btn" onClick={() => setSuccessOpen(false)}>
+              Close
+            </button>
           </div>
         </div>
       )}
+
+      {/* ⬇️ NEW: Confirm Delete Modal */}
+      {confirmOpen && confirmTarget && (
+        <div
+          className="confirm-modal-backdrop"
+          onClick={closeDeleteConfirm}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") closeDeleteConfirm();
+            if (e.key === "Enter") handleConfirmDelete();
+          }}
+          tabIndex={-1}
+        >
+          <div
+            className="confirm-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
+          >
+            <div className="confirm-head">
+              <div className="confirm-icon" aria-hidden>
+                <span className="material-symbols-outlined">warning</span>
+              </div>
+              <h3 id="confirm-title" className="confirm-title">
+                Delete "{confirmTarget.name}" group?
+              </h3>
+            </div>
+
+            <p className="confirm-body">
+              This will remove the <strong>{confirmTarget.name}</strong> group from {" "} <strong>{groupCounts[confirmTarget.name] || 0}</strong> student(s)
+              and delete the group permanently.
+            </p>
+
+            {confirmError && (
+              <div className="confirm-error">{confirmError}</div>
+            )}
+
+            <div className="confirm-actions">
+              <button
+                className="btn btn-outline"
+                onClick={closeDeleteConfirm}
+                disabled={deleting}
+              >
+                No
+              </button>
+              <button
+                className={`btn btn-danger ${deleting ? "is-busy" : ""}`}
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+              >
+                {deleting ? "Deleting…" : "Yes, delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Toast
         message={toast.message}
         type={toast.type}
