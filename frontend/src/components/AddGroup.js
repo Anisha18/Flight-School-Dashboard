@@ -170,7 +170,7 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
                           <span className="count-num">{counts.get(g.name) || 0}</span>
                           <button
                             className="icon-btn"
-                            onClick={() => { onJumpToGroup?.(g.name); onClose?.(); }}
+                            onClick={() => { onJumpToGroup?.(g); onClose?.(); }}
                             title="Open this group in Student Group page"
                             aria-label="Open group"
                           >

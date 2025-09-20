@@ -351,10 +351,10 @@ export default function StudentGroup() {
           setSuccessOpen(true);
           await refresh(); // refresh groups + counts after creating
         }}
-        onJumpToGroup={(name) => {
+        onJumpToGroup={(group) => {
           setOpenCreate(false);
-          setSelectedGroupId(name);
-          handleGroupClick(name);
+          setSelectedGroupId(group._id);
+          handleGroupClick(group);
         }}
       />
 
