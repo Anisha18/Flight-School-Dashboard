@@ -1,5 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import "../css/studentGroupListTable.css";
+import axios from "axios";
+const API_BASE = process.env.REACT_APP_API_BASE;
 
 export default function StudentGroupListTable({
   students = [],
@@ -7,10 +9,29 @@ export default function StudentGroupListTable({
   error = "",
   showActionColumn = false,
   selectedGroupName = null,
+  selectedGroupId = null,
 }) {
   const tableRef = useRef(null);
   const [columnCount, setColumnCount] = useState(1);
   const [visibleCount, setVisibleCount] = useState(6);
+
+  const [studentList, setStudentList] = useState([]);
+  const [msg, setMsg] = useState({ text: "", type: "" });
+  const [confirmRemove, setConfirmRemove] = useState({
+    visible: false,
+    student: null
+  });
+
+  // Initialize studentList from props
+  useEffect(() => {
+    setStudentList(
+      students.map((s) => ({
+        ...s,
+        id: s.userId || s._id || s.id,
+        name: s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
+      }))
+    );
+  }, [students]);
 
   useEffect(() => {
     if (tableRef.current) {
@@ -24,20 +45,46 @@ export default function StudentGroupListTable({
   }, [students]);
 
   const handleViewMore = () => {
-    setVisibleCount((n) => Math.min(n + 10, students.length));
+    setVisibleCount((n) => Math.min(n + 10, studentList.length));
   };
 
-  // normalize students so we always have id + name
-  const visibleStudents = students.slice(0, visibleCount).map((s) => ({
-    ...s,
-    id: s.userId || s._id || s.id,
-    name: s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
-  }));
+  // Remove button logic
+  const handleRemoveClick = (student) => {
+    setConfirmRemove({ visible: true, student });
+  };
 
-  const hasMore = visibleCount < students.length;
+  const confirmRemoveStudent = async () => {
+    const student = confirmRemove.student;
+    if (!student || !selectedGroupName) return;
+
+    try {
+      await axios.delete(`${API_BASE}/api/groups/${selectedGroupId}/users/${student.id}`);
+      setStudentList((prev) => prev.filter((s) => s.id !== student.id));
+      setMsg({ text: `${student.name} removed successfully!`, type: "success" });
+      setTimeout(() => setMsg({ text: "", type: "" }), 3000);
+    } catch (err) {
+      console.error(err);
+      setMsg({ text: `Failed to remove ${student.name}.`, type: "error" });
+    } finally {
+      setConfirmRemove({ visible: false, student: null });
+    }
+  };
+
+  const cancelRemoveStudent = () => {
+    setConfirmRemove({ visible: false, student: null });
+  };
+
+  const visibleStudents = studentList.slice(0, visibleCount);
+  const hasMore = visibleCount < studentList.length;
 
   return (
     <div className="mt-4 bg-white p-6 shadow text-black">
+      {msg.text && (
+        <div className={`alert ${msg.type === "success" ? "alert-success" : "alert-error"}`}>
+          {msg.text}
+        </div>
+      )}
+
       {loading ? (
         <div className="text-center py-6">Loading students...</div>
       ) : error ? (
@@ -49,30 +96,17 @@ export default function StudentGroupListTable({
               {selectedGroupName} Group List
             </h4>
           )}
-          <div
-            className="rounded-xl ring-[3px] student-table-container-sgp"
-            style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}
-          >
+          <div className="rounded-xl ring-[3px] student-table-container-sgp" style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}>
             <div className="student-table-scroll-sgp rounded-[inherit] p-4 md:p-6">
-              <table
-                ref={tableRef}
-                className="student-table-sgp w-full text-left"
-              >
+              <table ref={tableRef} className="student-table-sgp w-full text-left">
                 <thead>
                   <tr>
-                    <th
-                      className="table-header-sgp text-left py-4 "
-                      style={{ paddingLeft: "60px" }}
-                    >
-                      Student
-                    </th>
+                    <th className="table-header-sgp text-left py-4" style={{ paddingLeft: "60px" }}>Student</th>
                     {showActionColumn && (
                       <th className="table-header-sgp text-right py-4">
                         <button
                           className="add-new-students-btn-sgp"
-                          onClick={() =>
-                            console.log("Add new students clicked")
-                          }
+                          onClick={() => console.log("Add new students clicked")}
                           title="Add New Students"
                         >
                           Add New Students
@@ -93,9 +127,7 @@ export default function StudentGroupListTable({
                               .join("")
                               .toUpperCase()}
                           </div>
-                          <span className="student-name-sgp">
-                            {student.name}
-                          </span>
+                          <span className="student-name-sgp">{student.name}</span>
                         </div>
                       </td>
                       {showActionColumn && (
@@ -103,12 +135,7 @@ export default function StudentGroupListTable({
                           <div className="group-assignment-sgp">
                             <button
                               className="remove-button-sgp"
-                              onClick={() =>
-                                console.log(
-                                  "Remove student from group:",
-                                  student.name
-                                )
-                              }
+                              onClick={() => handleRemoveClick(student)}
                               title="Remove from Group"
                             >
                               Remove
@@ -119,12 +146,9 @@ export default function StudentGroupListTable({
                     </tr>
                   ))}
 
-                  {students.length === 0 && (
+                  {studentList.length === 0 && (
                     <tr>
-                      <td
-                        colSpan={columnCount}
-                        className="py-8 text-center text-gray-500"
-                      >
+                      <td colSpan={columnCount} className="py-8 text-center text-gray-500">
                         No students found.
                       </td>
                     </tr>
@@ -134,11 +158,7 @@ export default function StudentGroupListTable({
                     <tr>
                       <td colSpan={2} className="py-4">
                         <div className="button-container-sgp">
-                          <button
-                            type="button"
-                            onClick={handleViewMore}
-                            aria-label="View more students"
-                          >
+                          <button type="button" onClick={handleViewMore} aria-label="View more students">
                             View More Students
                           </button>
                         </div>
@@ -150,6 +170,20 @@ export default function StudentGroupListTable({
             </div>
           </div>
         </>
+      )}
+
+      {confirmRemove.visible && (
+        <div className="confirm-overlay">
+          <div className="confirm-modal">
+            <p>
+              Are you sure you want to remove "{confirmRemove.student?.name}" from "{selectedGroupName}"?
+            </p>
+            <div className="confirm-buttons">
+              <button className="confirm-btn" onClick={confirmRemoveStudent}>Yes</button>
+              <button className="cancel-btn" onClick={cancelRemoveStudent}>No</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

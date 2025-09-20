@@ -40,15 +40,12 @@ export default function AssignGroupForStudent({
   };
 
   const confirmRemoveGroup = async () => {
-    console.log("Confirm remove clicked", confirmRemove);
     const group = modifiedGroups[confirmRemove.index];
     const groupId = typeof group === "string" ? null : group._id;
 
     if (groupId) {
       try {
-        console.log("Calling API DELETE:", `${API_BASE}/api/groups/${groupId}/users/${studentId}`);
-        const response = await axios.delete(`${API_BASE}/api/groups/${groupId}/users/${studentId}`);
-        console.log("API Response:", response.data);
+        await axios.delete(`${API_BASE}/api/groups/${groupId}/users/${studentId}`);
         const updatedGroups = modifiedGroups.filter(
           (_, i) => i !== confirmRemove.index
         );

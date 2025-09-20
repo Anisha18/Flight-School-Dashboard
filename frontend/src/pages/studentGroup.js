@@ -39,13 +39,15 @@ export default function StudentGroup() {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selectedGroup, setSelectedGroup] = useState(null);
   const [groupCounts, setGroupCounts] = useState({});
   const [openCreate, setOpenCreate] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [editingGroupId, setEditingGroupId] = useState(null);
   const [editedGroupName, setEditedGroupName] = useState("");
   const [toast, setToast] = useState({ message: "", type: "success" });
+  const [selectedGroupId, setSelectedGroupId] = useState(null);
+  const [selectedGroupName, setSelectedGroupName] = useState(null);
+
 
   const handleBackClick = () => {
     navigate("/students");
@@ -62,21 +64,22 @@ export default function StudentGroup() {
     }
   };
 
-  const handleGroupClick = async (groupName) => {
+  const handleGroupClick = async (group) => {
     try {
       setLoading(true);
-      setSelectedGroup(groupName);
+      setSelectedGroupId(group._id);    // store the ID for backend operations
+      setSelectedGroupName(group.name); // store the name for display
 
       const response = await axios.get(`${API_BASE}/api/users-with-groups`, {
-        params: { groupName },
+        params: { groupId: group._id },
         timeout: 10000,
       });
 
       const studentsList = Array.isArray(response.data) ? response.data : [];
       const mappedStudents = studentsList.map((s) => ({
-        id: s.firstName + s.lastName, // temporary ID
-        name: `${s.firstName} ${s.lastName}`,
-        groups: s.groups ? s.groups.join(", ") : groupName, // Show group names or current group
+        id: s._id, // ObjectId
+        name: `${s.firstName || ""} ${s.lastName || ""}`.trim() || "Unknown",
+        groups: s.groups?.map(g => g.name).join(", ") || ""
       }));
 
       setStudents(mappedStudents);
@@ -91,7 +94,8 @@ export default function StudentGroup() {
   const handleShowAllStudents = async () => {
     try {
       setLoading(true);
-      setSelectedGroup(null);
+      setSelectedGroupId(null);
+      setSelectedGroupName(null);
 
       const response = await axios.get(`${API_BASE}/api/students`, {
         timeout: 10000,
@@ -200,7 +204,7 @@ export default function StudentGroup() {
 
             <div className="groups-slider" ref={sliderRef}>
               {/* Show All Students option */}
-              <div className={`group-box ${selectedGroup === null ? "selected" : ""}`} onClick={handleShowAllStudents}>
+              <div className={`group-box ${selectedGroupId === null ? "selected" : ""}`} onClick={handleShowAllStudents}>
                 <div className="group-content">
                   <span className="group-label">All Students</span>
                   <span className="group-value">{groupCounts.total || 0}</span>
@@ -212,8 +216,8 @@ export default function StudentGroup() {
                 groups.map((group) => (
                   <div
                     key={group._id}
-                    className={`group-box ${selectedGroup === group.name ? "selected" : ""}`}
-                    onClick={() => handleGroupClick(group.name)}
+                    className={`group-box ${selectedGroupId === group._id ? "selected" : ""}`}
+                    onClick={() => handleGroupClick(group)}
                   >
                     <div className="group-content">
                       {editingGroupId === group._id ? (
@@ -321,8 +325,9 @@ export default function StudentGroup() {
           students={students}
           loading={loading}
           error={error}
-          showActionColumn={selectedGroup !== null}
-          selectedGroupName={selectedGroup}
+          showActionColumn={selectedGroupId !== null}
+          selectedGroupName={selectedGroupName}
+          selectedGroupId={selectedGroupId}
         />
       </div>
       
@@ -336,7 +341,7 @@ export default function StudentGroup() {
         }}
         onJumpToGroup={(name) => {
           setOpenCreate(false);
-          setSelectedGroup(name);
+          setSelectedGroupId(name);
           handleGroupClick(name);
         }}
       />
