@@ -4,6 +4,7 @@ import "../css/studentGroup.css";
 import StudentGroupListTable from "../components/studentGroupListTable";
 import axios from "axios";
 import AddGroup from "../components/AddGroup";
+import Toast from "../components/Toast";
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
@@ -42,6 +43,9 @@ export default function StudentGroup() {
   const [groupCounts, setGroupCounts] = useState({});
   const [openCreate, setOpenCreate] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
+  const [editingGroupId, setEditingGroupId] = useState(null);
+  const [editedGroupName, setEditedGroupName] = useState("");
+  const [toast, setToast] = useState({ message: "", type: "success" });
 
   const handleBackClick = () => {
     navigate("/students");
@@ -212,30 +216,93 @@ export default function StudentGroup() {
                     onClick={() => handleGroupClick(group.name)}
                   >
                     <div className="group-content">
-                      <span className="group-label">{group.name}</span>
+                      {editingGroupId === group._id ? (
+                        <input
+                          type="text"
+                          className="group-edit-input"
+                          value={editedGroupName}
+                          onChange={(e) => setEditedGroupName(e.target.value)}
+                          onClick={(e) => e.stopPropagation()} // prevent group selection
+                          autoFocus
+                        />
+                      ) : (
+                        <span className="group-label">{group.name}</span>
+                      )}
                       <span className="group-value">{groupCounts[group.name] || 0}</span>
                     </div>
+
                     <div className="group-actions">
-                      <button
-                        className="group-action-btn edit-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          console.log("Edit group:", group.name);
-                        }}
-                        title="Edit Group"
-                      >
-                        <span className="material-symbols-outlined">edit</span>
-                      </button>
-                      <button
-                        className="group-action-btn delete-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          console.log("Delete group:", group.name);
-                        }}
-                        title="Delete Group"
-                      >
-                        <span className="material-symbols-outlined">delete</span>
-                      </button>
+                      {editingGroupId === group._id ? (
+                        <>
+                          <button
+                            className="group-action-btn save-btn"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+
+                              const newName = editedGroupName.trim();
+                              if (!newName) {
+                                setToast({ message: "Group name cannot be empty.", type: "error" });
+                                return;
+                              }
+                              // Check for duplicates in frontend
+                              const nameExists = groups.some(
+                                (g) => g._id !== group._id && g.name.toLowerCase() === newName.toLowerCase()
+                              );
+                              if (nameExists) {
+                                setToast({ message: "Group name already exists. Please choose a different name.", type: "error" });
+                                return;
+                              }
+                              try {
+                                await axios.put(`${API_BASE}/api/groups/${group._id}`, { name: newName });
+                                await refresh(); // reload groups with new name
+                                setEditingGroupId(null);
+                                setEditedGroupName("");
+                              } catch (err) {
+                                console.error("Failed to update group:", err);
+                                alert("Failed to update group name");
+                              }
+                            }}
+                            title="Save Group Name"
+                          >
+                            <span className="material-symbols-outlined">check</span>
+                          </button>
+                          <button
+                            className="group-action-btn cancel-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingGroupId(null);
+                              setEditedGroupName("");
+                            }}
+                            title="Cancel Edit"
+                          >
+                            <span className="material-symbols-outlined">close</span>
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            className="group-action-btn edit-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingGroupId(group._id);
+                              setEditedGroupName(group.name);
+                            }}
+                            title="Edit Group"
+                          >
+                            <span className="material-symbols-outlined">edit</span>
+                          </button>
+                          <button
+                            className="group-action-btn delete-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              console.log("Delete group:", group.name);
+                            }}
+                            title="Delete Group"
+                          >
+                            <span className="material-symbols-outlined">delete</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))
@@ -283,6 +350,11 @@ export default function StudentGroup() {
           </div>
         </div>
       )}
+      <Toast
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast({ message: "", type: "success" })}
+      />
     </div>
   );
 }
