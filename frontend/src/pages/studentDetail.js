@@ -1,3 +1,4 @@
+// StudentDetail.jsx
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import "../css/studentDetail.css";
@@ -33,32 +34,26 @@ export default function StudentDetail() {
   const [showRemoveSuccess, setShowRemoveSuccess] = useState(false);
   const [showNotesSuccess, setShowNotesSuccess] = useState(false);
   const [showAssignGroupModal, setShowAssignGroupModal] = useState(false);
+  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [allGroups, setAllGroups] = useState([]);
 
   const handleBackClick = () => navigate("/students");
 
-  // Reusable function to fetch student data
   const fetchStudentData = async () => {
     try {
       setLoading(true);
-
-      // Fetch student
       const res = await axios.get(`${process.env.REACT_APP_API_BASE}/api/students/${id}`);
       setStudent(res.data);
 
-      // Fetch notes
       const noteRes = await axios.get(`${process.env.REACT_APP_API_BASE}/api/notes/${id}`);
       setNote(noteRes.data?.content || "");
 
-      // Fetch all groups for mapping
       const groupsRes = await axios.get(`${process.env.REACT_APP_API_BASE}/api/groups`);
       setAllGroups(groupsRes.data || []);
 
-      // Set active course
       if (res.data.theoryProgress?.length > 0) {
         setActiveCourse(res.data.theoryProgress[0].course);
       }
-
     } catch (err) {
       console.error(err);
       setError("Failed to load student details.");
@@ -67,7 +62,6 @@ export default function StudentDetail() {
     }
   };
 
-  // Fetch student data on component mount
   useEffect(() => {
     fetchStudentData();
   }, [id]);
@@ -82,7 +76,6 @@ export default function StudentDetail() {
   const currentCourse =
     student.theoryProgress?.find((c) => c.course === activeCourse) || null;
 
-  // Exam results
   const examDataForCourse = student.courseExamResults?.[activeCourse] || {
     examHistoryTrend: [],
     mostRecentExamResult: null,
@@ -102,7 +95,6 @@ export default function StudentDetail() {
     .filter((s) => s.percentage < 70)
     .map((s) => s.subject);
 
-  // Remove student
   const handleRemoveStudent = async () => {
     try {
       await axios.patch(
@@ -120,7 +112,6 @@ export default function StudentDetail() {
   const handleCloseRemoveSuccess = () => setShowRemoveSuccess(false);
   const handleCloseNotesSuccess = () => setShowNotesSuccess(false);
 
-  // Save / update note
   const handleSaveNote = async (content) => {
     try {
       const res = await axios.post(
@@ -134,28 +125,27 @@ export default function StudentDetail() {
       setError("Failed to save note.");
     }
   };
+
   const handleEditAccessGroups = () => {
     setShowAssignGroupModal(true);
   };
   const handleCloseAssignGroupModal = () => {
     setShowAssignGroupModal(false);
-    fetchStudentData(); // Refresh student data to get updated groups
+    fetchStudentData();
   };
-
   const handleAssignGroupSaved = () => {
     setShowAssignGroupModal(false);
-    fetchStudentData(); // Refresh student data to get updated groups
+    fetchStudentData();
   };
 
-  // Before the return statement
   const normalizedGroups = Array.isArray(student.groups)
     ? student.groups
     : typeof student.groups === "string"
-      ? student.groups.split(",").map((g) => g.trim())
-      : [];
+    ? student.groups.split(",").map((g) => g.trim())
+    : [];
 
   const currentGroups = normalizedGroups
-    .filter((g) => g && g !== "-") // <-- remove empty or placeholder
+    .filter((g) => g && g !== "-")
     .map((g) => {
       if (typeof g === "object" && g._id) return { name: g.name, _id: g._id };
       const group = allGroups.find((grp) => grp.name === g);
@@ -164,7 +154,6 @@ export default function StudentDetail() {
 
   return (
     <div className="student-detail-container">
-      {/* === SUCCESS MESSAGES === */}
       <SuccessMessage
         show={showRemoveSuccess}
         message="Student removed successfully!"
@@ -180,13 +169,51 @@ export default function StudentDetail() {
         onClose={handleCloseAssignGroupModal}
         onSaved={handleAssignGroupSaved}
         studentId={student?.id}
-        studentName={`${student?.firstName || ""} ${
-          student?.lastName || ""
-        }`.trim()}
+        studentName={`${student?.firstName || ""} ${student?.lastName || ""}`.trim()}
         currentGroups={currentGroups}
       />
 
-      {/* === BACK BUTTON === */}
+      {showRemoveConfirm && (
+  <div className="confirm-backdrop">
+    <div className="confirm-modal">
+      <div className="confirm-header">
+        <h2>Confirm Removal</h2>
+        <button
+          className="confirm-close-btn"
+          onClick={() => setShowRemoveConfirm(false)}
+          title="Close"
+        >
+          <span className="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div className="confirm-body">
+        <p>
+          Are you sure you want to deactivate{" "}
+          <strong>{student.firstName} {student.lastName}</strong>?
+        </p>
+      </div>
+      <div className="confirm-actions">
+        <button
+          className="btn-cancel"
+          onClick={() => setShowRemoveConfirm(false)}
+        >
+          Cancel
+        </button>
+        <button
+          className="btn-confirm"
+          onClick={async () => {
+            await handleRemoveStudent();
+            setShowRemoveConfirm(false);
+          }}
+        >
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
+
       <div className="detail-header">
         <button
           className="back-button"
@@ -197,19 +224,11 @@ export default function StudentDetail() {
         </button>
       </div>
 
-      {/* === TOP INFO SECTIONS === */}
       <div className="bar-container" style={{ display: "flex", gap: "16px" }}>
-        {/* Left column */}
         <div
           className="column"
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
+          style={{ flex: 1, display: "flex", flexDirection: "column", gap: "12px" }}
         >
-          {/* Student info */}
           <div className="bar-section bordered-section">
             <div className="section-content">
               <span className="section-label">
@@ -227,11 +246,7 @@ export default function StudentDetail() {
             </div>
           </div>
 
-          {/* Access Groups */}
-          <div
-            className="bar-section bordered-section"
-            style={{ position: "relative" }}
-          >
+          <div className="bar-section bordered-section" style={{ position: "relative" }}>
             <div className="section-content">
               <div
                 style={{
@@ -268,11 +283,7 @@ export default function StudentDetail() {
             </div>
           </div>
 
-          {/* Status */}
-          <div
-            className="bar-section bordered-section"
-            style={{ position: "relative" }}
-          >
+          <div className="bar-section bordered-section" style={{ position: "relative" }}>
             <div className="section-content">
               <span className="section-label" style={{ fontWeight: "Bold" }}>
                 Student Status
@@ -281,7 +292,7 @@ export default function StudentDetail() {
                 {student.enabled ? "Active" : "Inactive"}
               </span>
               <span className="section-label" style={{ paddingTop: "8px" }}>
-                Theory Enrollment: {/* Handles empty theoryProgress array */}
+                Theory Enrollment:{" "}
                 {student.theoryProgress?.length > 0
                   ? student.theoryProgress.map((p, index) => (
                       <span key={index}>{p.subjects.join(", ")}</span>
@@ -290,35 +301,28 @@ export default function StudentDetail() {
               </span>
               <div className="section-value"></div>
             </div>
-            <button className="remove-button" onClick={handleRemoveStudent}>
+            <button
+              className="remove-button"
+              onClick={() => setShowRemoveConfirm(true)}
+            >
               Remove
             </button>
           </div>
         </div>
 
-        {/* Middle column */}
         <div
           className="column"
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
+          style={{ flex: 1, display: "flex", flexDirection: "column", gap: "12px" }}
         >
           <div className="bar-section bordered-section" style={{ flex: 1 }}>
             <div className="section-content">
-              <span
-                className="section-label"
-                style={{ fontSize: "18px", fontWeight: "Bold" }}
-              >
+              <span className="section-label" style={{ fontSize: "18px", fontWeight: "Bold" }}>
                 Alerts
               </span>
               <p style={{ fontStyle: "italic", fontWeight: 600 }}>
                 Suggested Study Areas:
               </p>
               <span className="section-value">
-                {/* Handles empty breakdown data */}
                 {suggestedStudyAreas.length > 0
                   ? suggestedStudyAreas.join(", ")
                   : "No weak areas"}
@@ -326,11 +330,7 @@ export default function StudentDetail() {
             </div>
           </div>
 
-          {/* Notes */}
-          <div
-            className="bar-section bordered-section"
-            style={{ flex: 2, position: "relative" }}
-          >
+          <div className="bar-section bordered-section" style={{ flex: 2, position: "relative" }}>
             <div className="section-content">
               <NotesEditor
                 initialNotes={note}
@@ -341,25 +341,15 @@ export default function StudentDetail() {
           </div>
         </div>
 
-        {/* Right column */}
         <div
           className="column"
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
+          style={{ flex: 1, display: "flex", flexDirection: "column", gap: "12px" }}
         >
           <div className="bar-section bordered-section" style={{ flex: 1 }}>
             <div className="section-content">
-              <span
-                className="section-label"
-                style={{ fontSize: "18px", fontWeight: "Bold" }}
-              >
+              <span className="section-label" style={{ fontSize: "18px", fontWeight: "Bold" }}>
                 Learning Progress
               </span>
-              {/* Conditional rendering for no progress data */}
               {student.theoryProgress?.length > 0 ? (
                 <>
                   <div className="course-buttons-container">
@@ -385,9 +375,7 @@ export default function StudentDetail() {
                           style={{ width: `${m.percentage}%` }}
                         />
                       </div>
-                      <span className="progress-percentage">
-                        {m.percentage}%
-                      </span>
+                      <span className="progress-percentage">{m.percentage}%</span>
                       <span className="progress-subject">{m.subject}</span>
                     </div>
                   ))}
@@ -416,13 +404,8 @@ export default function StudentDetail() {
         </div>
       </div>
 
-      {/* === Charts === */}
-      <div
-        className="bar-container"
-        style={{ display: "flex", gap: "16px", minHeight: "400px" }}
-      >
+      <div className="bar-container" style={{ display: "flex", gap: "16px", minHeight: "400px" }}>
         <div className="bar-section bordered-section charts-section">
-          {/* Most Recent Exam Result */}
           <div className="exam-result-card">
             <span className="exam-result-title">Most Recent Exam Result</span>
             <span className="exam-result-score">
@@ -431,7 +414,6 @@ export default function StudentDetail() {
                 : "-"}
             </span>
           </div>
-          {/* Exam History Trend */}
           <div className="chart-container">
             <span className="chart-title">Exam History Trend</span>
             <div className="chart-wrapper">
@@ -458,7 +440,6 @@ export default function StudentDetail() {
               )}
             </div>
           </div>
-          {/* Subject Breakdown */}
           <div className="chart-container">
             <span className="chart-title">
               Subject Breakdown (Correctly Answer Questions)
