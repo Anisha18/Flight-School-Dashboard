@@ -8,6 +8,7 @@ import AddGroup from "../components/AddGroup";
 import Toast from "../components/Toast";
 import AddStudentToGroup from "../components/AddStudentToGroup"; 
 
+
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
 );
@@ -53,8 +54,8 @@ export default function StudentGroup() {
   const [deleting, setDeleting] = useState(false);
   const [confirmError, setConfirmError] = useState("");
 
-  // ⬇️ NEW: add-to-group modal visibility
   const [showAddToGroup, setShowAddToGroup] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);  
 
   const handleBackClick = () => navigate("/students");
 
@@ -147,7 +148,6 @@ export default function StudentGroup() {
       setLoading(false);
     }
   };
-  // --------------------------------------
 
   useEffect(() => {
     const controller = new AbortController();
@@ -359,8 +359,8 @@ export default function StudentGroup() {
           showActionColumn={selectedGroupId !== null}
           selectedGroupName={selectedGroupName}
           selectedGroupId={selectedGroupId}
-          // ⬇️ NEW: open add-to-group modal
-          onAddNewStudents={() => setShowAddToGroup(true)}
+          //open add-to-group modal
+          onAddNewStudents={() => setAddOpen(true)}
           onStudentRemoved={(studentId) => {
             if (selectedGroupName) {
               setGroupCounts((prev) => ({
@@ -373,7 +373,7 @@ export default function StudentGroup() {
         />
       </div>
 
-      {/* Create group modal (unchanged) */}
+      {/* Create group modal */}
       <AddGroup
         visible={openCreate}
         onClose={() => setOpenCreate(false)}
@@ -443,14 +443,13 @@ export default function StudentGroup() {
         </div>
       )}
 
-      {/* ⬇️ NEW: Add-student-to-group modal */}
+      {/* Add student to group modal */}
       <AddStudentToGroup
         visible={showAddToGroup}
         groupId={selectedGroupId}
         groupName={selectedGroupName || ""}
         onClose={() => setShowAddToGroup(false)}
         onAdded={async (added) => {
-          // bump count, refresh list for current group
           if (selectedGroupName) {
             setGroupCounts((prev) => ({
               ...prev,
@@ -469,6 +468,24 @@ export default function StudentGroup() {
               ? `${added?.firstName || ""} ${added?.lastName || ""}`.trim()
               : "Student";
           setToast({ message: `Added ${pretty} to “${selectedGroupName}”`, type: "success" });
+        }}
+      />
+      <AddStudentToGroup
+        visible={addOpen}
+        onClose={() => setAddOpen(false)}
+        groupId={selectedGroupId}
+        groupName={selectedGroupName}
+        existingMemberIds={students.map((s) => s.id)}
+        existingMembers={students.map((s) => ({ _id: s.id, name: s.name }))}
+
+        onAdded={(newUser) => {
+          setStudents((prev) => [...prev, { id: newUser._id, name: newUser.name }]);
+          setGroupCounts((prev) => ({
+            ...prev,
+            [selectedGroupName]: (prev[selectedGroupName] || 0) + 1,
+          }));
+          setToast({ message: `Added ${newUser.name} to “${selectedGroupName}”.`, type: "success" });
+          setAddOpen(false);
         }}
       />
 

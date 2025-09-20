@@ -416,4 +416,3 @@
   animation: spin .8s linear infinite;
 }
 @keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
-
