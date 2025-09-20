@@ -154,11 +154,13 @@ export default function StudentDetail() {
       ? student.groups.split(",").map((g) => g.trim())
       : [];
 
-  const currentGroups = normalizedGroups.map((g) => {
-    if (typeof g === "object" && g._id) return { name: g.name, _id: g._id };
-    const group = allGroups.find((grp) => grp.name === g);
-    return group ? { name: group.name, _id: group._id } : { name: g };
-  });
+  const currentGroups = normalizedGroups
+    .filter((g) => g && g !== "-") // <-- remove empty or placeholder
+    .map((g) => {
+      if (typeof g === "object" && g._id) return { name: g.name, _id: g._id };
+      const group = allGroups.find((grp) => grp.name === g);
+      return group ? { name: group.name, _id: group._id } : { name: g };
+    });
 
   return (
     <div className="student-detail-container">

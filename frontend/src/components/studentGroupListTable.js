@@ -10,6 +10,7 @@ export default function StudentGroupListTable({
   showActionColumn = false,
   selectedGroupName = null,
   selectedGroupId = null,
+  onStudentRemoved = null,
 }) {
   const tableRef = useRef(null);
   const [columnCount, setColumnCount] = useState(1);
@@ -59,6 +60,12 @@ export default function StudentGroupListTable({
 
     try {
       await axios.delete(`${API_BASE}/api/groups/${selectedGroupId}/users/${student.id}`);
+
+      // Inform parent to update count
+      if (typeof onStudentRemoved === "function") {
+        onStudentRemoved(student.id);
+      }
+
       setStudentList((prev) => prev.filter((s) => s.id !== student.id));
       setMsg({ text: `${student.name} removed successfully!`, type: "success" });
       setTimeout(() => setMsg({ text: "", type: "" }), 3000);
