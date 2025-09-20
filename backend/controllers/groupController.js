@@ -30,18 +30,16 @@ exports.getAllGroups = async (req, res) => {
 
 exports.getUsersWithGroups = async (req, res) => {
   try {
-    const { groupName } = req.query; // Optional query param for filtering
+    const { groupName, groupId } = req.query; // Optional query param for filtering
 
     let query = {};
 
-    if (groupName) {
-      // Find the group document by name
+    if (groupId) {
+      query.groups = groupId; // filter by ID
+    } else if (groupName) {
       const group = await Group.findOne({ name: groupName }).select("_id");
-      if (!group) {
-        // If group not found, return empty list
-        return res.json([]);
-      }
-      query.groups = group._id; // Filter users by this group ID
+      if (!group) return res.json([]);
+      query.groups = group._id;
     }
 
     // Fetch users with optional filtering
@@ -53,6 +51,7 @@ exports.getUsersWithGroups = async (req, res) => {
 
     // Map result to include only required fields
     const result = users.map(u => ({
+      _id: u._id,
       firstName: u.firstName,
       lastName: u.lastName,
       groups: u.groups?.map(g => g.name) || []
