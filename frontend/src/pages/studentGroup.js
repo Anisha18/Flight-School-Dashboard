@@ -328,6 +328,18 @@ export default function StudentGroup() {
           showActionColumn={selectedGroupId !== null}
           selectedGroupName={selectedGroupName}
           selectedGroupId={selectedGroupId}
+          onStudentRemoved={(studentId) => {
+            // Only reduce count for the selected group
+            if (selectedGroupName) {
+              setGroupCounts((prev) => ({
+                ...prev,
+                [selectedGroupName]: Math.max((prev[selectedGroupName] || 1) - 1, 0),
+              }));
+            }
+
+            // Remove student from currently visible list
+            setStudents((prev) => prev.filter((s) => s.id !== studentId));
+          }}
         />
       </div>
       
