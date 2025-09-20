@@ -290,7 +290,7 @@
   border: 1px solid #e5e7eb;
 }
 
-/* Success message box */
+/* Success message box for group creation*/
 .success-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -355,7 +355,7 @@
   width: 120px;
 }
 
-/* Confirm modal */
+/* Confirm modal for delete group */
 .confirm-modal-backdrop {
   position: fixed;
   inset: 0;

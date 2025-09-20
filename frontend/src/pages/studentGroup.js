@@ -1,3 +1,4 @@
+// src/pages/studentGroup.js
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import "../css/studentGroup.css";
@@ -5,6 +6,7 @@ import StudentGroupListTable from "../components/studentGroupListTable";
 import axios from "axios";
 import AddGroup from "../components/AddGroup";
 import Toast from "../components/Toast";
+import AddStudentToGroup from "../components/AddStudentToGroup"; 
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
@@ -25,16 +27,13 @@ function mapApiStudent(s) {
   const first = toTitleCase(s.firstName || "");
   const last = toTitleCase(s.lastName || "");
   const name = [first, last].filter(Boolean).join(" ") || "Unknown";
-
-  return {
-    id: s.userId || s._id,
-    name,
-  };
+  return { id: s.userId || s._id, name };
 }
 
 export default function StudentGroup() {
   const navigate = useNavigate();
   const sliderRef = useRef(null);
+
   const [students, setStudents] = useState([]);
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,26 +47,19 @@ export default function StudentGroup() {
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [selectedGroupName, setSelectedGroupName] = useState(null);
 
-  // ⬇️ NEW: delete confirmation state
+  // delete confirmation state
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmError, setConfirmError] = useState("");
 
-  const handleBackClick = () => {
-    navigate("/students");
-  };
+  // ⬇️ NEW: add-to-group modal visibility
+  const [showAddToGroup, setShowAddToGroup] = useState(false);
 
-  const scrollLeft = () => {
-    if (sliderRef.current) {
-      sliderRef.current.scrollBy({ left: -200, behavior: "smooth" });
-    }
-  };
-  const scrollRight = () => {
-    if (sliderRef.current) {
-      sliderRef.current.scrollBy({ left: 200, behavior: "smooth" });
-    }
-  };
+  const handleBackClick = () => navigate("/students");
+
+  const scrollLeft = () => sliderRef.current?.scrollBy({ left: -200, behavior: "smooth" });
+  const scrollRight = () => sliderRef.current?.scrollBy({ left: 200, behavior: "smooth" });
 
   const handleGroupClick = async (group) => {
     try {
@@ -102,13 +94,8 @@ export default function StudentGroup() {
       setSelectedGroupId(null);
       setSelectedGroupName(null);
 
-      const response = await axios.get(`${API_BASE}/api/students`, {
-        timeout: 10000,
-      });
-
-      const studentsList = Array.isArray(response.data?.students)
-        ? response.data.students
-        : [];
+      const response = await axios.get(`${API_BASE}/api/students`, { timeout: 10000 });
+      const studentsList = Array.isArray(response.data?.students) ? response.data.students : [];
       setStudents(studentsList.map(mapApiStudent));
     } catch (e) {
       console.error("Error fetching all students:", e);
@@ -118,26 +105,18 @@ export default function StudentGroup() {
     }
   };
 
-  // --------- REUSABLE REFRESH ----------
+  // ---------- REUSABLE REFRESH ----------
   const refresh = async (controller) => {
     try {
       setLoading(true);
       setError("");
 
       const [studentsRes, groupsRes] = await Promise.all([
-        axios.get(`${API_BASE}/api/students`, {
-          signal: controller?.signal,
-          timeout: 10000,
-        }),
-        axios.get(`${API_BASE}/api/groups`, {
-          signal: controller?.signal,
-          timeout: 10000,
-        }),
+        axios.get(`${API_BASE}/api/students`, { signal: controller?.signal, timeout: 10000 }),
+        axios.get(`${API_BASE}/api/groups`, { signal: controller?.signal, timeout: 10000 }),
       ]);
 
-      const studentsList = Array.isArray(studentsRes.data?.students)
-        ? studentsRes.data.students
-        : [];
+      const studentsList = Array.isArray(studentsRes.data?.students) ? studentsRes.data.students : [];
       setStudents(studentsList.map(mapApiStudent));
 
       const groupsList = Array.isArray(groupsRes.data) ? groupsRes.data : [];
@@ -146,17 +125,12 @@ export default function StudentGroup() {
       const counts = {};
       for (const group of groupsList) {
         try {
-          const countRes = await axios.get(
-            `${API_BASE}/api/users-with-groups`,
-            {
-              params: { groupName: group.name },
-              signal: controller?.signal,
-              timeout: 10000,
-            }
-          );
-          counts[group.name] = Array.isArray(countRes.data)
-            ? countRes.data.length
-            : 0;
+          const countRes = await axios.get(`${API_BASE}/api/users-with-groups`, {
+            params: { groupName: group.name },
+            signal: controller?.signal,
+            timeout: 10000,
+          });
+          counts[group.name] = Array.isArray(countRes.data) ? countRes.data.length : 0;
         } catch (e) {
           console.error(`Error getting count for group ${group.name}:`, e);
           counts[group.name] = 0;
@@ -173,16 +147,15 @@ export default function StudentGroup() {
       setLoading(false);
     }
   };
-  // -------------------------------------
+  // --------------------------------------
 
-  // initial load
   useEffect(() => {
     const controller = new AbortController();
     refresh(controller);
     return () => controller.abort();
   }, []);
 
-  // open/close confirm
+  // confirm delete modal handlers
   const openDeleteConfirm = (group) => {
     setConfirmTarget(group);
     setConfirmError("");
@@ -195,14 +168,11 @@ export default function StudentGroup() {
     setConfirmError("");
   };
 
-  // delete in both places – users then group doc
+  // delete API (users cleanup + group doc)
   const deleteGroupEverywhere = async (group) => {
-  // one call does both: remove from users + delete group doc
-  await axios.delete(`${API_BASE}/api/groups/${group._id}`, { timeout: 15000 });
-};
+    await axios.delete(`${API_BASE}/api/groups/${group._id}`, { timeout: 15000 });
+  };
 
-
-  // confirm delete handler
   const handleConfirmDelete = async () => {
     if (!confirmTarget) return;
     setDeleting(true);
@@ -225,15 +195,11 @@ export default function StudentGroup() {
       setToast({ message: `Successfully deleted “${confirmTarget.name}” group`, type: "success" });
       setDeleting(false);
       closeDeleteConfirm();
-
-      // Final sync
       refresh();
     } catch (e) {
       console.error("Delete failed:", e);
       setConfirmError(
-        e?.response?.data?.message ||
-          e?.message ||
-          "Failed to delete group. Please try again."
+        e?.response?.data?.message || e?.message || "Failed to delete group. Please try again."
       );
       setDeleting(false);
     }
@@ -242,67 +208,45 @@ export default function StudentGroup() {
   return (
     <div className="studentGroup">
       <div className="mainContent">
-        {/* === HEADER WITH BACK BUTTON === */}
+        {/* Header */}
         <div className="header-with-back">
           <button className="back-button" onClick={handleBackClick}>
             <IconBack />
           </button>
-          <h3
-            className="text-xl font-semibold"
-            style={{
-              fontFamily: "Montserrat, sans-serif",
-              fontWeight: 700,
-              fontSize: "24px",
-            }}
-          >
+          <h3 className="text-xl font-semibold" style={{ fontFamily: "Montserrat, sans-serif", fontWeight: 700, fontSize: "24px" }}>
             Student Group
           </h3>
         </div>
 
-        {/* === GROUP LIST SECTION === */}
+        {/* Group list */}
         <div className="group-list-section">
           <div className="group-list-header">
             <h4 className="group-list-title">Group List</h4>
-            <button
-              className="create-new-group-btn"
-              onClick={() => setOpenCreate(true)}
-              title="Create New Group"
-            >
+            <button className="create-new-group-btn" onClick={() => setOpenCreate(true)} title="Create New Group">
               Create New Group
             </button>
           </div>
 
           <div className="groups-slider-container">
-            <button
-              className="slider-nav-btn left"
-              onClick={scrollLeft}
-              title="Scroll Left"
-            >
+            <button className="slider-nav-btn left" onClick={scrollLeft} title="Scroll Left">
               <span className="material-symbols-outlined">chevron_left</span>
             </button>
 
             <div className="groups-slider" ref={sliderRef}>
-              {/* Show All Students option */}
-              <div
-                className={`group-box ${
-                  selectedGroupId === null ? "selected" : ""
-                }`}
-                onClick={handleShowAllStudents}
-              >
+              {/* All students */}
+              <div className={`group-box ${selectedGroupId === null ? "selected" : ""}`} onClick={handleShowAllStudents}>
                 <div className="group-content">
                   <span className="group-label">All Students</span>
                   <span className="group-value">{groupCounts.total || 0}</span>
                 </div>
               </div>
 
-              {/* Existing Groups */}
+              {/* Existing groups */}
               {groups.length > 0 ? (
                 groups.map((group) => (
                   <div
                     key={group._id}
-                    className={`group-box ${
-                      selectedGroupId === group._id ? "selected" : ""
-                    }`}
+                    className={`group-box ${selectedGroupId === group._id ? "selected" : ""}`}
                     onClick={() => handleGroupClick(group)}
                   >
                     <div className="group-content">
@@ -318,9 +262,7 @@ export default function StudentGroup() {
                       ) : (
                         <span className="group-label">{group.name}</span>
                       )}
-                      <span className="group-value">
-                        {groupCounts[group.name] || 0}
-                      </span>
+                      <span className="group-value">{groupCounts[group.name] || 0}</span>
                     </div>
 
                     <div className="group-actions">
@@ -330,34 +272,23 @@ export default function StudentGroup() {
                             className="group-action-btn save-btn"
                             onClick={async (e) => {
                               e.stopPropagation();
-
                               const newName = editedGroupName.trim();
                               if (!newName) {
-                                setToast({
-                                  message: "Group name cannot be empty.",
-                                  type: "error",
-                                });
+                                setToast({ message: "Group name cannot be empty.", type: "error" });
                                 return;
                               }
                               const nameExists = groups.some(
-                                (g) =>
-                                  g._id !== group._id &&
-                                  g.name.toLowerCase() ===
-                                    newName.toLowerCase()
+                                (g) => g._id !== group._id && g.name.toLowerCase() === newName.toLowerCase()
                               );
                               if (nameExists) {
                                 setToast({
-                                  message:
-                                    "Group name already exists. Please choose a different name.",
+                                  message: "Group name already exists. Please choose a different name.",
                                   type: "error",
                                 });
                                 return;
                               }
                               try {
-                                await axios.put(
-                                  `${API_BASE}/api/groups/${group._id}`,
-                                  { name: newName }
-                                );
+                                await axios.put(`${API_BASE}/api/groups/${group._id}`, { name: newName });
                                 await refresh();
                                 setEditingGroupId(null);
                                 setEditedGroupName("");
@@ -368,9 +299,7 @@ export default function StudentGroup() {
                             }}
                             title="Save Group Name"
                           >
-                            <span className="material-symbols-outlined">
-                              check
-                            </span>
+                            <span className="material-symbols-outlined">check</span>
                           </button>
                           <button
                             className="group-action-btn cancel-btn"
@@ -381,9 +310,7 @@ export default function StudentGroup() {
                             }}
                             title="Cancel Edit"
                           >
-                            <span className="material-symbols-outlined">
-                              close
-                            </span>
+                            <span className="material-symbols-outlined">close</span>
                           </button>
                         </>
                       ) : (
@@ -397,9 +324,7 @@ export default function StudentGroup() {
                             }}
                             title="Edit Group"
                           >
-                            <span className="material-symbols-outlined">
-                              edit
-                            </span>
+                            <span className="material-symbols-outlined">edit</span>
                           </button>
                           <button
                             className="group-action-btn delete-btn"
@@ -409,9 +334,7 @@ export default function StudentGroup() {
                             }}
                             title="Delete Group"
                           >
-                            <span className="material-symbols-outlined">
-                              delete
-                            </span>
+                            <span className="material-symbols-outlined">delete</span>
                           </button>
                         </>
                       )}
@@ -423,11 +346,7 @@ export default function StudentGroup() {
               )}
             </div>
 
-            <button
-              className="slider-nav-btn right"
-              onClick={scrollRight}
-              title="Scroll Right"
-            >
+            <button className="slider-nav-btn right" onClick={scrollRight} title="Scroll Right">
               <span className="material-symbols-outlined">chevron_right</span>
             </button>
           </div>
@@ -440,14 +359,13 @@ export default function StudentGroup() {
           showActionColumn={selectedGroupId !== null}
           selectedGroupName={selectedGroupName}
           selectedGroupId={selectedGroupId}
+          // ⬇️ NEW: open add-to-group modal
+          onAddNewStudents={() => setShowAddToGroup(true)}
           onStudentRemoved={(studentId) => {
             if (selectedGroupName) {
               setGroupCounts((prev) => ({
                 ...prev,
-                [selectedGroupName]: Math.max(
-                  (prev[selectedGroupName] || 1) - 1,
-                  0
-                ),
+                [selectedGroupName]: Math.max((prev[selectedGroupName] || 1) - 1, 0),
               }));
             }
             setStudents((prev) => prev.filter((s) => s.id !== studentId));
@@ -455,6 +373,7 @@ export default function StudentGroup() {
         />
       </div>
 
+      {/* Create group modal (unchanged) */}
       <AddGroup
         visible={openCreate}
         onClose={() => setOpenCreate(false)}
@@ -471,21 +390,16 @@ export default function StudentGroup() {
       />
 
       {successOpen && (
-        <div
-          className="success-modal-backdrop"
-          onClick={() => setSuccessOpen(false)}
-        >
+        <div className="success-modal-backdrop" onClick={() => setSuccessOpen(false)}>
           <div className="success-modal" onClick={(e) => e.stopPropagation()}>
             <h2>Success!</h2>
             <p>Group successfully created.</p>
-            <button className="btn" onClick={() => setSuccessOpen(false)}>
-              Close
-            </button>
+            <button className="btn" onClick={() => setSuccessOpen(false)}>Close</button>
           </div>
         </div>
       )}
 
-      {/* ⬇️ NEW: Confirm Delete Modal */}
+      {/* Confirm Delete Modal */}
       {confirmOpen && confirmTarget && (
         <div
           className="confirm-modal-backdrop"
@@ -513,33 +427,50 @@ export default function StudentGroup() {
             </div>
 
             <p className="confirm-body">
-              This will remove the <strong>{confirmTarget.name}</strong> group from {" "} <strong>{groupCounts[confirmTarget.name] || 0}</strong> student(s)
-              and delete the group permanently.
+              This will remove the <strong>{confirmTarget.name}</strong> group from{" "}
+              <strong>{groupCounts[confirmTarget.name] || 0}</strong> student(s) and delete the group permanently.
             </p>
 
-            {confirmError && (
-              <div className="confirm-error">{confirmError}</div>
-            )}
+            {confirmError && <div className="confirm-error">{confirmError}</div>}
 
             <div className="confirm-actions">
-              <button
-                className="btn btn-outline"
-                onClick={closeDeleteConfirm}
-                disabled={deleting}
-              >
-                No
-              </button>
-              <button
-                className={`btn btn-danger ${deleting ? "is-busy" : ""}`}
-                onClick={handleConfirmDelete}
-                disabled={deleting}
-              >
+              <button className="btn btn-outline" onClick={closeDeleteConfirm} disabled={deleting}>No</button>
+              <button className={`btn btn-danger ${deleting ? "is-busy" : ""}`} onClick={handleConfirmDelete} disabled={deleting}>
                 {deleting ? "Deleting…" : "Yes, delete"}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* ⬇️ NEW: Add-student-to-group modal */}
+      <AddStudentToGroup
+        visible={showAddToGroup}
+        groupId={selectedGroupId}
+        groupName={selectedGroupName || ""}
+        onClose={() => setShowAddToGroup(false)}
+        onAdded={async (added) => {
+          // bump count, refresh list for current group
+          if (selectedGroupName) {
+            setGroupCounts((prev) => ({
+              ...prev,
+              [selectedGroupName]: (prev[selectedGroupName] || 0) + 1,
+            }));
+          }
+          // refresh members in the visible table
+          if (selectedGroupId && selectedGroupName) {
+            await handleGroupClick({ _id: selectedGroupId, name: selectedGroupName });
+          } else {
+            await refresh();
+          }
+
+          const pretty =
+            added?.firstName || added?.lastName
+              ? `${added?.firstName || ""} ${added?.lastName || ""}`.trim()
+              : "Student";
+          setToast({ message: `Added ${pretty} to “${selectedGroupName}”`, type: "success" });
+        }}
+      />
 
       <Toast
         message={toast.message}
