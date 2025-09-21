@@ -202,23 +202,48 @@ export default function StudentGroupListTable({
       )}
 
       {confirmRemove.visible && (
-        <div className="confirm-overlay">
-          <div className="confirm-modal">
-            <p>
-              Are you sure you want to remove "{confirmRemove.student?.name}" from "
-              {selectedGroupName}"?
-            </p>
-            <div className="confirm-buttons">
-              <button className="confirm-btn" onClick={confirmRemoveStudent}>
-                Yes
-              </button>
-              <button className="cancel-btn" onClick={cancelRemoveStudent}>
-                No
-              </button>
+      <div
+        className="confirm-modal-backdrop"
+        onClick={cancelRemoveStudent}
+        tabIndex={-1}
+      >
+        <div
+          className="confirm-modal"
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-remove-title"
+        >
+          <div className="confirm-head">
+            <div className="confirm-icon" aria-hidden>
+              <span className="material-symbols-outlined">warning</span>
             </div>
+            <h3 id="confirm-remove-title" className="confirm-title">
+              Confirm Removal?
+            </h3>
+          </div>
+
+          <p className="confirm-body">
+            Are you sure you want to remove <strong>{confirmRemove.student?.name}</strong> from <strong>{selectedGroupName}</strong>?
+          </p>
+
+          <div className="confirm-actions">
+            <button
+              className="btn btn-outline"
+              onClick={cancelRemoveStudent}
+            >
+              No
+            </button>
+            <button
+              className="btn btn-danger"
+              onClick={confirmRemoveStudent}
+            >
+              Yes, remove
+            </button>
           </div>
         </div>
-      )}
+      </div>
+    )}
     </div>
   );
 }

@@ -288,10 +288,33 @@ export default function StudentGroup() {
                                 return;
                               }
                               try {
-                                await axios.put(`${API_BASE}/api/groups/${group._id}`, { name: newName });
-                                await refresh();
-                                setEditingGroupId(null);
-                                setEditedGroupName("");
+                              // Update name in backend
+                              await axios.put(`${API_BASE}/api/groups/${group._id}`, { name: newName });
+
+                              // Update local groups list
+                              setGroups((prev) =>
+                                prev.map((g) => (g._id === group._id ? { ...g, name: newName } : g))
+                              );
+
+                              // Update counts with the new name
+                              setGroupCounts((prev) => {
+                                const copy = { ...prev };
+                                if (prev[group.name] !== undefined) {
+                                  copy[newName] = prev[group.name]; // carry over the old count
+                                  delete copy[group.name];          // remove the old key
+                                }
+                                return copy;
+                              });
+
+                              // If this group is currently selected, update name and refresh only its students
+                              if (selectedGroupId === group._id) {
+                                setSelectedGroupName(newName);
+                                await handleGroupClick({ _id: group._id, name: newName });
+                              }
+
+                              setEditingGroupId(null);
+                              setEditedGroupName("");
+                              setToast({ message: "Group name updated successfully.", type: "success" });
                               } catch (err) {
                                 console.error("Failed to update group:", err);
                                 alert("Failed to update group name");

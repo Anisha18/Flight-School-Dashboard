@@ -241,15 +241,20 @@ export default function AssignGroupForStudent({
         {confirmRemove.visible && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
-              <h3 className="confirm-title">Confirm Removal?</h3>
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden>
+                  <span className="material-symbols-outlined">warning</span>
+                </span>
+                Confirm Removal?
+              </h3>
               <p>
                 Are you sure you want to remove <strong>{studentName}</strong> from <strong>{confirmRemove.groupName}</strong>?
               </p>
               <div className="confirm-buttons">
-                <button className="cancel-btn" onClick={cancelRemoveGroup}>
+                <button className="btn cancel-btn" onClick={cancelRemoveGroup}>
                   Cancel
                 </button>
-                <button className="confirm-btn" onClick={confirmRemoveGroup}>
+                <button className="btn confirm-btn" onClick={confirmRemoveGroup}>
                   Remove
                 </button>
               </div>

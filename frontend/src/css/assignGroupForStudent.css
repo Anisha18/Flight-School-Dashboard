@@ -324,50 +324,113 @@ h2 {
   box-shadow: 0 4px 12px rgba(0,0,0,0.25);
 }
 
+/* Actions */
 .confirm-buttons {
-  margin-top: 20px;
   display: flex;
   justify-content: center;
-  gap: 20px; /* spacing between Yes and No */
+  align-items: center;
+  gap: 12px;                 /* spacing between buttons */
+  margin-top: 16px;
 }
 
-.confirm-btn,
-.cancel-btn {
-  min-width: 100px; /* bigger button */
-  font-size: 15px;
-  font-weight: 500;
-  padding: 12px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background: white; /* plain background by default */
+/* Unified button sizing */
+.confirm-buttons .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 128px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-weight: 700;
+  line-height: 1;
 }
 
-/* YES button (green border + text, hover fills green) */
-.confirm-btn {
-  border: 1px solid #10b981;
-  color: #10b981;
+/* Secondary */
+.confirm-modal .cancel-btn {
+  background: #fff;
+  color: #334155;
+  border: 1.5px solid #e5e7eb;
+}
+.confirm-modal .cancel-btn:hover { background: #f8fafc; }
+.confirm-modal .cancel-btn:focus-visible {
+  outline: 3px solid rgba(18,113,255,.25);
+  outline-offset: 2px;
 }
 
-.confirm-btn:hover {
-  background-color: #10b981;
-  color: white;
+.confirm-modal .confirm-btn {
+  background: #fff;
+  color: #dc2626;
+  border: 1.5px solid #dc2626;
+  box-shadow: none;
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .05s ease;
+}
+.confirm-modal .confirm-btn:hover {
+  background: #dc2626;
+  color: #fff;
+  border-color: #dc2626;
+}
+.confirm-modal .confirm-btn:active { transform: translateY(1px); }
+.confirm-modal .confirm-btn:focus-visible {
+  outline: 3px solid rgba(220,38,38,.25);
+  outline-offset: 2px;
+}
+.confirm-modal .confirm-btn[disabled] {
+  opacity: .6;
+  cursor: not-allowed;
+  background: #fff;
+  color: #dc2626;
+  border-color: #fecaca;
 }
 
-/* NO button (same style as remove button) */
-.cancel-btn {
-  border: 1px solid #ff4d4f;
-  color: #ff4d4f;
+/* Busy state */
+.btn[disabled] { opacity: .7; cursor: not-allowed; }
+.is-busy { position: relative; }
+.is-busy::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.6);
+  border-top-color: #fff;
+  animation: spin .8s linear infinite;
 }
+@keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
 
-.cancel-btn:hover {
-  background-color: #ff4d4f;
-  color: white;
+/* Small screens */
+@media (max-width: 420px) {
+  .confirm-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
 }
 
 .confirm-title {
+  display: flex;              /* make it a flex row */
+  align-items: center;        /* vertically center icon + text */
+  gap: 8px;                   /* spacing between icon and text */
   font-size: 18px;
   font-weight: bold;
   margin-bottom: 12px;
   color: #111827;
+}
+
+.confirm-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;              /* center warning icon inside */
+  align-items: center;
+  justify-content: center;
+  background: #fee2e2;
+  color: #b91c1c;
+  flex-shrink: 0;             /* prevent shrinking */
+}
+
+.confirm-icon .material-symbols-outlined {
+  font-size: 22px;
 }
