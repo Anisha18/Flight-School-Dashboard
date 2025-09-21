@@ -252,42 +252,34 @@ export default function AddStudentToGroup({
             Current members ({members.length})
           </div>
 
-          <div
-            className="group-table-outer"
-            style={{ border: "1.5px solid #1271ff", borderRadius: 12 }}
-          >
-            <div
-              className="group-table-scroller"
-              style={{
-                height: 50 + 56 * Math.min(members.length, 4),
-                maxHeight: 360,
-                overflowY: "auto",
-              }}
-            >
-              <table className="group-table">
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.length === 0 ? (
+          {members.length === 0 ? (
+            // no table when there are no members
+            <div className="ag-empty">
+              <div className="ag-empty-icon">
+                <span className="material-symbols-outlined">group_off</span>
+              </div>
+              <div className="ag-empty-title">No students in this group yet.</div>
+              <div className="ag-empty-sub">Use the search above to add the first member.</div>
+            </div>
+          ) : (
+            // Only render the table when there are members
+            <div className="group-table-outer" style={{ border: "1.5px solid #1271ff", borderRadius: 12 }}>
+              <div
+                className="group-table-scroller"
+                style={{
+                  height: 50 + 56 * Math.min(members.length, 4),
+                  maxHeight: 360,
+                  overflowY: "auto",
+                }}
+              >
+                <table className="group-table">
+                  <thead>
                     <tr>
-                      <td>
-                        <div
-                          style={{
-                            background: "#eef2ff",
-                            color: "#334155",
-                            padding: "10px 12px",
-                            borderRadius: 8,
-                          }}
-                        >
-                          No students in this group yet.
-                        </div>
-                      </td>
+                      <th>Student</th>
                     </tr>
-                  ) : (
-                    members.map((m) => (
+                  </thead>
+                  <tbody>
+                    {members.map((m) => (
                       <tr key={m._id}>
                         <td>
                           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -315,13 +307,14 @@ export default function AddStudentToGroup({
                           </div>
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
         </section>
+
       </div>
     </div>
   );
