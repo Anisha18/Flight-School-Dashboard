@@ -98,7 +98,7 @@ export default function StudentDetail() {
   const handleRemoveStudent = async () => {
     try {
       await axios.patch(
-        `${process.env.REACT_APP_API_BASE}/api/${student.id}/status`,
+        `${process.env.REACT_APP_API_BASE}/api/students/${student.id}/status`,
         { enabled: false }
       );
       setStudent((prev) => ({ ...prev, enabled: false }));
@@ -174,48 +174,35 @@ export default function StudentDetail() {
       />
 
       {showRemoveConfirm && (
-  <div className="confirm-backdrop">
-    <div className="confirm-modal">
-      <div className="confirm-header">
-        <span className="material-symbols-outlined warning-icon">
-          warning
-        </span>
-        <h2>Confirm Removal</h2>
-        <button
-          className="confirm-close-btn"
-          onClick={() => setShowRemoveConfirm(false)}
-          title="Close"
-        >
-          <span className="material-symbols-outlined">close</span>
-        </button>
-      </div>
-      <div className="confirm-body">
-        
-        <p>
-          Are you sure you want to deactivate{" "}
-          <strong>{student.firstName} {student.lastName}</strong>?
-        </p>
-      </div>
-      <div className="confirm-actions">
-        <button
-          className="btn-cancel"
-          onClick={() => setShowRemoveConfirm(false)}
-        >
-          Cancel
-        </button>
-        <button
-          className="btn-confirm"
-          onClick={async () => {
-            await handleRemoveStudent();
-            setShowRemoveConfirm(false);
-          }}
-        >
-          Confirm
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+        <div className="confirm-overlay">
+          <div className="confirm-modal">
+            <h3 className="confirm-title">
+              <span className="confirm-icon" aria-hidden>
+                <span className="material-symbols-outlined">warning</span>
+              </span>
+              Confirm Removal?
+            </h3>
+            <p>
+              Are you sure you want to deactivate{" "}
+              <strong>{student.firstName} {student.lastName}</strong>?
+            </p>
+            <div className="confirm-buttons">
+              <button className="btn cancel-btn" onClick={() => setShowRemoveConfirm(false)}>
+                Cancel
+              </button>
+              <button
+                className="btn confirm-btn"
+                onClick={async () => {
+                  await handleRemoveStudent();
+                  setShowRemoveConfirm(false);
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
 
       <div className="detail-header">
@@ -305,12 +292,14 @@ export default function StudentDetail() {
               </span>
               <div className="section-value"></div>
             </div>
-            <button
-              className="remove-button"
-              onClick={() => setShowRemoveConfirm(true)}
-            >
-              Remove
-            </button>
+            {student.enabled && (
+              <button
+                className="remove-button"
+                onClick={() => setShowRemoveConfirm(true)}
+              >
+                Remove
+              </button>
+            )}
           </div>
         </div>
 
