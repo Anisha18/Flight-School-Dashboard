@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import "../css/studentGroupListTable.css";
+import SuccessMessage from "../components/successMessage.js"; 
 import axios from "axios";
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -16,7 +17,7 @@ export default function StudentGroupListTable({
   const tableRef = useRef(null);
   const [columnCount, setColumnCount] = useState(1);
   const [visibleCount, setVisibleCount] = useState(6);
-
+  const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [studentList, setStudentList] = useState([]);
   const [msg, setMsg] = useState({ text: "", type: "" });
   const [confirmRemove, setConfirmRemove] = useState({
@@ -69,7 +70,7 @@ export default function StudentGroupListTable({
       }
 
       setStudentList((prev) => prev.filter((s) => s.id !== student.id));
-      setMsg({ text: `${student.name} removed successfully!`, type: "success" });
+      setSuccessMsg({ show: true, text: `${student.name} removed successfully!` });
       setTimeout(() => setMsg({ text: "", type: "" }), 3000);
     } catch (err) {
       console.error(err);
@@ -89,12 +90,14 @@ export default function StudentGroupListTable({
 
   return (
     <div className="mt-4 bg-white p-6 shadow text-black">
-      {msg.text && (
-        <div
-          className={`alert ${
-            msg.type === "success" ? "alert-success" : "alert-error"
-          }`}
-        >
+      <SuccessMessage
+        show={successMsg.show}
+        message={successMsg.text}
+        onClose={() => setSuccessMsg({ show: false, text: "" })}
+      />
+
+      {msg.text && msg.type === "error" && (
+        <div className="alert alert-error">
           {msg.text}
         </div>
       )}

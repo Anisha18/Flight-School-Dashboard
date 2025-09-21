@@ -7,7 +7,7 @@ import axios from "axios";
 import AddGroup from "../components/AddGroup";
 import Toast from "../components/Toast";
 import AddStudentToGroup from "../components/AddStudentToGroup"; 
-
+import SuccessMessage from "../components/successMessage.js";
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back_ios_new</span>
@@ -47,7 +47,7 @@ export default function StudentGroup() {
   const [toast, setToast] = useState({ message: "", type: "success" });
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [selectedGroupName, setSelectedGroupName] = useState(null);
-
+  const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   // delete confirmation state
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState(null);
@@ -192,7 +192,7 @@ export default function StudentGroup() {
         await handleShowAllStudents();
       }
 
-      setToast({ message: `Successfully deleted “${confirmTarget.name}” group`, type: "success" });
+      setSuccessMsg({ show: true, text: `Successfully deleted “${confirmTarget.name}” group` });
       setDeleting(false);
       closeDeleteConfirm();
       refresh();
@@ -207,6 +207,11 @@ export default function StudentGroup() {
 
   return (
     <div className="studentGroup">
+      <SuccessMessage
+        show={successMsg.show}
+        message={successMsg.text}
+        onClose={() => setSuccessMsg({ show: false, text: "" })}
+      />
       <div className="mainContent">
         {/* Header */}
         <div className="header-with-back">
@@ -314,7 +319,7 @@ export default function StudentGroup() {
 
                               setEditingGroupId(null);
                               setEditedGroupName("");
-                              setToast({ message: "Group name updated successfully.", type: "success" });
+                              setSuccessMsg({ show: true, text: "Group name updated successfully" });
                               } catch (err) {
                                 console.error("Failed to update group:", err);
                                 alert("Failed to update group name");

@@ -1,5 +1,5 @@
 import "../css/assignGroupForStudent.css";
-
+import SuccessMessage from "../components/successMessage.js"; 
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "../css/AddStudent.css";
@@ -21,6 +21,7 @@ export default function AssignGroupForStudent({
   const [filteredGroups, setFilteredGroups] = useState([]);
   const [groupSearch, setGroupSearch] = useState("");
   const [modifiedGroups, setModifiedGroups] = useState([]);
+  const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [confirmRemove, setConfirmRemove] = useState({
     visible: false,
     index: null,
@@ -50,7 +51,7 @@ export default function AssignGroupForStudent({
           (_, i) => i !== confirmRemove.index
         );
         setModifiedGroups(updatedGroups);
-        setMsg({text: "Group removed successfully!", type:"success"});
+        setSuccessMsg({ show: true, text: "Group removed successfully!" });
         setTimeout(() => setMsg({ text: "", type: "" }), 3000);
       } catch (err) {
         console.error(err);
@@ -86,7 +87,7 @@ export default function AssignGroupForStudent({
             setGroupId("");
             setGroupSearch("");
             setGroupOpen(false);
-            setMsg({text: "Group added successfully!", type:"success"});
+            setSuccessMsg({ show: true, text: "Group added successfully!" });
             setTimeout(() => setMsg({ text: "", type: "" }), 3000);
           } catch (err) {
             console.error(err);
@@ -128,6 +129,12 @@ export default function AssignGroupForStudent({
 
   return (
     <div className="modal-backdrop">
+      {/* Success message overlay */}
+      <SuccessMessage
+        show={successMsg.show}
+        message={successMsg.text}
+        onClose={() => setSuccessMsg({ show: false, text: "" })}
+      />
       <div className="modal">
         <div className="modal-header">
           <h2>{studentName || "Student"}</h2>
