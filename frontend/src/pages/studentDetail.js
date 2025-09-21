@@ -177,6 +177,9 @@ export default function StudentDetail() {
   <div className="confirm-backdrop">
     <div className="confirm-modal">
       <div className="confirm-header">
+        <span className="material-symbols-outlined warning-icon">
+          warning
+        </span>
         <h2>Confirm Removal</h2>
         <button
           className="confirm-close-btn"
@@ -187,6 +190,7 @@ export default function StudentDetail() {
         </button>
       </div>
       <div className="confirm-body">
+        
         <p>
           Are you sure you want to deactivate{" "}
           <strong>{student.firstName} {student.lastName}</strong>?
