@@ -259,6 +259,12 @@ export default function StudentGroup() {
                               try {
                                 await axios.put(`${API_BASE}/api/groups/${group._id}`, { name: newName });
                                 await refresh(); // reload groups with new name
+
+                                // update selectedGroupName if the edited group is currently selected
+                                if (selectedGroupId === group._id) {
+                                  setSelectedGroupName(newName);
+                                }
+
                                 setEditingGroupId(null);
                                 setEditedGroupName("");
                               } catch (err) {

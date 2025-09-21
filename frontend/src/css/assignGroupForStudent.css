@@ -365,3 +365,9 @@ h2 {
   color: white;
 }
 
+.confirm-title {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 12px;
+  color: #111827;
+}
