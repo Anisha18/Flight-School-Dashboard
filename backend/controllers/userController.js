@@ -24,7 +24,7 @@ exports.createUser = async (req, res) => {
     const user = new User({
       firstName,
       lastName,
-      email,
+      email: (email || "").trim().toLowerCase(),
       dob,
       groups: groupId ? [groupId] : [],
       instructor: instructorId
@@ -177,6 +177,7 @@ exports.listStudents = async (req, res, next) => {
           _id: "$_id",
           firstName: { $first: "$firstName" },
           lastName: { $first: "$lastName" },
+          email:     { $first: "$email" }, 
           // ---- groups: { $first: "$groups" }, // <-- keep array of group ObjectIds
           totalLessons: { $sum: "$totalLessons" },
           completedLessonsCount: { $sum: "$completedLessonsCount" },
@@ -244,6 +245,7 @@ exports.listStudents = async (req, res, next) => {
           userId: "$_id",
           firstName: 1,
           lastName: 1,
+          email: 1, 
           groups: 1,
           overallTheoryCompleted: 1
         }

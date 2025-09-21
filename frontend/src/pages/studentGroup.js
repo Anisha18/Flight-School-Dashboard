@@ -495,7 +495,7 @@ export default function StudentGroup() {
             added?.firstName || added?.lastName
               ? `${added?.firstName || ""} ${added?.lastName || ""}`.trim()
               : "Student";
-          setToast({ message: `Added ${pretty} to “${selectedGroupName}”`, type: "success" });
+          setSuccessMsg({ show: true, text: `Added ${pretty} to “${selectedGroupName}”` });
         }}
       />
       <AddStudentToGroup
@@ -512,7 +512,7 @@ export default function StudentGroup() {
             ...prev,
             [selectedGroupName]: (prev[selectedGroupName] || 0) + 1,
           }));
-          setToast({ message: `Added ${newUser.name} to “${selectedGroupName}”.`, type: "success" });
+          setSuccessMsg({ show: true, text: `Added ${newUser.name} to “${selectedGroupName}”` });
           setAddOpen(false);
         }}
       />

@@ -123,7 +123,7 @@ export default function AssignGroupForStudent({
       }
     };
     fetchOptions();
-  }, [visible]);
+  }, [visible, currentGroups]);
 
   if (!visible) return null;
 

@@ -44,7 +44,7 @@ exports.getUsersWithGroups = async (req, res) => {
 
     // Fetch users with optional filtering
     const users = await User.find(query)
-      .select("firstName lastName groups")
+      .select("firstName lastName email groups")
       .populate("groups", "name _id") // Only include group name
       .sort({ lastName: 1, firstName: 1 }) // Optional: sort alphabetically
       .lean();
@@ -93,7 +93,7 @@ exports.addUserToGroup = async (req, res) => {
 
     const user = await User.findByIdAndUpdate(
       userId,
-      { $addToSet: { groups: groupId } }, // ✅ prevent duplicates
+      { $addToSet: { groups: groupId } }, // prevent duplicates
       { new: true }
     ).populate("groups", "name");
 

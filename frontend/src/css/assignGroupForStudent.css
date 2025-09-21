@@ -300,7 +300,7 @@ h2 {
   font-style: italic;
   text-align: center;
   font-size: 14px;
-}
+} 
 
 .confirm-overlay {
   position: absolute; /* inside the popup */
@@ -434,3 +434,87 @@ h2 {
 .confirm-icon .material-symbols-outlined {
   font-size: 22px;
 }
+
+/* Controls system */
+:root{
+  --ctrl-h: 44px;
+  --ctrl-radius: 10px;
+  --ctrl-hpad: 14px;
+  --ctrl-font: 14px;
+  --btn-w: 180px; /* both action buttons same width */
+}
+
+/* Current Groups row */
+.group-name {
+  flex: 1;
+  height: var(--ctrl-h);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--ctrl-hpad);
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: var(--ctrl-radius);       /* was 8px */
+  color: #374151;
+  font-size: var(--ctrl-font);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.remove-group-btn {
+  width: var(--btn-w);
+  min-width: var(--btn-w);
+  height: var(--ctrl-h);
+  padding: 0 var(--ctrl-hpad);
+  background-color: #fff;
+  border: 1px solid #ff4d4f;
+  border-radius: var(--ctrl-radius);
+  color: #ff4d4f;
+  font-size: var(--ctrl-font);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: all 0.2s ease;
+}
+
+/* Assign row */
+.assign-group-container {
+  display: flex;
+  align-items: center;   /* was flex-start */
+  gap: 8px;
+}
+.assign-group-container .combo { flex: 1; }
+
+/* Input next to the Add button */
+.assign-group-container .combo > .input {
+  height: var(--ctrl-h);
+  padding: 0 var(--ctrl-hpad);
+  border-radius: var(--ctrl-radius);
+  font-size: var(--ctrl-font);
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+/* Add button */
+.add-group-btn {
+  width: var(--btn-w);
+  min-width: var(--btn-w);
+  height: var(--ctrl-h);
+  padding: 0 var(--ctrl-hpad);
+  border-radius: var(--ctrl-radius);
+  font-size: var(--ctrl-font);
+  font-weight: 600;
+  line-height: 1;
+  background-color: #fff;
+  border: 1px solid #1271ff;
+  color: #1271ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+.add-group-btn:hover:not(:disabled) { background-color: #1271ff; color: #fff; }
+.add-group-btn:disabled { opacity: 0.5; cursor: not-allowed; }
