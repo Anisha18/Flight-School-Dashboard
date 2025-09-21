@@ -143,7 +143,7 @@ export default function StudentDashboard() {
         />
 
         {successOpen && (
-          <div className="modal-backdrop">
+          <div className="success-modal-backdrop">
             <div className="success-modal">
               <h2>Success!</h2>
               <p>Student successfully added.</p>

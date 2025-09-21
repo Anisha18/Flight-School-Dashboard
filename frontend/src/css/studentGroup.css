@@ -190,7 +190,6 @@
 
 .group-box:hover {
   background-color: #1271ff;
-  /* transform: scale(1.02); */
 }
 
 .group-box:hover .group-label,
@@ -200,8 +199,6 @@
 
 .group-box:active {
   background-color: #1271ff;
-  /* transform: scale(0.98);
-  transition: all 0.1s ease; */
 }
 
 .group-box.selected {
@@ -290,7 +287,7 @@
   border: 1px solid #e5e7eb;
 }
 
-/* Success message box */
+/* Success message box for group creation*/
 .success-modal-backdrop {
   position: fixed;
   inset: 0;

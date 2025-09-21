@@ -11,6 +11,7 @@ export default function StudentGroupListTable({
   selectedGroupName = null,
   selectedGroupId = null,
   onStudentRemoved = null,
+  onAddNewStudents = null,   // ⬅️ NEW
 }) {
   const tableRef = useRef(null);
   const [columnCount, setColumnCount] = useState(1);
@@ -20,7 +21,7 @@ export default function StudentGroupListTable({
   const [msg, setMsg] = useState({ text: "", type: "" });
   const [confirmRemove, setConfirmRemove] = useState({
     visible: false,
-    student: null
+    student: null,
   });
 
   // Initialize studentList from props
@@ -59,9 +60,10 @@ export default function StudentGroupListTable({
     if (!student || !selectedGroupName) return;
 
     try {
-      await axios.delete(`${API_BASE}/api/groups/${selectedGroupId}/users/${student.id}`);
+      await axios.delete(
+        `${API_BASE}/api/groups/${selectedGroupId}/users/${student.id}`
+      );
 
-      // Inform parent to update count
       if (typeof onStudentRemoved === "function") {
         onStudentRemoved(student.id);
       }
@@ -83,11 +85,16 @@ export default function StudentGroupListTable({
 
   const visibleStudents = studentList.slice(0, visibleCount);
   const hasMore = visibleCount < studentList.length;
+  const hasGroup = Boolean(selectedGroupId); // ⬅️ convenience
 
   return (
     <div className="mt-4 bg-white p-6 shadow text-black">
       {msg.text && (
-        <div className={`alert ${msg.type === "success" ? "alert-success" : "alert-error"}`}>
+        <div
+          className={`alert ${
+            msg.type === "success" ? "alert-success" : "alert-error"
+          }`}
+        >
           {msg.text}
         </div>
       )}
@@ -108,13 +115,28 @@ export default function StudentGroupListTable({
               <table ref={tableRef} className="student-table-sgp w-full text-left">
                 <thead>
                   <tr>
-                    <th className="table-header-sgp text-left py-4" style={{ paddingLeft: "60px" }}>Student</th>
+                    <th
+                      className="table-header-sgp text-left py-4"
+                      style={{ paddingLeft: "60px" }}
+                    >
+                      Student
+                    </th>
                     {showActionColumn && (
                       <th className="table-header-sgp text-right py-4">
                         <button
                           className="add-new-students-btn-sgp"
-                          onClick={() => console.log("Add new students clicked")}
-                          title="Add New Students"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (hasGroup && typeof onAddNewStudents === "function") {
+                              onAddNewStudents();      // ⬅️ OPEN MODAL
+                            }
+                          }}
+                          title={
+                            hasGroup
+                              ? `Add students to “${selectedGroupName}”`
+                              : "Select a group first"
+                          }
+                          disabled={!hasGroup}         // ⬅️ prevent clicks if no group
                         >
                           Add New Students
                         </button>
@@ -183,11 +205,16 @@ export default function StudentGroupListTable({
         <div className="confirm-overlay">
           <div className="confirm-modal">
             <p>
-              Are you sure you want to remove "{confirmRemove.student?.name}" from "{selectedGroupName}"?
+              Are you sure you want to remove "{confirmRemove.student?.name}" from "
+              {selectedGroupName}"?
             </p>
             <div className="confirm-buttons">
-              <button className="confirm-btn" onClick={confirmRemoveStudent}>Yes</button>
-              <button className="cancel-btn" onClick={cancelRemoveStudent}>No</button>
+              <button className="confirm-btn" onClick={confirmRemoveStudent}>
+                Yes
+              </button>
+              <button className="cancel-btn" onClick={cancelRemoveStudent}>
+                No
+              </button>
             </div>
           </div>
         </div>
