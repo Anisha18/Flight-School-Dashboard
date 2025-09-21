@@ -98,16 +98,20 @@ export default function StudentDetail() {
   const handleRemoveStudent = async () => {
     try {
       await axios.patch(
-        `${process.env.REACT_APP_API_BASE}/api/students/${student.id}/status`,
+        `${process.env.REACT_APP_API_BASE}/api/${student.id}/status`,
         { enabled: false }
       );
+      console.log(student.id)
       setStudent((prev) => ({ ...prev, enabled: false }));
       setShowRemoveSuccess(true);
+      setShowRemoveConfirm(false); 
     } catch (err) {
       console.error("Error removing student:", err);
       setError("Failed to remove student.");
+      setShowRemoveConfirm(false);
     }
   };
+
 
   const handleCloseRemoveSuccess = () => setShowRemoveSuccess(false);
   const handleCloseNotesSuccess = () => setShowNotesSuccess(false);
