@@ -58,16 +58,17 @@ export default function NewCourseCreate() {
 
       {/* Upload Section */}
       <div className="modules-section-ncc">
-        <h2 className="section-header-ncc">Upload Title</h2>
+        <h2 className="section-header-ncc">Upload</h2>
         <div className="modules-list-ncc">
-          <div className="module-item-ncc">
-            <input
-              type="text"
-              value={moduleTitle}
-              onChange={(e) => setModuleTitle(e.target.value)}
-              className="course-title-input-ncc"
-              placeholder="e.g. Pre Solo"
-            />
+          <div className="upload-button-container-ncc">
+            <button className="upload-button-ncc">
+              <div className="upload-text-main-ncc">
+                Drag and Drop or Click to upload
+              </div>
+              <div className="upload-text-sub-ncc">
+                Accepted File Type: mp4, pdf, pptx
+              </div>
+            </button>
           </div>
         </div>
       </div>
