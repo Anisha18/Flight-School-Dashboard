@@ -55,11 +55,12 @@
   flex: 1;
   overflow-x: auto;
   min-width: 0;
-  margin-right: 10px;
+  margin-right: 20px;
 }
 
 @media (max-width: 900px) {
-  html, body {
+  html,
+  body {
     overflow-x: hidden;
     width: 100%;
     max-width: 100vw;

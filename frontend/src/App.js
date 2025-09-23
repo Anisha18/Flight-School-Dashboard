@@ -5,6 +5,8 @@ import StudentDetail from "./pages/studentDetail";
 import StudentGroup from "./pages/studentGroup";
 import Dashboard from "./pages/dashboard";
 import MediaLibrary from "./pages/mediaLibrary";
+import FlightSchoolLibrary from "./pages/flightSchoolLibrary";
+import CourseInfoEdit from "./components/courseInfoEdit";
 import Sidebar from "./components/Sidebar";
 
 function App() {
@@ -19,6 +21,8 @@ function App() {
           <Route path="/students/:id" element={<StudentDetail />} />
           <Route path="/student-groups" element={<StudentGroup />} />
           <Route path="/media" element={<MediaLibrary />} />
+          <Route path="/flightschool-library" element={<FlightSchoolLibrary />} />
+          <Route path="/edit-course" element={<CourseInfoEdit />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>{" "}
       </main>

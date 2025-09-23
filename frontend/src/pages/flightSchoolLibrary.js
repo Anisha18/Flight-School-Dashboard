@@ -2,16 +2,16 @@ import CourseInfoEdit from "../components/courseInfoEdit";
 import NewCourseCreate from "../components/newCourseCreate";
 import React from "react";
 import { useSearchParams } from "react-router-dom";
-import "../css/studentDashboard.css";
+import "../css/flightSchoolLibrary.css";
 
 export default function FlightSchoolLibrary() {
   const [searchParams] = useSearchParams();
   const component = searchParams.get("component");
 
   return (
-    <div className="studentDashboard">
-      <div className="student-dashboard-container">
-        <div className="dashboard-header">
+    <div className="dashboard-fsl">
+      <div className="dashboard-container-fsl">
+        <div className="dashboard-header-fsl">
           <h3
             className="text-xl font-semibold"
             style={{
