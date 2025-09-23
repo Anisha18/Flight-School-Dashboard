@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, useEffect } from "react";
 import "../css/Sidebar.css";
 import logo from "../assets/AAD_Large_Logo.svg";
 import { NavLink } from "react-router-dom";
@@ -16,6 +16,14 @@ const IconMedia = () => (
 
 const IconLogout = () => (
   <span className="material-symbols-outlined">logout</span>
+);
+
+const IconMenu = () => (
+  <span className="material-symbols-outlined">menu</span>
+);
+
+const IconClose = () => (
+  <span className="material-symbols-outlined">close</span>
 );
 
 // ❗ No "Flying Syllabus" here
@@ -42,34 +50,88 @@ const MENU = [
 ];
 
 export default function Sidebar() {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkIsMobile = () => {
+      setIsMobile(window.innerWidth <= 900);
+    };
+
+    checkIsMobile();
+    window.addEventListener('resize', checkIsMobile);
+
+    return () => window.removeEventListener('resize', checkIsMobile);
+  }, []);
+
+  const toggleMobileMenu = () => {
+    setIsMobileMenuOpen(!isMobileMenuOpen);
+  };
+
+  const closeMobileMenu = () => {
+    setIsMobileMenuOpen(false);
+  };
+
   return (
-    <aside className="aa-sidebar">
-      <div className="aa-brand">
-        <img src={logo} alt="Aviation Academy" className="aa-logo" />
-      </div>
-
-      <nav className="aa-nav">
-        {MENU.map((item) => (
-          <NavLink
-            key={item.key}
-            to={item.to}
-            className={({ isActive }) => `aa-link ${isActive ? "active" : ""}`}
-            end={item.to === "/dashboard"}
+    <>
+      {isMobile && (
+        <div className="aa-mobile-header">
+          <button
+            className="aa-menu-toggle"
+            onClick={toggleMobileMenu}
+            aria-label="Toggle menu"
           >
-            <span className="aa-icn">{item.icon}</span>
-            <span className="aa-text">{item.label}</span>
-          </NavLink>
-        ))}
-      </nav>
+            <IconMenu />
+          </button>
+          <img src={logo} alt="Aviation Academy" className="aa-mobile-logo" />
+        </div>
+      )}
 
-      <div className="aa-bottom">
-        <a href="#" className="aa-link aa-logout">
-          <span className="aa-icn">
-            <IconLogout />
-          </span>
-          <span className="aa-text">Logout</span>
-        </a>
-      </div>
-    </aside>
+      <aside className={`aa-sidebar ${isMobile ? (isMobileMenuOpen ? 'aa-sidebar-open' : 'aa-sidebar-closed') : ''}`}>
+        {isMobile && (
+          <div className="aa-mobile-close">
+            <button
+              className="aa-close-toggle"
+              onClick={closeMobileMenu}
+              aria-label="Close menu"
+            >
+              <IconClose />
+            </button>
+          </div>
+        )}
+
+        <div className="aa-brand">
+          <img src={logo} alt="Aviation Academy" className="aa-logo" />
+        </div>
+
+        <nav className="aa-nav">
+          {MENU.map((item) => (
+            <NavLink
+              key={item.key}
+              to={item.to}
+              className={({ isActive }) => `aa-link ${isActive ? "active" : ""}`}
+              end={item.to === "/dashboard"}
+              onClick={isMobile ? closeMobileMenu : undefined}
+            >
+              <span className="aa-icn">{item.icon}</span>
+              <span className="aa-text">{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="aa-bottom">
+          <a href="#" className="aa-link aa-logout">
+            <span className="aa-icn">
+              <IconLogout />
+            </span>
+            <span className="aa-text">Logout</span>
+          </a>
+        </div>
+      </aside>
+
+      {isMobile && isMobileMenuOpen && (
+        <div className="aa-overlay" onClick={closeMobileMenu}></div>
+      )}
+    </>
   );
 }
