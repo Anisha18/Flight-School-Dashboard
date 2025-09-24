@@ -48,7 +48,7 @@ export default function MediaLibraryTable() {
               <th className="table-header">Version</th>
               <th
                 className="table-header delete-col"
-                aria-label="Delete column"
+                aria-label="Actions column"
               ></th>
             </tr>
           </thead>
@@ -60,11 +60,7 @@ export default function MediaLibraryTable() {
                 <td>{course.status}</td>
                 <td>{course.lastAccessed}</td>
                 <td>{course.version}</td>
-                <td className="delete-col">
-                  <button className="delete-btn" aria-label="Delete course">
-                    ×
-                  </button>
-                </td>
+                <td className="delete-col"></td>
               </tr>
             ))}
             <tr>
