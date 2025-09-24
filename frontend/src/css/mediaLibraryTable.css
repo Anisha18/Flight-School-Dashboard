@@ -1,0 +1,141 @@
+.media-library-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+.media-library-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0;
+}
+
+.media-library-card {
+  background: #ffffff;
+  border: 1.5px solid #1271ff;
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 18px 38px rgba(18, 113, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.media-library-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.media-library-subtitle {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1271ff;
+}
+
+.create-btn {
+  background: #ffffff;
+  border: 1px solid #1271ff;
+  color: #1271ff;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.create-btn:hover {
+  background: #1271ff;
+  color: #ffffff;
+}
+
+.media-library-table-scroll {
+  overflow-x: auto;
+}
+
+.media-library-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  --inset: 16px;
+  --sep: 1.5px;
+}
+
+.media-library-table thead th {
+  border-bottom: 1.5px solid #1271ff;
+  padding: 16px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+  background: #f5f9ff;
+}
+
+.media-library-table tbody td {
+  padding: 16px;
+  font-size: 14px;
+  color: #374151;
+}
+
+.media-library-table tbody tr {
+  background: linear-gradient(#1271ff 0 0) left var(--inset) bottom /
+    calc(100% - 2 * var(--inset)) var(--sep) no-repeat;
+}
+
+.media-library-table tbody tr:last-child {
+  background: none;
+}
+
+.delete-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #0b1120;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.delete-btn:hover {
+  color: #b91c1c;
+}
+
+.media-library-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1.5px solid #1271ff;
+}
+
+.view-more-btn {
+  background: #ffffff;
+  border: 1px solid #1271ff;
+  color: #1271ff;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.view-more-btn:hover {
+  background: #1271ff;
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .media-library-card {
+    padding: 20px;
+  }
+
+  .media-library-table {
+    min-width: 100%;
+  }
+}
