@@ -41,11 +41,11 @@ export default function MediaLibraryTable() {
           <table className="student-table">
             <thead>
             <tr>
-              <th className="table-header">Course</th>
-              <th className="table-header">Students Enrolled</th>
-              <th className="table-header">Status</th>
-              <th className="table-header">Last Accessed</th>
-              <th className="table-header">Version</th>
+              <th className="table-header course-col">Course</th>
+              <th className="table-header center-col">Students Enrolled</th>
+              <th className="table-header center-col">Status</th>
+              <th className="table-header center-col">Last Accessed</th>
+              <th className="table-header version-col">Version</th>
               <th
                 className="table-header delete-col"
                 aria-label="Actions column"
@@ -55,11 +55,11 @@ export default function MediaLibraryTable() {
           <tbody>
             {courses.map((course, index) => (
               <tr key={index}>
-                <td>{course.name}</td>
-                <td>{course.students}</td>
-                <td>{course.status}</td>
-                <td>{course.lastAccessed}</td>
-                <td>{course.version}</td>
+                <td className="course-col">{course.name}</td>
+                <td className="center-col">{course.students}</td>
+                <td className="center-col">{course.status}</td>
+                <td className="center-col">{course.lastAccessed}</td>
+                <td className="version-col">{course.version}</td>
                 <td className="delete-col"></td>
               </tr>
             ))}
