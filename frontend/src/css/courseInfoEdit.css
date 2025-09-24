@@ -9,6 +9,25 @@
   /* margin-top: 0px; */
   position: relative;
 }
+.cancel-course-btn-cie{
+  
+  background-color: white;
+  border: 1.5px solid #334155;
+  border-radius: 8px;
+  padding: 12px 15px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  color: #334155;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.cancel-course-btn-cie:hover {
+  background-color: #f8fafc;
+  color: #334155;
+}
 
 .section-header-cie {
   font-family: "Montserrat", sans-serif;

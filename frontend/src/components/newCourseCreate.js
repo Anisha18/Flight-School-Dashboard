@@ -1,17 +1,63 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import "../css/newCourseCreate.css";
 
 export default function NewCourseCreate() {
-  const [courseTitle, setCourseTitle] = useState("");
+  const API_BASE = process.env.REACT_APP_API_BASE;
 
-  // Sample data for groups and modules
-  const accessGroups = ["RPL Students", "PPL Students", "Instrument Rating"];
-  const [selectedGroup, setSelectedGroup] = useState("PPL Students"); // Default selected
+  const [courseTitle, setCourseTitle] = useState("");
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
+  const navigate = useNavigate();
 
-  const handleGroupClick = (group) => {
-    setSelectedGroup(group);
+  const [groups, setGroups] = useState([]); // fetched groups
+  const [selectedGroups, setSelectedGroups] = useState([]); // store group IDs
+
+  // 🔵 Fetch groups from API
+  useEffect(() => {
+    axios
+      .get(`${API_BASE}/api/groups`)
+      .then((res) => {
+        console.log("Groups from API:", res.data); // debug
+        setGroups(res.data);
+      })
+      .catch((err) => {
+        console.error("Error fetching groups:", err);
+      });
+  }, [API_BASE]);
+
+  // Toggle group selection
+  const handleGroupClick = (groupId) => {
+    setSelectedGroups((prev) =>
+      prev.includes(groupId)
+        ? prev.filter((id) => id !== groupId)
+        : [...prev, groupId]
+    );
+  };
+
+  // 🔵 Create Course
+  const handleCreateCourse = async () => {
+    try {
+      const res = await axios.post(`${API_BASE}/api/course`, {
+        title: courseTitle,
+        moduleTitle,
+        lessonTitle,
+        accessGroups: selectedGroups, // ✅ send selected group IDs
+      });
+
+      console.log("Course created:", res.data);
+      alert(" Course created successfully!");
+      // reset form
+      setCourseTitle("");
+      setModuleTitle("");
+      setLessonTitle("");
+      setSelectedGroups([]);
+      navigate("/media")
+    } catch (error) {
+      console.error("Error creating course:", error);
+      alert("Error creating course");
+    }
   };
 
   return (
@@ -20,7 +66,9 @@ export default function NewCourseCreate() {
       <div className="course-title-section-ncc">
         <div className="course-title-header-ncc">
           <h2 className="section-header-ncc">Course Title</h2>
-          <button className="save-course-btn-ncc">Preview Course</button>
+          <button className="save-course-btn-ncc" onClick={handleCreateCourse}>
+            Create Course
+          </button>
         </div>
 
         <div className="modules-list-ncc">
@@ -40,17 +88,24 @@ export default function NewCourseCreate() {
       <div className="access-groups-section-ncc">
         <h2 className="section-header-ncc">Student Access Groups</h2>
         <div className="groups-tags-container-ncc">
-          {accessGroups.map((group, index) => (
-            <span
-              key={index}
-              className={`group-tag-ncc ${
-                selectedGroup === group ? "selected" : ""
-              }`}
-              onClick={() => handleGroupClick(group)}
-            >
-              {group}
-            </span>
-          ))}
+          {groups.length > 0 ? (
+            groups.map((group) => (
+              <span
+                key={group._id}
+                className={`group-tag-ncc ${
+                  selectedGroups.includes(group._id) ? "selected" : ""
+                }`}
+                onClick={() => handleGroupClick(group._id)}
+              >
+                {/* safe render */}
+                {typeof group.name === "string"
+                  ? group.name
+                  : JSON.stringify(group.name)}
+              </span>
+            ))
+          ) : (
+            <p>Loading groups...</p>
+          )}
         </div>
       </div>
 

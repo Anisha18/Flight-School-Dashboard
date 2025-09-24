@@ -3,20 +3,21 @@ const { Schema } = mongoose;
 
 const courseSchema = new Schema({
   title: { type: String, required: true },
-  shortTitle: { type: String },
-  author: { type: String },
-  description: { type: String },
+  shortTitle: { type: String, default: "" },
+  author: { type: String, default: "" },
+  description: { type: String, default: "" },
   creationDate: { type: Date, default: Date.now },
   sales: { type: Number, default: 0 },
   enrollments: { type: Number, default: 0 },
   published: { type: Boolean, default: false },
-  authorPicture: { type: String },
-  price: { type: Number },
-  priceId: { type: String },
-  modules: [{ type: Schema.Types.ObjectId, ref: "Module" }]
+  authorPicture: { type: String, default: "" },
+  price: { type: Number, default: 0 },
+  priceId: { type: String, default: "" },
+  modules: [{ type: Schema.Types.ObjectId, ref: "Module" }],
+  accessGroups: [{ type: Schema.Types.ObjectId, ref: "Group" }]
 }, {
   collection: "course",
-  timestamps: true // optional: adds createdAt & updatedAt automatically
+  timestamps: true
 });
 
 module.exports = mongoose.model("Course", courseSchema);

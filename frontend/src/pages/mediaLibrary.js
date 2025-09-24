@@ -1,12 +1,24 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import "../css/studentDashboard.css";
+
+const API_BASE = process.env.REACT_APP_API_BASE;
 
 export default function MediaLibrary() {
   const navigate = useNavigate();
+  const [courses, setCourses] = useState([]);
 
-  const handleCourseEditClick = () => {
-    navigate("/flightschool-library?component=courseEdit");
+  // 🔵 Fetch all courses on mount
+  useEffect(() => {
+    axios
+      .get(`${API_BASE}/api/course`)
+      .then((res) => setCourses(res.data))
+      .catch((err) => console.error("Error fetching courses:", err));
+  }, []);
+
+  const handleCourseClick = (courseId) => {
+    navigate(`/flightschool-library?component=courseEdit&id=${courseId}`);
   };
 
   const handleCourseCreateClick = () => {
@@ -31,28 +43,42 @@ export default function MediaLibrary() {
           </h3>
         </div>
 
-        <div>
-          <p
-            onClick={handleCourseEditClick}
-            style={{
-              cursor: "pointer",
-              color: "#1271ff",
-              textDecoration: "underline",
-              margin: "10px 0",
-            }}
-          >
-            Course Edit page (temporary link)
-          </p>
+        {/* List all courses */}
+        <div style={{ marginTop: "20px" }}>
+          <h4 style={{ fontWeight: 600, marginBottom: "10px" }}>Available Courses</h4>
+          {courses.length > 0 ? (
+            <ul>
+              {courses.map((course) => (
+                <li
+                  key={course._id}
+                  onClick={() => handleCourseClick(course._id)}
+                  style={{
+                    cursor: "pointer",
+                    color: "#1271ff",
+                    textDecoration: "underline",
+                    margin: "8px 0",
+                  }}
+                >
+                  {course.title}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No courses available</p>
+          )}
+        </div>
+
+        {/* Create new course */}
+        <div style={{ marginTop: "20px" }}>
           <p
             onClick={handleCourseCreateClick}
             style={{
               cursor: "pointer",
               color: "#1271ff",
               textDecoration: "underline",
-              margin: "10px 0",
             }}
           >
-            Course Create page (temporary link)
+            + Create New Course
           </p>
         </div>
       </div>

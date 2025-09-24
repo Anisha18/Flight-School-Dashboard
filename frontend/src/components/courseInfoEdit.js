@@ -1,44 +1,136 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import axios from "axios";
 import "../css/courseInfoEdit.css";
 
+const API_BASE = process.env.REACT_APP_API_BASE;
+
 export default function CourseInfoEdit() {
-  const [courseTitle, setCourseTitle] = useState("RPL Mass Briefs");
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const id = searchParams.get("id"); // ✅ courseId from query
 
-  // Sample data for groups and modules
-  const accessGroups = ["RPL Students", "PPL Students", "Instrument Rating"];
-  const [selectedGroup, setSelectedGroup] = useState("PPL Students"); // Default selected
+  const [course, setCourse] = useState(null);
+  const [courseTitle, setCourseTitle] = useState("");
+  const [groups, setGroups] = useState([]);
+  const [selectedGroups, setSelectedGroups] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
-  const modules = [
-    { id: 1, title: "Pre Solo" },
-    { id: 2, title: "Pre Training Area Solo" },
-  ];
 
-  const lessons = [
-    { id: 1, title: "Climbing" },
-    { id: 2, title: "Climbing" },
-    { id: 3, title: "Climbing" },
-    { id: 4, title: "Climbing" },
-    { id: 5, title: "Climbing" },
-    { id: 6, title: "Climbing" },
-    { id: 7, title: "Climbing" },
-    { id: 8, title: "Climbing" },
-  ];
+  // ---- Fetch course + groups on mount ----
+  useEffect(() => {
+    if (id) {
+      fetchCourse();
+      fetchGroups();
+    }
+  }, [id]);
 
-  const handleGroupClick = (group) => {
-    setSelectedGroup(group);
+  const fetchCourse = async () => {
+    try {
+      const res = await axios.get(`${API_BASE}/api/course/${id}`);
+      setCourse(res.data);
+      setCourseTitle(res.data.title || "");
+      // ✅ store only group IDs for highlighting
+      setSelectedGroups((res.data.accessGroups || []).map((g) => g._id));
+    } catch (err) {
+      console.error("Error fetching course:", err);
+    }
   };
 
-  const handleModuleClick = (module) => {
-    setSelectedModule(module);
+  const fetchGroups = async () => {
+    try {
+      const res = await axios.get(`${API_BASE}/api/groups`);
+      setGroups(res.data || []);
+    } catch (err) {
+      console.error("Error fetching groups:", err);
+    }
   };
 
-  const handleDeleteModule = () => {
-    // Logic to delete the selected module
+  // ---- Course Actions ----
+  const handleSaveCourse = async () => {
+  try {
+    await axios.put(`${API_BASE}/api/course/${id}`, {
+      title: courseTitle,
+      accessGroups: selectedGroups,
+    });
+    navigate("/media");  // 👈 go back to Media Library page
+  } catch (err) {
+    console.error("Error saving course:", err);
+  }
+};
+
+
+  const handleDeleteCourse = async () => {
+    try {
+      await axios.delete(`${API_BASE}/api/course/${id}`);
+      navigate(-1); // go back
+    } catch (err) {
+      console.error("Error deleting course:", err);
+    }
   };
 
-  const handleDeleteCourse = () => {
-    // Logic to delete the selected course
+  // ---- Group Actions ----
+  const handleGroupClick = (groupId) => {
+    if (selectedGroups.includes(groupId)) {
+      setSelectedGroups(selectedGroups.filter((g) => g !== groupId));
+    } else {
+      setSelectedGroups([...selectedGroups, groupId]);
+    }
   };
+
+  // ---- Module Actions ----
+  const handleModuleClick = (module) => setSelectedModule(module);
+
+  const handleAddModule = async () => {
+    const title = prompt("Enter new module title:");
+    if (!title) return;
+    try {
+      await axios.post(`${API_BASE}/api/course/${id}/modules`, { title });
+      fetchCourse();
+    } catch (err) {
+      console.error("Error adding module:", err);
+    }
+  };
+
+  const handleDeleteModule = async () => {
+    if (!selectedModule) return;
+    try {
+      await axios.delete(`${API_BASE}/api/course/modules/${selectedModule._id}`);
+      setSelectedModule(null);
+      fetchCourse();
+    } catch (err) {
+      console.error("Error deleting module:", err);
+    }
+  };
+
+  // ---- Lesson Actions ----
+  const handleAddLesson = async () => {
+    if (!selectedModule) return;
+    const title = prompt("Enter new lesson title:");
+    if (!title) return;
+    try {
+      await axios.post(`${API_BASE}/api/course/modules/${selectedModule._id}/lessons`, { title });
+      fetchCourse();
+    } catch (err) {
+      console.error("Error adding lesson:", err);
+    }
+  };
+
+  const handleDeleteLesson = async (lessonId) => {
+    try {
+      await axios.delete(`${API_BASE}/api/course/lessons/${lessonId}`);
+      fetchCourse();
+    } catch (err) {
+      console.error("Error deleting lesson:", err);
+    }
+  };
+
+  const handleCancelInline = () => {
+    setCourseTitle(course?.title || "");
+    setSelectedModule(null);
+    setSelectedGroups((course?.accessGroups || []).map((g) => g._id));
+  };
+
+  if (!course) return <div>Loading course...</div>;
 
   return (
     <div className="course-edit-container-cie">
@@ -46,7 +138,11 @@ export default function CourseInfoEdit() {
       <div className="course-title-section-cie">
         <div className="course-title-header-cie">
           <h2 className="section-header-cie">Course Title</h2>
-          <button className="save-course-btn-cie">Save Course</button>
+          <div>
+            <button onClick={handleSaveCourse} className="save-course-btn-cie">
+              Save Course
+            </button>
+          </div>
         </div>
         <div className="title-input-container-cie">
           <div className="input-with-edit-cie">
@@ -57,14 +153,8 @@ export default function CourseInfoEdit() {
               className="course-title-input-cie"
               placeholder="Enter course title"
             />
-            <button className="edit-btn-cie">
-              <span className="material-symbols-outlined">edit</span>
-            </button>
           </div>
-          <button
-            onClick={handleDeleteCourse}
-            className="delete-course-btn-cie"
-          >
+          <button onClick={handleDeleteCourse} className="delete-course-btn-cie">
             Delete Course
           </button>
         </div>
@@ -74,15 +164,13 @@ export default function CourseInfoEdit() {
       <div className="access-groups-section-cie">
         <h2 className="section-header-cie">Student Access Groups</h2>
         <div className="groups-tags-container-cie">
-          {accessGroups.map((group, index) => (
+          {groups.map((group) => (
             <span
-              key={index}
-              className={`group-tag-cie ${
-                selectedGroup === group ? "selected" : ""
-              }`}
-              onClick={() => handleGroupClick(group)}
+              key={group._id}
+              className={`group-tag-cie ${selectedGroups.includes(group._id) ? "selected" : ""}`}
+              onClick={() => handleGroupClick(group._id)}
             >
-              {group}
+              {group.name}
             </span>
           ))}
         </div>
@@ -91,8 +179,10 @@ export default function CourseInfoEdit() {
       {/* Module Section */}
       <div className="modules-section-cie">
         <div className="course-title-header-cie">
-          <h2 className="section-header-cie">Module Title</h2>
-          <button className="add-module-btn-cie">Add Module</button>
+          <h2 className="section-header-cie">Modules</h2>
+          <button onClick={handleAddModule} className="add-module-btn-cie">
+            Add Module
+          </button>
         </div>
         {selectedModule ? (
           // Module Detail View
@@ -104,31 +194,34 @@ export default function CourseInfoEdit() {
                 readOnly
                 className="course-title-input-cie"
               />
-              <button
-                onClick={handleDeleteModule}
-                className="delete-course-btn-cie"
-              >
+              <button onClick={handleDeleteModule} className="delete-course-btn-cie">
                 Delete Module
+              </button>
+              <button className="cancel-course-btn-cie" onClick={handleCancelInline}>
+                Cancel
               </button>
             </div>
 
             {/* Lesson Title Section */}
             <div className="lesson-section-cie">
-              <h2 className="section-header-cie">Lesson Title</h2>
+              <h2 className="section-header-cie">Lessons</h2>
               <div className="lessons-list-cie">
-                {lessons.map((lesson) => (
-                  <div key={lesson.id} className="lesson-item-cie">
+                {selectedModule.lessons?.map((lesson) => (
+                  <div key={lesson._id} className="lesson-item-cie">
                     <div className="input-with-edit-cie">
                       <div className="lesson-content-cie">
                         <h3 className="lesson-title-cie">{lesson.title}</h3>
                       </div>
-                      <button className="edit-btn-cie">
-                        <span className="material-symbols-outlined">edit</span>
+                      <button
+                        onClick={() => handleDeleteLesson(lesson._id)}
+                        className="delete-course-btn-cie"
+                      >
+                        Delete
                       </button>
                     </div>
                   </div>
                 ))}
-                <button className="add-lesson-item-btn-cie">
+                <button onClick={handleAddLesson} className="add-lesson-item-btn-cie">
                   Add New Lesson
                 </button>
               </div>
@@ -137,9 +230,9 @@ export default function CourseInfoEdit() {
         ) : (
           // Module List View
           <div className="modules-list-cie">
-            {modules.map((module) => (
+            {course.modules.map((module) => (
               <div
-                key={module.id}
+                key={module._id}
                 className="module-item-cie"
                 onClick={() => handleModuleClick(module)}
               >
@@ -147,9 +240,6 @@ export default function CourseInfoEdit() {
                   <div className="module-content-cie">
                     <h3 className="module-title-cie">{module.title}</h3>
                   </div>
-                  <button className="edit-btn-cie">
-                    <span className="material-symbols-outlined">edit</span>
-                  </button>
                 </div>
               </div>
             ))}

@@ -7,6 +7,7 @@ const noteRoutes = require("./routes/noteRoutes")
 const instructorRoutes = require("./routes/instructors");
 const errorHandler = require("./middlewares/errorHandler");
 const cors = require("cors");
+const courseRoutes = require("./routes/course");
 
 dotenv.config(); // Load .env variables
 
@@ -32,7 +33,8 @@ mongoose
 app.use("/api", userRoutes);
 app.use("/api", groupRoutes);
 app.use("/api", instructorRoutes);
-app.use("/api/notes", noteRoutes)
+app.use("/api/notes", noteRoutes);
+app.use("/api/course", courseRoutes);
 
 // Default route
 app.get("/", (req, res) => {

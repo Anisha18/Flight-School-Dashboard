@@ -1,0 +1,20 @@
+const express = require("express");
+const router = express.Router();
+const courseController = require("../controllers/courseController");
+
+// Courses
+router.get("/:id", courseController.getCourseById);
+router.post("/", courseController.createCourse);
+router.get("/", courseController.getAllCourses);
+router.put("/:id", courseController.updateCourse);
+router.delete("/:id", courseController.deleteCourse);
+
+// Modules
+router.post("/:id/modules", courseController.addModule);   // add module to course
+router.delete("/modules/:id", courseController.deleteModule); // delete module
+
+// Lessons
+router.post("/modules/:id/lessons", courseController.addLesson); // add lesson to module
+router.delete("/lessons/:id", courseController.deleteLesson);    // delete lesson
+
+module.exports = router;
