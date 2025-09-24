@@ -1,5 +1,6 @@
 import React from "react";
 import "../css/mediaLibraryTable.css";
+import "../css/studentListTable.css";
 
 export default function MediaLibraryTable() {
   const courses = [
@@ -34,17 +35,21 @@ export default function MediaLibraryTable() {
   ];
 
   return (
-    <div className="media-library-card">
-      <div className="media-library-table-scroll">
-        <table className="media-library-table">
-          <thead>
+    <div className="media-library-table-wrapper">
+      <div className="student-table-container">
+        <div className="student-table-scroll">
+          <table className="student-table">
+            <thead>
             <tr>
-              <th>Course</th>
-              <th>Students Enrolled</th>
-              <th>Status</th>
-              <th>Last Accessed</th>
-              <th>Version</th>
-              <th className="delete-col" aria-label="Delete column"></th>
+              <th className="table-header">Course</th>
+              <th className="table-header">Students Enrolled</th>
+              <th className="table-header">Status</th>
+              <th className="table-header">Last Accessed</th>
+              <th className="table-header">Version</th>
+              <th
+                className="table-header delete-col"
+                aria-label="Delete column"
+              ></th>
             </tr>
           </thead>
           <tbody>
@@ -55,19 +60,23 @@ export default function MediaLibraryTable() {
                 <td>{course.status}</td>
                 <td>{course.lastAccessed}</td>
                 <td>{course.version}</td>
-                <td>
+                <td className="delete-col">
                   <button className="delete-btn" aria-label="Delete course">
                     ×
                   </button>
                 </td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="media-library-footer">
-        <button className="view-more-btn">View More</button>
+            <tr>
+              <td colSpan={6}>
+                <div className="button-container">
+                  <button type="button">View More</button>
+                </div>
+              </td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
