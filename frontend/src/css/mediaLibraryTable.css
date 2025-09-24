@@ -43,15 +43,15 @@
 }
 
 .create-btn {
-  background: #ffffff;
-  border: 1px solid #1271ff;
-  color: #1271ff;
-  border-radius: 5px;
   padding: 10px 20px;
-  font-size: 16px;
+  background-color: white;
+  color: #1271ff;
+  border: 1.5px solid #1271ff;
+  border-radius: 5px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition: all 0.3s ease;
 }
 
 .create-btn:hover {
@@ -96,11 +96,11 @@
   padding: 10px 20px;
   background-color: white;
   color: #1271ff;
-  border: 1px solid #1271ff;
+  border: 1.5px solid #1271ff;
   border-radius: 5px;
   cursor: pointer;
-  transition: background-color 0.3s ease;
-  font-size: 16px;
+  transition: all 0.3s ease;
+  font-size: 14px;
   font-weight: 500;
 }
 
