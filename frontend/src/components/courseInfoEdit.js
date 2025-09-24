@@ -153,6 +153,9 @@ export default function CourseInfoEdit() {
               className="course-title-input-cie"
               placeholder="Enter course title"
             />
+            <button className="edit-btn-cie">
+              <span className="material-symbols-outlined">edit</span>
+            </button>
           </div>
           <button onClick={handleDeleteCourse} className="delete-course-btn-cie">
             Delete Course
@@ -180,6 +183,8 @@ export default function CourseInfoEdit() {
       <div className="modules-section-cie">
         <div className="course-title-header-cie">
           <h2 className="section-header-cie">Modules</h2>
+
+          
           <button onClick={handleAddModule} className="add-module-btn-cie">
             Add Module
           </button>
@@ -187,13 +192,16 @@ export default function CourseInfoEdit() {
         {selectedModule ? (
           // Module Detail View
           <div className="module-detail-view-cie">
+            
             <div className="title-input-container-cie">
               <input
                 type="text"
                 value={selectedModule.title}
                 readOnly
                 className="course-title-input-cie"
+                
               />
+              
               <button onClick={handleDeleteModule} className="delete-course-btn-cie">
                 Delete Module
               </button>
@@ -212,12 +220,7 @@ export default function CourseInfoEdit() {
                       <div className="lesson-content-cie">
                         <h3 className="lesson-title-cie">{lesson.title}</h3>
                       </div>
-                      <button
-                        onClick={() => handleDeleteLesson(lesson._id)}
-                        className="delete-course-btn-cie"
-                      >
-                        Delete
-                      </button>
+                      
                     </div>
                   </div>
                 ))}
