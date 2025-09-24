@@ -36,6 +36,10 @@ export default function CourseInfoEdit() {
     // Logic to delete the selected module
   };
 
+  const handleDeleteCourse = () => {
+    // Logic to delete the selected course
+  };
+
   return (
     <div className="course-edit-container-cie">
       {/* Course Title Section */}
@@ -57,6 +61,12 @@ export default function CourseInfoEdit() {
               <span className="material-symbols-outlined">edit</span>
             </button>
           </div>
+          <button
+            onClick={handleDeleteCourse}
+            className="delete-course-btn-cie"
+          >
+            Delete Course
+          </button>
         </div>
       </div>
 

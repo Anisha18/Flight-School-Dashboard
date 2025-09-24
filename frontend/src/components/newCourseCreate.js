@@ -22,8 +22,9 @@ export default function NewCourseCreate() {
           <h2 className="section-header-ncc">Course Title</h2>
           <button className="save-course-btn-ncc">Preview Course</button>
         </div>
-        <div className="title-input-container-ncc">
-          <div className="input-with-edit-ncc">
+
+        <div className="modules-list-ncc">
+          <div className="module-item-ncc">
             <input
               type="text"
               value={courseTitle}
@@ -31,9 +32,6 @@ export default function NewCourseCreate() {
               className="course-title-input-ncc"
               placeholder="Please enter course title..."
             />
-            <button className="edit-btn-ncc">
-              <span className="material-symbols-outlined">edit</span>
-            </button>
           </div>
         </div>
       </div>
