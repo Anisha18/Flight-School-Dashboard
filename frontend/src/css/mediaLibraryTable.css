@@ -80,21 +80,6 @@
   text-align: center;
 }
 
-.delete-btn {
-  background: none;
-  border: none;
-  font-size: 24px;
-  color: #0b1120;
-  font-weight: 700;
-  cursor: pointer;
-  line-height: 1;
-  transition: color 0.2s ease;
-}
-
-.delete-btn:hover {
-  color: #b91c1c;
-}
-
 .media-library-table-wrapper .button-container button {
   padding: 10px 20px;
   background-color: white;
