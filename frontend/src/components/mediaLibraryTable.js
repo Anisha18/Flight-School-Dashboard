@@ -66,7 +66,9 @@ export default function MediaLibraryTable() {
             <tr>
               <td colSpan={6}>
                 <div className="button-container">
-                  <button type="button">View More</button>
+                  <button type="button" aria-label="View more courses">
+                    View More Courses
+                  </button>
                 </div>
               </td>
             </tr>
