@@ -1,15 +1,8 @@
 .media-library-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 12px;
   width: 100%;
-}
-
-.media-library-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: #1f2937;
-  margin: 0;
 }
 
 .media-library-title,
@@ -26,6 +19,20 @@
 
 .media-library-table-wrapper {
   width: 100%;
+}
+
+.dashboard-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-heading {
+  margin: 44px 0 12px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 26px;
 }
 
 .media-library-header {
@@ -77,14 +84,27 @@
 
 .media-library-table-wrapper .course-col {
   text-align: left;
+  width: 30%;
+  min-width: 220px;
 }
 
 .media-library-table-wrapper .center-col {
   text-align: center;
+  width: 17%;
 }
 
 .media-library-table-wrapper .version-col {
   text-align: right;
+  width: 10%;
+}
+
+.media-library-table-wrapper .student-table td.center-col {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.media-library-table-wrapper .student-table td.version-col {
+  padding-right: 20px;
 }
 
 .media-library-table-wrapper .delete-col {
