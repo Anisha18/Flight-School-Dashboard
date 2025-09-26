@@ -3,6 +3,7 @@
   gap: 16px;
   align-items: stretch;
   padding-bottom: 16px;
+  margin-right: 5px;
 }
 
 .toolbar-section {
@@ -154,18 +155,18 @@
 
 .filter-tag:hover {
   background-color: #1271ff;
-  transform: scale(1.05);
+  /* transform: scale(1.05); */
 }
 
 .filter-tag:active {
   background-color: #1271ff;
-  transform: scale(0.95);
+  /* transform: scale(0.95); */
 }
 
 .filter-tag.active {
   background-color: #1271ff !important;
   color: white;
-  transform: scale(1.02);
+  /* transform: scale(1.02); */
 }
 
 @media (max-width: 768px) {
@@ -185,7 +186,7 @@
 
 .hoverable-section:hover {
   background-color: #1271ff;
-  transform: scale(1.02);
+  /* transform: scale(1.02); */
 }
 
 .hoverable-section:hover .section-label,

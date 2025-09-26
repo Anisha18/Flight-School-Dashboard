@@ -1,0 +1,360 @@
+.course-edit-container-cie {
+  padding: 20px;
+  /* max-width: 800px; */
+  width: 100%;
+  box-sizing: border-box;
+  background-color: white;
+  border: 1.5px solid #1271ff;
+  border-radius: 12px;
+  /* margin-top: 0px; */
+  position: relative;
+}
+.cancel-course-btn-cie{
+  
+  background-color: white;
+  border: 1.5px solid #334155;
+  border-radius: 8px;
+  padding: 12px 15px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  color: #334155;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.cancel-course-btn-cie:hover {
+  background-color: #f8fafc;
+  color: #334155;
+}
+
+.section-header-cie {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  margin-bottom: 16px;
+  margin-top: 10px;
+  color: #1271ff;
+  margin: 0;
+}
+
+.course-title-header-cie .section-header-cie {
+  margin-bottom: 0;
+  margin-top: 0;
+  font-weight: 700;
+  font-size: 20px;
+  color: #333;
+}
+
+.course-title-header-cie {
+  margin-bottom: 10px;
+}
+
+/* Other section headers that are not in the header layout */
+.access-groups-section-cie .section-header-cie,
+.section-header-cie {
+  font-weight: 700;
+  font-size: 20px;
+  margin-bottom: 15px;
+  /* margin-top: 30px; */
+  color: black;
+}
+
+/* Course Title Section */
+.course-title-section-cie {
+  margin-bottom: 30px;
+}
+
+.course-title-header-cie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.save-course-btn-cie {
+  background-color: #1271ff;
+  color: white;
+  border: 1px solid #1271ff;
+  border-radius: 10px;
+  padding: 10px 20px;
+  color: white;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.title-input-container-cie {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  max-width: 400px;
+}
+
+.input-with-edit-cie {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.course-title-input-cie {
+  flex: 1;
+  padding: 12px 45px 12px 15px;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: "Montserrat", sans-serif;
+  transition: border-color 0.3s ease;
+  box-sizing: border-box;
+  min-width: 0;
+  background-color: #f7f7f7;
+  width: 100%;
+}
+
+.edit-btn-cie {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: none;
+  color: black;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.edit-btn-cie .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.edit-btn-cie:hover {
+  transform: translateY(-50%) scale(1.2);
+  color: #1271ff;
+}
+
+.course-title-input-cie:focus {
+  outline: none;
+  border-color: #1271ff;
+}
+
+.delete-course-btn-cie {
+  background-color: white;
+  border: 1.5px solid #ff4d4f;
+  border-radius: 8px;
+  padding: 12px 15px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  color: #ff4d4f;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.delete-course-btn-cie:hover {
+  background-color: #ff4d4f;
+  color: white;
+}
+
+/* Student Access Groups Section */
+.access-groups-section-cie {
+  margin-bottom: 30px;
+}
+
+.groups-tags-container-cie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.group-tag-cie {
+  background-color: #ececec;
+  color: #666;
+  border: 1px solid #ececec;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.group-tag-cie.selected {
+  background-color: #1271ff;
+  color: white;
+  border: 1px solid #1271ff;
+}
+
+/* Module Section */
+.modules-section-cie {
+  margin-bottom: 30px;
+}
+
+.modules-list-cie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 1000px;
+}
+
+.module-item-cie {
+  border-radius: 8px;
+  background-color: #f7f7f7;
+  transition: box-shadow 0.3s ease;
+  flex: 0 0 calc(33.333% - 7px);
+  max-width: calc(33.333% - 7px);
+  cursor: pointer;
+}
+
+.module-item-cie:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.module-content-cie {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 12px 45px 12px 15px;
+}
+
+.module-title-cie {
+  font-size: 16px;
+  font-weight: 700;
+  color: black;
+  margin: 0;
+}
+
+.add-module-btn-cie {
+  background-color: #1271ff;
+  color: white;
+  border: 1px solid #1271ff;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+/* Module Detail View Styles */
+.module-detail-view-cie {
+  max-width: 1000px;
+}
+
+.module-detail-view-cie .course-title-input-cie {
+  padding: 12px 15px;
+}
+
+/* Lesson Section Styles */
+.lesson-section-cie {
+  margin-top: 30px;
+}
+
+.lessons-list-cie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 1000px;
+}
+
+.lesson-item-cie {
+  border-radius: 8px;
+  background-color: #f7f7f7;
+  transition: box-shadow 0.3s ease;
+  flex: 0 0 calc(33.333% - 7px);
+  max-width: calc(33.333% - 7px);
+}
+
+.lesson-item-cie:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.lesson-content-cie {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 12px 45px 12px 15px;
+}
+
+.lesson-title-cie {
+  font-size: 16px;
+  font-weight: 700;
+  color: black;
+  margin: 0;
+}
+
+.add-lesson-item-btn-cie {
+  border-radius: 8px;
+  background-color: #1271ff;
+  color: white;
+  border: 1px solid #1271ff;
+  padding: 12px 15px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.3s ease;
+  flex: 0 0 calc(33.333% - 7px);
+  max-width: calc(33.333% - 7px);
+  text-align: center;
+}
+
+/* Responsive Design */
+@media (max-width: 1024px) {
+  .module-item-cie,
+  .lesson-item-cie,
+  .add-lesson-item-btn-cie {
+    flex: 0 0 calc(50% - 5px);
+    max-width: calc(50% - 5px);
+  }
+}
+
+@media (max-width: 768px) {
+  .course-edit-container-cie {
+    padding: 10px;
+  }
+
+  .title-input-container-cie {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .delete-course-btn-cie {
+    align-self: flex-end;
+    width: fit-content;
+  }
+
+  .module-item-cie,
+  .lesson-item-cie,
+  .add-lesson-item-btn-cie {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+
+  .module-content-cie {
+    padding: 12px 45px 12px 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .course-edit-container-cie {
+    padding: 5px;
+  }
+
+  .title-input-container-cie {
+    gap: 8px;
+  }
+}

@@ -206,7 +206,7 @@
   overflow-x: hidden;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 600px) {
   .student-table-sgp th,
   .student-table-sgp td {
     padding-left: 16px;
