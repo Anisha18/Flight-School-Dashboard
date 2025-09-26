@@ -1,15 +1,17 @@
 // src/components/mediaLibraryTable.js
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";   
 import axios from "axios";
 import "../css/mediaLibraryTable.css";
 import "../css/studentListTable.css";
 
-const API_BASE = process.env.REACT_APP_API_BASE; 
+const API_BASE = process.env.REACT_APP_API_BASE;
 
 export default function MediaLibraryTable() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const navigate = useNavigate();                 
 
   useEffect(() => {
     let alive = true;
@@ -18,20 +20,18 @@ export default function MediaLibraryTable() {
         const { data } = await axios.get(`${API_BASE}/api/course/library-lite`);
         if (alive) setRows(Array.isArray(data) ? data : []);
       } catch (e) {
-        if (alive)
-          setErr(e?.response?.data?.message || e.message || "Failed to load courses");
+        if (alive) setErr(e?.response?.data?.message || e.message || "Failed to load courses");
       } finally {
         if (alive) setLoading(false);
       }
     })();
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, []);
 
-  // Static placeholders for now
-  const STATIC_LAST_ACCESSED = "—"; // or "Today"
-  const STATIC_VERSION = "—";       // or "1.0"
+  const STATIC_LAST_ACCESSED = "—";
+  const STATIC_VERSION = "—";
+
+  const goToEdit = (courseId) => navigate(`/edit-course?id=${courseId}`); // 👈
 
   return (
     <div className="media-library-table-wrapper">
@@ -50,48 +50,43 @@ export default function MediaLibraryTable() {
             </thead>
             <tbody>
               {loading && (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: 16 }}>
-                    Loading…
-                  </td>
-                </tr>
+                <tr><td colSpan={6} style={{ textAlign: "center", padding: 16 }}>Loading…</td></tr>
               )}
 
               {!!err && !loading && (
-                <tr>
-                  <td colSpan={6} style={{ color: "#b91c1c", padding: 16 }}>
-                    {err}
-                  </td>
-                </tr>
+                <tr><td colSpan={6} style={{ color: "#b91c1c", padding: 16 }}>{err}</td></tr>
               )}
 
-              {!loading &&
-                !err &&
-                rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="course-col">{r.name}</td>
-                    <td className="center-col">{r.studentsEnrolled}</td>
-                    <td className="center-col">{r.status}</td>
-                    <td className="center-col">{STATIC_LAST_ACCESSED}</td>
-                    <td className="version-col">{STATIC_VERSION}</td>
-                    <td className="delete-col"></td>
-                  </tr>
-                ))}
+              {!loading && !err && rows.map((r) => (
+                <tr key={r.id}>
+                  <td className="course-col">
+                    <span
+                      className="course-name clickable"     
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => goToEdit(r.id)}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") goToEdit(r.id); }}
+                      title="Click to edit course"
+                    >
+                      {r.name}
+                    </span>
+                  </td>
+                  <td className="center-col">{r.studentsEnrolled}</td>
+                  <td className="center-col">{r.status}</td>
+                  <td className="center-col">{STATIC_LAST_ACCESSED}</td>
+                  <td className="version-col">{STATIC_VERSION}</td>
+                  <td className="delete-col"></td>
+                </tr>
+              ))}
 
               {!loading && !err && rows.length === 0 && (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: 16 }}>
-                    No courses yet.
-                  </td>
-                </tr>
+                <tr><td colSpan={6} style={{ textAlign: "center", padding: 16 }}>No courses yet.</td></tr>
               )}
 
               <tr>
                 <td colSpan={6}>
                   <div className="button-container">
-                    <button type="button" aria-label="View more courses">
-                      View More Courses
-                    </button>
+                    <button type="button" aria-label="View more courses">View More Courses</button>
                   </div>
                 </td>
               </tr>

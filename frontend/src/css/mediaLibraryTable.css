@@ -72,15 +72,20 @@
   min-width: 720px;
 }
 
-.media-library-table-wrapper .student-table thead th,
-.media-library-table-wrapper .student-table tbody td {
+.media-library-table-wrapper .student-table thead th {
+  font-family: "Montserrat", sans-serif;
   font-size: 14px;
-  color: #1f2937;
+  font-weight: 400;
+  color: inherit; 
 }
 
 .media-library-table-wrapper .student-table tbody td {
-  color: #374151;
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  color: #111827; 
 }
+
 
 .media-library-table-wrapper .course-col {
   text-align: left;
@@ -134,3 +139,18 @@
     min-width: 100%;
   }
 }
+
+.course-name.clickable {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 400;
+  text-underline-offset: 4px;
+  transition: color 0.2s ease;
+}
+
+.course-name.clickable:hover {
+  color: #1271ff;
+  text-decoration: underline;
+  text-decoration-color: #1271ff;
+}
+
