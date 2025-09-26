@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/courseInfoEdit.css";
+import AddModule from "./addModule";
 import SuccessMessage from "./successMessage.js";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
@@ -24,6 +25,8 @@ export default function CourseInfoEdit() {
   const [lessonInEdit, setLessonInEdit] = useState(null); // lesson ID being edited
   const [editedLessonTitle, setEditedLessonTitle] = useState(""); // temp lesson title
 
+
+  const [showAddModule, setShowAddModule] = useState(false);
 
   // ---- Fetch course + groups on mount ----
   useEffect(() => {
@@ -139,15 +142,8 @@ export default function CourseInfoEdit() {
     setModuleInEdit(null); // disable module edit while in lesson view
   };
 
-  const handleAddModule = async () => {
-    const title = prompt("Enter new module title:");
-    if (!title) return;
-    try {
-      await axios.post(`${API_BASE}/api/course/${id}/modules`, { title });
-      fetchCourse();
-    } catch (err) {
-      console.error("Error adding module:", err);
-    }
+  const handleAddModule = () => {
+    setShowAddModule(true);
   };
 
   // Handle pencil click
@@ -413,6 +409,15 @@ export default function CourseInfoEdit() {
           </div>
         )}
       </div>
+      <AddModule
+        visible={showAddModule}
+        courseId={id}
+        onClose={() => setShowAddModule(false)}
+        onSaved={() => {
+          setShowAddModule(false);
+          fetchCourse();           // refresh modules list after create
+        }}
+      />
     </div>
   );
 }

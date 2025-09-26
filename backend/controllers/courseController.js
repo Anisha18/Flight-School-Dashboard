@@ -3,7 +3,7 @@ const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const Enrolment = require("../models/enrolmentModel"); 
 const User = require("../models/userModel");           
-
+const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---- Utility: hydrate course with modules + lessons ----
 async function hydrateCourse(courseId) {
@@ -143,30 +143,52 @@ exports.deleteCourse = async (req, res) => {
 };
 
 // ---- Add a module ----
-// Add Module
 exports.addModule = async (req, res) => {
   try {
-    const { id } = req.params; // courseId
+    const { id } = req.params;              // courseId
     const { title } = req.body;
 
-    const course = await Course.findById(id).populate("modules");
+    if (!title || !title.trim()) {
+      return res.status(400).json({ message: "Module title is required." });
+    }
+
+    const course = await Course.findById(id).lean();
     if (!course) return res.status(404).json({ message: "Course not found" });
 
-    const order = course.modules.length; // next index
+    // Prevent duplicate titles (case-insensitive) within the same course
+    const dup = await Module.findOne({
+      courseId: id,
+      title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
+    }).lean();
 
-    const newModule = new Module({ title, courseId: id, lessons: [], order });
-    await newModule.save();
+    if (dup) {
+      return res.status(400).json({ message: "A module with this name already exists in this course." });
+    }
 
-    course.modules.push(newModule._id);
-    await course.save();
+    // Append at the end: order = current max + 1
+    const last = await Module.find({ courseId: id })
+      .sort({ order: -1 })
+      .limit(1)
+      .lean();
+    const order = (last[0]?.order ?? -1) + 1;
+
+    const newModule = await Module.create({
+      title: title.trim(),
+      courseId: id,
+      lessons: [],
+      order,
+    });
+
+    // attach to course.modules 
+    await Course.updateOne({ _id: id }, { $push: { modules: newModule._id } });
 
     const hydrated = await hydrateCourse(id);
     res.status(201).json({ message: "Module added", course: hydrated });
   } catch (err) {
+    console.error("addModule error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
-
 
 // ---- Delete a module ----
 exports.deleteModule = async (req, res) => {
