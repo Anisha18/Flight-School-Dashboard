@@ -4,6 +4,7 @@ import axios from "axios";
 import "../css/courseInfoEdit.css";
 import AddModule from "./addModule";
 import SuccessMessage from "./successMessage.js";
+import AddModule from "./addModule";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
