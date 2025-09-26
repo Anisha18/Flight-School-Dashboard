@@ -1,6 +1,9 @@
 const Course = require("../models/courseModel");
 const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
+const Enrolment = require("../models/enrolmentModel"); 
+const User = require("../models/userModel");           
+
 
 // ---- Utility: hydrate course with modules + lessons ----
 async function hydrateCourse(courseId) {
@@ -241,5 +244,71 @@ exports.getAllCourses = async (req, res) => {
   } catch (error) {
     console.error("Error fetching courses:", error);
     res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// === Media Library: DISTINCT active users per course + status ===
+exports.listForLibraryLite = async (req, res) => {
+  try {
+    // 1) Get all enabled users
+    const enabledUsers = await User.find({ enabled: true })
+      .select({ _id: 1 })
+      .lean();
+    const enabledIds = enabledUsers.map(u => u._id);
+
+    // 2) Aggregate enrolments → normalize both course and user
+    const agg = await Enrolment.aggregate([
+      // must have some course and user reference
+      { $match: { course: { $ne: null }, user: { $ne: null } } },
+
+      // normalize courseId and userId: handle ObjectId OR DBRef {$id: ObjectId}
+      {
+        $addFields: {
+          courseId: {
+            $cond: [
+              { $eq: [{ $type: "$course" }, "objectId"] },
+              "$course",
+              "$course.$id"
+            ]
+          },
+          userId: {
+            $cond: [
+              { $eq: [{ $type: "$user" }, "objectId"] },
+              "$user",
+              "$user.$id"
+            ]
+          }
+        }
+      },
+
+      // ensure types are ObjectId and user is enabled
+      { $match: { courseId: { $type: "objectId" } } },
+      { $match: { userId: { $type: "objectId", $in: enabledIds } } },
+
+      // DISTINCT (course,user)
+      { $group: { _id: { course: "$courseId", user: "$userId" } } },
+
+      // count users per course
+      { $group: { _id: "$_id.course", studentsEnrolled: { $sum: 1 } } }
+    ]);
+
+    const counts = new Map(agg.map(a => [String(a._id), a.studentsEnrolled]));
+
+    // 3) Fetch courses
+    const courses = await Course.find({})
+      .select({ title: 1, published: 1 })
+      .lean();
+
+    const rows = courses.map(c => ({
+      id: String(c._id),
+      name: c.title,
+      studentsEnrolled: counts.get(String(c._id)) ?? 0,
+      status: c.published ? "Active" : "Inactive"
+    }));
+
+    res.status(200).json(rows);
+  } catch (err) {
+    console.error("listForLibraryLite error:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };

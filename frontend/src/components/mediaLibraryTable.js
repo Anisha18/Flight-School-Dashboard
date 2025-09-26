@@ -1,38 +1,37 @@
-import React from "react";
+// src/components/mediaLibraryTable.js
+import React, { useEffect, useState } from "react";
+import axios from "axios";
 import "../css/mediaLibraryTable.css";
 import "../css/studentListTable.css";
 
+const API_BASE = process.env.REACT_APP_API_BASE; 
+
 export default function MediaLibraryTable() {
-  const courses = [
-    {
-      name: "RPL Preflight Briefs",
-      students: 18,
-      status: "Active",
-      lastAccessed: "2 Days Ago",
-      version: "2.0",
-    },
-    {
-      name: "MECIR Refresher",
-      students: 3,
-      status: "Active",
-      lastAccessed: "Today",
-      version: "1.0",
-    },
-    {
-      name: "PPL Refresher",
-      students: 0,
-      status: "Active",
-      lastAccessed: "34 Days Ago",
-      version: "2.0",
-    },
-    {
-      name: "Instructor Rating",
-      students: 2,
-      status: "Active",
-      lastAccessed: "7 Days Ago",
-      version: "3.0",
-    },
-  ];
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data } = await axios.get(`${API_BASE}/api/course/library-lite`);
+        if (alive) setRows(Array.isArray(data) ? data : []);
+      } catch (e) {
+        if (alive)
+          setErr(e?.response?.data?.message || e.message || "Failed to load courses");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Static placeholders for now
+  const STATIC_LAST_ACCESSED = "—"; // or "Today"
+  const STATIC_VERSION = "—";       // or "1.0"
 
   return (
     <div className="media-library-table-wrapper">
@@ -40,38 +39,62 @@ export default function MediaLibraryTable() {
         <div className="student-table-scroll">
           <table className="student-table">
             <thead>
-            <tr>
-              <th className="table-header course-col">Course</th>
-              <th className="table-header center-col">Students Enrolled</th>
-              <th className="table-header center-col">Status</th>
-              <th className="table-header center-col">Last Accessed</th>
-              <th className="table-header version-col">Version</th>
-              <th
-                className="table-header delete-col"
-                aria-label="Actions column"
-              ></th>
-            </tr>
-          </thead>
-          <tbody>
-            {courses.map((course, index) => (
-              <tr key={index}>
-                <td className="course-col">{course.name}</td>
-                <td className="center-col">{course.students}</td>
-                <td className="center-col">{course.status}</td>
-                <td className="center-col">{course.lastAccessed}</td>
-                <td className="version-col">{course.version}</td>
-                <td className="delete-col"></td>
+              <tr>
+                <th className="table-header course-col">Course</th>
+                <th className="table-header center-col">Students Enrolled</th>
+                <th className="table-header center-col">Status</th>
+                <th className="table-header center-col">Last Accessed</th>
+                <th className="table-header version-col">Version</th>
+                <th className="table-header delete-col" aria-label="Actions column"></th>
               </tr>
-            ))}
-            <tr>
-              <td colSpan={6}>
-                <div className="button-container">
-                  <button type="button" aria-label="View more courses">
-                    View More Courses
-                  </button>
-                </div>
-              </td>
-            </tr>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", padding: 16 }}>
+                    Loading…
+                  </td>
+                </tr>
+              )}
+
+              {!!err && !loading && (
+                <tr>
+                  <td colSpan={6} style={{ color: "#b91c1c", padding: 16 }}>
+                    {err}
+                  </td>
+                </tr>
+              )}
+
+              {!loading &&
+                !err &&
+                rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="course-col">{r.name}</td>
+                    <td className="center-col">{r.studentsEnrolled}</td>
+                    <td className="center-col">{r.status}</td>
+                    <td className="center-col">{STATIC_LAST_ACCESSED}</td>
+                    <td className="version-col">{STATIC_VERSION}</td>
+                    <td className="delete-col"></td>
+                  </tr>
+                ))}
+
+              {!loading && !err && rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", padding: 16 }}>
+                    No courses yet.
+                  </td>
+                </tr>
+              )}
+
+              <tr>
+                <td colSpan={6}>
+                  <div className="button-container">
+                    <button type="button" aria-label="View more courses">
+                      View More Courses
+                    </button>
+                  </div>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
