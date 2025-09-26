@@ -1,0 +1,136 @@
+.media-library-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.media-library-title,
+.media-library-subtitle,
+.create-btn,
+.media-library-table-wrapper,
+.media-library-table-wrapper .student-table,
+.media-library-table-wrapper .student-table thead th,
+.media-library-table-wrapper .student-table tbody td,
+.media-library-table-wrapper .table-header,
+.media-library-table-wrapper .button-container button {
+  font-family: "Montserrat", sans-serif;
+}
+
+.media-library-table-wrapper {
+  width: 100%;
+}
+
+.dashboard-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-heading {
+  margin: 44px 0 12px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 26px;
+}
+
+.media-library-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.media-library-subtitle {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1271ff;
+}
+
+.create-btn {
+  padding: 10px 20px;
+  background-color: white;
+  color: #1271ff;
+  border: 1.5px solid #1271ff;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.create-btn:hover {
+  background: #1271ff;
+  color: #ffffff;
+}
+
+
+.media-library-table-wrapper .student-table {
+  width: 100%;
+  min-width: 720px;
+}
+
+.media-library-table-wrapper .student-table thead th,
+.media-library-table-wrapper .student-table tbody td {
+  font-size: 14px;
+  color: #1f2937;
+}
+
+.media-library-table-wrapper .student-table tbody td {
+  color: #374151;
+}
+
+.media-library-table-wrapper .course-col {
+  text-align: left;
+  width: 30%;
+  min-width: 220px;
+}
+
+.media-library-table-wrapper .center-col {
+  text-align: center;
+  width: 17%;
+}
+
+.media-library-table-wrapper .version-col {
+  text-align: right;
+  width: 10%;
+}
+
+.media-library-table-wrapper .student-table td.center-col {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.media-library-table-wrapper .student-table td.version-col {
+  padding-right: 20px;
+}
+
+.media-library-table-wrapper .delete-col {
+  width: 60px;
+  text-align: center;
+}
+
+.media-library-table-wrapper .button-container button {
+  padding: 10px 20px;
+  background-color: white;
+  color: #1271ff;
+  border: 1.5px solid #1271ff;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.media-library-table-wrapper .button-container button:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+@media (max-width: 768px) {
+  .media-library-table-wrapper .student-table {
+    min-width: 100%;
+  }
+}
