@@ -138,6 +138,16 @@ export default function StudentGroup() {
       setGroups(groupsList);
 
       const counts = {};
+
+      const unassignedRes = await axios.get(`${API_BASE}/api/groups/unassigned-users`, {
+        signal: controller?.signal,
+        timeout: 10000,
+      });
+
+      counts.unassigned = Array.isArray(unassignedRes.data)
+        ? unassignedRes.data.length
+        : 0;
+
       for (const group of groupsList) {
         try {
           const countRes = await axios.get(
@@ -289,6 +299,49 @@ export default function StudentGroup() {
                 <div className="group-content">
                   <span className="group-label">All Students</span>
                   <span className="group-value">{groupCounts.total || 0}</span>
+                </div>
+              </div>
+
+              {/* Unassigned students */}
+              <div
+                className={`group-box ${
+                  selectedGroupName === "Unassigned" ? "selected" : ""
+                }`}
+                onClick={async () => {
+                  try {
+                    setLoading(true);
+                    setSelectedGroupId(null); 
+                    setSelectedGroupName("Unassigned");
+
+                    const response = await axios.get(`${API_BASE}/api/groups/unassigned-users`, {
+                      timeout: 10000,
+                    });
+
+                    const studentsList = Array.isArray(response.data) ? response.data : [];
+                    const mappedStudents = studentsList.map((s) => ({
+                      id: s._id,
+                      name: `${s.firstName || ""} ${s.lastName || ""}`.trim() || "Unknown",
+                      groups: "", // explicitly no groups
+                    }));
+
+                    setStudents(mappedStudents);
+
+                    // Update the unassigned count immediately
+                    setGroupCounts((prev) => ({
+                      ...prev,
+                      unassigned: mappedStudents.length,
+                    }));
+                  } catch (e) {
+                    console.error("Error fetching unassigned students:", e);
+                    setError("Failed to load unassigned students.");
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+              >
+                <div className="group-content">
+                  <span className="group-label">Unassigned</span>
+                  <span className="group-value">{groupCounts.unassigned || 0}</span>
                 </div>
               </div>
 
@@ -482,17 +535,35 @@ export default function StudentGroup() {
           selectedGroupId={selectedGroupId}
           //open add-to-group modal
           onAddNewStudents={() => setAddOpen(true)}
-          onStudentRemoved={(studentId) => {
-            if (selectedGroupName) {
-              setGroupCounts((prev) => ({
-                ...prev,
-                [selectedGroupName]: Math.max(
-                  (prev[selectedGroupName] || 1) - 1,
-                  0
-                ),
-              }));
-            }
+          onStudentRemoved={async (studentId, removedFromGroups = []) => {
+            // Remove student from visible table
             setStudents((prev) => prev.filter((s) => s.id !== studentId));
+
+            // Update counts for all groups the student was part of
+            setGroupCounts((prev) => {
+              const copy = { ...prev };
+              removedFromGroups.forEach((groupName) => {
+                if (copy[groupName] > 0) copy[groupName] -= 1;
+              });
+
+              // If unassigned list is visible or student became unassigned
+              if (removedFromGroups.length === 0 || selectedGroupName === "Unassigned") {
+                copy.unassigned = Math.max((copy.unassigned || 0) + 1, 0);
+              }
+              copy.total = Math.max((copy.total || 1) - 1, 0);
+              return copy;
+            });
+
+            // Refresh the visible list if needed
+            if (selectedGroupName) {
+              if (selectedGroupName === "Unassigned") {
+                const res = await axios.get(`${API_BASE}/api/groups/unassigned-users`, { timeout: 10000 });
+                setStudents(Array.isArray(res.data) ? res.data.map(mapApiStudent) : []);
+              } else {
+                const group = groups.find((g) => g.name === selectedGroupName);
+                if (group) await handleGroupClick(group);
+              }
+            }
           }}
         />
       </div>
@@ -590,57 +661,53 @@ export default function StudentGroup() {
 
       {/* Add student to group modal */}
       <AddStudentToGroup
-        visible={showAddToGroup}
+        visible={showAddToGroup || addOpen}
         groupId={selectedGroupId}
         groupName={selectedGroupName || ""}
-        onClose={() => setShowAddToGroup(false)}
-        onAdded={async (added) => {
-          if (selectedGroupName) {
-            setGroupCounts((prev) => ({
-              ...prev,
-              [selectedGroupName]: (prev[selectedGroupName] || 0) + 1,
-            }));
-          }
-          // refresh members in the visible table
+        existingMemberIds={students.map((s) => s.id)}
+        existingMembers={students.map((s) => ({ _id: s.id, name: s.name }))}
+        onClose={() => {
+          setShowAddToGroup(false);
+          setAddOpen(false);
+        }}
+        onAdded={async (newUser) => {
+          const mapped = mapApiStudent(newUser);
+
+          // Add to visible list
+          setStudents((prev) => [...prev, mapped]);
+
+          // Update counts
+          setGroupCounts((prev) => {
+            const copy = { ...prev };
+            const groupName = selectedGroupName || "Unassigned";
+
+            // Increment selected group count
+            copy[groupName] = (copy[groupName] || 0) + 1;
+
+            // If student was previously unassigned, decrement that count
+            if (prev.unassigned > 0 && groupName !== "Unassigned") {
+              copy.unassigned = prev.unassigned - 1;
+            }
+
+            // Increment total students
+            copy.total = (copy.total || 0) + 1;
+
+            return copy;
+          });
+
+          // Refresh the visible group table
           if (selectedGroupId && selectedGroupName) {
-            await handleGroupClick({
-              _id: selectedGroupId,
-              name: selectedGroupName,
-            });
+            await handleGroupClick({ _id: selectedGroupId, name: selectedGroupName });
           } else {
             await refresh();
           }
 
-          const pretty =
-            added?.firstName || added?.lastName
-              ? `${added?.firstName || ""} ${added?.lastName || ""}`.trim()
-              : "Student";
-          setSuccessMsg({
-            show: true,
-            text: `Added ${pretty} to “${selectedGroupName}”`,
-          });
-        }}
-      />
-      <AddStudentToGroup
-        visible={addOpen}
-        onClose={() => setAddOpen(false)}
-        groupId={selectedGroupId}
-        groupName={selectedGroupName}
-        existingMemberIds={students.map((s) => s.id)}
-        existingMembers={students.map((s) => ({ _id: s.id, name: s.name }))}
-        onAdded={(newUser) => {
-          setStudents((prev) => [
-            ...prev,
-            { id: newUser._id, name: newUser.name },
-          ]);
-          setGroupCounts((prev) => ({
-            ...prev,
-            [selectedGroupName]: (prev[selectedGroupName] || 0) + 1,
-          }));
-          setSuccessMsg({
-            show: true,
-            text: `Added ${newUser.name} to “${selectedGroupName}”`,
-          });
+          // Show success message
+          const pretty = `${newUser.firstName || ""} ${newUser.lastName || ""}`.trim() || "Student";
+          setSuccessMsg({ show: true, text: `Added ${pretty} to “${selectedGroupName}”` });
+
+          // Close modal
+          setShowAddToGroup(false);
           setAddOpen(false);
         }}
       />

@@ -152,3 +152,25 @@ exports.deleteGroupAndCleanup = async (req, res) => {
     return res.status(500).json({ message: "Failed to delete group" });
   }
 };
+
+exports.getUnassignedUsers = async (req, res) => {
+  try {
+    // Find users where groups array is empty
+    const users = await User.find({ groups: { $size: 0 } })
+      .select("firstName lastName email groups")
+      .sort({ lastName: 1, firstName: 1 })
+      .lean();
+
+    const result = users.map(u => ({
+      _id: u._id,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      groups: [] // explicitly empty
+    }));
+
+    res.json(result);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch unassigned users" });
+  }
+};
