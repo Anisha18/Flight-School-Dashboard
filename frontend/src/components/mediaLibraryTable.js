@@ -76,7 +76,6 @@ export default function MediaLibraryTable() {
                 <th className="table-header center-col">Status</th>
                 <th className="table-header center-col">Last Accessed</th>
                 <th className="table-header version-col">Version</th>
-                <th className="table-header delete-col" aria-label="Actions column"></th>
               </tr>
             </thead>
             <tbody>
@@ -125,7 +124,6 @@ export default function MediaLibraryTable() {
                   </td>
                   <td className="center-col">{r.updatedAt ? formatLastAccessed(r.updatedAt) : "—"}</td>
                   <td className="version-col">{r.version != null ? `${r.version + 1}.0` : "—"}</td>
-                  <td className="delete-col"></td>
                 </tr>
               ))}
 

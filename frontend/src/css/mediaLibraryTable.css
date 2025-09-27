@@ -89,8 +89,9 @@
 
 .media-library-table-wrapper .course-col {
   text-align: left;
-  width: 30%;
-  min-width: 220px;
+  width: 22%;
+  min-width: 180px;
+  padding-left: 16px;
 }
 
 .media-library-table-wrapper .center-col {
@@ -99,7 +100,7 @@
 }
 
 .media-library-table-wrapper .version-col {
-  text-align: right;
+  text-align: center;
   width: 10%;
 }
 
@@ -110,11 +111,6 @@
 
 .media-library-table-wrapper .student-table td.version-col {
   padding-right: 20px;
-}
-
-.media-library-table-wrapper .delete-col {
-  width: 60px;
-  text-align: center;
 }
 
 .media-library-table-wrapper .button-container button {
@@ -146,6 +142,7 @@
   font-weight: 400;
   text-underline-offset: 4px;
   transition: color 0.2s ease;
+  display: inline-block;
 }
 
 .course-name.clickable:hover {
