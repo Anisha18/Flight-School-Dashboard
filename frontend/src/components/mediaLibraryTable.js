@@ -1,4 +1,3 @@
-// src/components/mediaLibraryTable.js
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";   
 import axios from "axios";
@@ -11,7 +10,8 @@ export default function MediaLibraryTable() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
-  const [editingStatusId, setEditingStatusId] = useState(null); // Track which row is being edited
+  const [editingStatusId, setEditingStatusId] = useState(null);
+  const [visibleCount, setVisibleCount] = useState(7); // <-- visible rows
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -34,23 +34,24 @@ export default function MediaLibraryTable() {
 
   const goToEdit = (courseId) => navigate(`/edit-course?id=${courseId}`);
 
-  // Function to toggle status
   const toggleStatus = async (course) => {
     const newStatus = course.status === "Active" ? "Inactive" : "Active";
     try {
-      // Update on server
       await axios.put(`${API_BASE}/api/course/${course.id}/status`, { status: newStatus });
-
-      // Update locally
-      setRows((prev) =>
-        prev.map((r) => (r.id === course.id ? { ...r, status: newStatus } : r))
-      );
-      setEditingStatusId(null); // close dropdown
+      setRows((prev) => prev.map((r) => (r.id === course.id ? { ...r, status: newStatus } : r)));
+      setEditingStatusId(null);
     } catch (e) {
       console.error("Failed to update status:", e);
       alert("Failed to update status. Please try again.");
     }
   };
+
+  const handleViewMore = () => {
+    setVisibleCount((prev) => Math.min(prev + 10, rows.length));
+  };
+
+  const visibleRows = rows.slice(0, visibleCount);
+  const hasMore = visibleCount < rows.length;
 
   return (
     <div className="media-library-table-wrapper">
@@ -76,7 +77,7 @@ export default function MediaLibraryTable() {
                 <tr><td colSpan={6} style={{ color: "#b91c1c", padding: 16 }}>{err}</td></tr>
               )}
 
-              {!loading && !err && rows.map((r) => (
+              {!loading && !err && visibleRows.map((r) => (
                 <tr key={r.id}>
                   <td className="course-col">
                     <span
@@ -121,13 +122,17 @@ export default function MediaLibraryTable() {
                 <tr><td colSpan={6} style={{ textAlign: "center", padding: 16 }}>No courses yet.</td></tr>
               )}
 
-              <tr>
-                <td colSpan={6}>
-                  <div className="button-container">
-                    <button type="button" aria-label="View more courses">View More Courses</button>
-                  </div>
-                </td>
-              </tr>
+              {hasMore && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="button-container">
+                      <button type="button" onClick={handleViewMore} aria-label="View more courses">
+                        View More Courses
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
