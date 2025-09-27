@@ -294,16 +294,16 @@ exports.listForLibraryLite = async (req, res) => {
 
     const counts = new Map(agg.map(a => [String(a._id), a.studentsEnrolled]));
 
-    // 3) Fetch courses
     const courses = await Course.find({})
-      .select({ title: 1, published: 1 })
+      .select({ title: 1, published: 1, __v: 1 })
       .lean();
 
     const rows = courses.map(c => ({
       id: String(c._id),
       name: c.title,
       studentsEnrolled: counts.get(String(c._id)) ?? 0,
-      status: c.published ? "Active" : "Inactive"
+      status: c.published ? "Active" : "Inactive",
+      version: c.__v
     }));
 
     res.status(200).json(rows);

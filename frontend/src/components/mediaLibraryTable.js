@@ -113,7 +113,7 @@ export default function MediaLibraryTable() {
                     </div>
                   </td>
                   <td className="center-col">{STATIC_LAST_ACCESSED}</td>
-                  <td className="version-col">{STATIC_VERSION}</td>
+                  <td className="version-col">{r.version != null ? `${r.version + 1}.0` : "—"}</td>
                   <td className="delete-col"></td>
                 </tr>
               ))}
