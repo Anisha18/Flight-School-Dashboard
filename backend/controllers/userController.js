@@ -127,7 +127,7 @@ exports.listStudents = async (req, res, next) => {
     // 1. Overall Theory Pipeline
     // ----------------------------
     const overallTheory = await User.aggregate([
-      { $match: {} },
+      { $match: {enabled:true} },
       {
         $lookup: {
           from: "enrollment",
@@ -256,6 +256,7 @@ exports.listStudents = async (req, res, next) => {
     // 2. Exam Records Pipeline (unchanged)
     // ----------------------------
     const examResults = await User.aggregate([
+      { $match: { enabled: true } }, // <-- Added at the top
       {
         $lookup: {
           from: "examRecord",
@@ -334,6 +335,7 @@ exports.listStudents = async (req, res, next) => {
     // 3. Most Recent Enrollment Pipeline (unchanged)
     // ----------------------------
     const recentEnrollment = await User.aggregate([
+      { $match: { enabled: true } }, // <-- Added at the top
       {
         $lookup: {
           from: "enrollment",
@@ -410,7 +412,7 @@ exports.getStudentById = async (req, res, next) => {
 
     // --- Basic info with groups ---
     const user = await User.aggregate([
-      { $match: { _id: objectId } },
+      { $match: { _id: objectId, enabled:true } },
       {
         $lookup: {
           from: "groups",

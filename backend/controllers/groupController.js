@@ -43,7 +43,7 @@ exports.getUsersWithGroups = async (req, res) => {
     }
 
     // Fetch users with optional filtering
-    const users = await User.find(query)
+    const users = await User.find({ ...query, enabled: true })
       .select("firstName lastName email groups")
       .populate("groups", "name _id") // Only include group name
       .sort({ lastName: 1, firstName: 1 }) // Optional: sort alphabetically
@@ -156,7 +156,7 @@ exports.deleteGroupAndCleanup = async (req, res) => {
 exports.getUnassignedUsers = async (req, res) => {
   try {
     // Find users where groups array is empty
-    const users = await User.find({ groups: { $size: 0 } })
+    const users = await User.find({ groups: { $size: 0 }, enabled: true })
       .select("firstName lastName email groups")
       .sort({ lastName: 1, firstName: 1 })
       .lean();
