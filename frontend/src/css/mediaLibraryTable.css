@@ -154,3 +154,54 @@
   text-decoration-color: #1271ff;
 }
 
+.status-wrapper {
+  position: relative;
+  display: flex;
+  justify-content: center; 
+  align-items: center;
+  gap: 4px;              /* space between text and icon */
+}
+
+.status-text {
+  min-width: 70px;            /* takes up available space */
+  text-align: right;   /* keep "Active/Inactive" left-aligned */
+}
+
+.status-edit-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;       
+  color: #555;
+  transition: color 0.2s;
+}
+
+.status-edit-btn:hover {
+  color: #2563eb;
+}
+
+.status-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 4px 0;
+  z-index: 10;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  min-width: 100px;
+}
+
+.status-dropdown button {
+  background: none;
+  border: none;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.status-dropdown button:hover {
+  background-color: #f0f0f0;
+}

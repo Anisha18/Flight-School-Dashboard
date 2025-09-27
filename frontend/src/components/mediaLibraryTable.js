@@ -11,7 +11,8 @@ export default function MediaLibraryTable() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
-  const navigate = useNavigate();                 
+  const [editingStatusId, setEditingStatusId] = useState(null); // Track which row is being edited
+  const navigate = useNavigate();
 
   useEffect(() => {
     let alive = true;
@@ -31,7 +32,25 @@ export default function MediaLibraryTable() {
   const STATIC_LAST_ACCESSED = "—";
   const STATIC_VERSION = "—";
 
-  const goToEdit = (courseId) => navigate(`/edit-course?id=${courseId}`); // 👈
+  const goToEdit = (courseId) => navigate(`/edit-course?id=${courseId}`);
+
+  // Function to toggle status
+  const toggleStatus = async (course) => {
+    const newStatus = course.status === "Active" ? "Inactive" : "Active";
+    try {
+      // Update on server
+      await axios.put(`${API_BASE}/api/course/${course.id}/status`, { status: newStatus });
+
+      // Update locally
+      setRows((prev) =>
+        prev.map((r) => (r.id === course.id ? { ...r, status: newStatus } : r))
+      );
+      setEditingStatusId(null); // close dropdown
+    } catch (e) {
+      console.error("Failed to update status:", e);
+      alert("Failed to update status. Please try again.");
+    }
+  };
 
   return (
     <div className="media-library-table-wrapper">
@@ -61,7 +80,7 @@ export default function MediaLibraryTable() {
                 <tr key={r.id}>
                   <td className="course-col">
                     <span
-                      className="course-name clickable"     
+                      className="course-name clickable"
                       role="button"
                       tabIndex={0}
                       onClick={() => goToEdit(r.id)}
@@ -72,7 +91,26 @@ export default function MediaLibraryTable() {
                     </span>
                   </td>
                   <td className="center-col">{r.studentsEnrolled}</td>
-                  <td className="center-col">{r.status}</td>
+                  <td className="center-col">
+                    <div className="status-wrapper">
+                      <span className="status-text">{r.status}</span>
+                      <button
+                        className="status-edit-btn"
+                        onClick={() => setEditingStatusId(editingStatusId === r.id ? null : r.id)}
+                        title="Edit Status"
+                      >
+                        <span className="material-symbols-outlined">edit</span>
+                      </button>
+
+                      {editingStatusId === r.id && (
+                        <div className="status-dropdown">
+                          <button onClick={() => toggleStatus(r)}>
+                            Set {r.status === "Active" ? "Inactive" : "Active"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
                   <td className="center-col">{STATIC_LAST_ACCESSED}</td>
                   <td className="version-col">{STATIC_VERSION}</td>
                   <td className="delete-col"></td>

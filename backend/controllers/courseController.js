@@ -312,3 +312,37 @@ exports.listForLibraryLite = async (req, res) => {
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
+
+exports.updateCourseStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body; // expected "Active" or "Inactive"
+
+    if (!["Active", "Inactive"].includes(status)) {
+      return res.status(400).json({ message: "Invalid status value" });
+    }
+
+    const published = status === "Active"; // convert to boolean
+
+    const updatedCourse = await Course.findByIdAndUpdate(
+      id,
+      { published },
+      { new: true }
+    );
+
+    if (!updatedCourse) return res.status(404).json({ message: "Course not found" });
+
+    res.status(200).json({
+      message: "Course status updated successfully",
+      course: {
+        id: updatedCourse._id,
+        title: updatedCourse.title,
+        published: updatedCourse.published,
+        status: updatedCourse.published ? "Active" : "Inactive"
+      }
+    });
+  } catch (error) {
+    console.error("Error updating course status:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
