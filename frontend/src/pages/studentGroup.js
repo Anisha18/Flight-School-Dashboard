@@ -292,7 +292,7 @@ export default function StudentGroup() {
               {/* All students */}
               <div
                 className={`group-box ${
-                  selectedGroupId === null ? "selected" : ""
+                  selectedGroupId === null && selectedGroupName === null? "selected" : ""
                 }`}
                 onClick={handleShowAllStudents}
               >
@@ -536,33 +536,53 @@ export default function StudentGroup() {
           //open add-to-group modal
           onAddNewStudents={() => setAddOpen(true)}
           onStudentRemoved={async (studentId, removedFromGroups = []) => {
-            // Remove student from visible table
-            setStudents((prev) => prev.filter((s) => s.id !== studentId));
+            // Only remove locally if you are inside a group/unassigned tab
+            if (selectedGroupName && selectedGroupName !== "All Students") {
+              setStudents((prev) => prev.filter((s) => s.id !== studentId));
+            }
 
-            // Update counts for all groups the student was part of
+            // Update counts
             setGroupCounts((prev) => {
               const copy = { ...prev };
               removedFromGroups.forEach((groupName) => {
                 if (copy[groupName] > 0) copy[groupName] -= 1;
               });
 
-              // If unassigned list is visible or student became unassigned
-              if (removedFromGroups.length === 0 || selectedGroupName === "Unassigned") {
-                copy.unassigned = Math.max((copy.unassigned || 0) + 1, 0);
+              // If the student has no other groups, bump unassigned
+              if (removedFromGroups.length > 0) {
+                copy.unassigned = (copy.unassigned || 0) + 1;
               }
-              copy.total = Math.max((copy.total || 1) - 1, 0);
+
+              // don’t touch copy.total here — backend is source of truth
               return copy;
             });
 
-            // Refresh the visible list if needed
-            if (selectedGroupName) {
+            // Always refresh Unassigned tile data in the background
+            try {
+              const res = await axios.get(`${API_BASE}/api/groups/unassigned-users`, { timeout: 10000 });
+              const unassignedList = Array.isArray(res.data) ? res.data.map(mapApiStudent) : [];
+              setGroupCounts((prev) => ({
+                ...prev,
+                unassigned: unassignedList.length,
+              }));
+
+              // If I'm currently on Unassigned tab, update the visible students too
               if (selectedGroupName === "Unassigned") {
-                const res = await axios.get(`${API_BASE}/api/groups/unassigned-users`, { timeout: 10000 });
-                setStudents(Array.isArray(res.data) ? res.data.map(mapApiStudent) : []);
-              } else {
-                const group = groups.find((g) => g.name === selectedGroupName);
-                if (group) await handleGroupClick(group);
+                setStudents(unassignedList);
               }
+            } catch (e) {
+              console.error("Failed to refresh unassigned list:", e);
+            }
+
+            // Refresh visible group if needed
+            if (selectedGroupName && selectedGroupName !== "Unassigned" && selectedGroupName !== "All Students") {
+              const group = groups.find((g) => g.name === selectedGroupName);
+              if (group) await handleGroupClick(group);
+            }
+
+            // If on All Students → refresh from backend
+            if (selectedGroupName === "All Students") {
+              await handleShowAllStudents();
             }
           }}
         />
@@ -673,31 +693,40 @@ export default function StudentGroup() {
         onAdded={async (newUser) => {
           const mapped = mapApiStudent(newUser);
 
-          // Add to visible list
-          setStudents((prev) => [...prev, mapped]);
+          if (selectedGroupName && selectedGroupName !== "All Students") {
+            // Add to visible list only if on a group/unassigned view
+            setStudents((prev) => [...prev, mapped]);
+          } else if (selectedGroupName === "All Students") {
+            // Always refresh from backend for All Students
+            await handleShowAllStudents();
+          }
 
-          // Update counts
+          // Update counts for the selected group (not total)
           setGroupCounts((prev) => {
             const copy = { ...prev };
             const groupName = selectedGroupName || "Unassigned";
-
-            // Increment selected group count
             copy[groupName] = (copy[groupName] || 0) + 1;
-
-            // If student was previously unassigned, decrement that count
-            if (prev.unassigned > 0 && groupName !== "Unassigned") {
-              copy.unassigned = prev.unassigned - 1;
-            }
-
-            // Increment total students
-            copy.total = (copy.total || 0) + 1;
-
+            // don’t touch copy.total — backend refresh covers it
             return copy;
           });
 
+          // Refresh unassigned list count always
+          try {
+            const res = await axios.get(`${API_BASE}/api/groups/unassigned-users`, { timeout: 10000 });
+            const unassignedList = Array.isArray(res.data) ? res.data.map(mapApiStudent) : [];
+            setGroupCounts((prev) => ({
+              ...prev,
+              unassigned: unassignedList.length,
+            }));
+          } catch (e) {
+            console.error("Failed to refresh unassigned list:", e);
+          }
+
           // Refresh the visible group table
-          if (selectedGroupId && selectedGroupName) {
+          if (selectedGroupId && selectedGroupName && selectedGroupName !== "All Students") {
             await handleGroupClick({ _id: selectedGroupId, name: selectedGroupName });
+          } else if (selectedGroupName === "All Students") {
+            await handleShowAllStudents();
           } else {
             await refresh();
           }

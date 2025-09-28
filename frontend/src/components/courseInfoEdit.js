@@ -8,7 +8,7 @@ const API_BASE = process.env.REACT_APP_API_BASE;
 export default function CourseInfoEdit() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const id = searchParams.get("id"); // ✅ courseId from query
+  const id = searchParams.get("id"); // courseId from query
 
   const [course, setCourse] = useState(null);
   const [courseTitle, setCourseTitle] = useState("");
@@ -29,7 +29,7 @@ export default function CourseInfoEdit() {
       const res = await axios.get(`${API_BASE}/api/course/${id}`);
       setCourse(res.data);
       setCourseTitle(res.data.title || "");
-      // ✅ store only group IDs for highlighting
+      // store only group IDs for highlighting
       setSelectedGroups((res.data.accessGroups || []).map((g) => g._id));
     } catch (err) {
       console.error("Error fetching course:", err);
@@ -52,7 +52,7 @@ export default function CourseInfoEdit() {
       title: courseTitle,
       accessGroups: selectedGroups,
     });
-    navigate("/media");  // 👈 go back to Media Library page
+    navigate("/media");  //  go back to Media Library page
   } catch (err) {
     console.error("Error saving course:", err);
   }
@@ -183,7 +183,6 @@ export default function CourseInfoEdit() {
       <div className="modules-section-cie">
         <div className="course-title-header-cie">
           <h2 className="section-header-cie">Modules</h2>
-
           
           <button onClick={handleAddModule} className="add-module-btn-cie">
             Add Module
@@ -199,9 +198,7 @@ export default function CourseInfoEdit() {
                 value={selectedModule.title}
                 readOnly
                 className="course-title-input-cie"
-                
               />
-              
               <button onClick={handleDeleteModule} className="delete-course-btn-cie">
                 Delete Module
               </button>
@@ -220,7 +217,9 @@ export default function CourseInfoEdit() {
                       <div className="lesson-content-cie">
                         <h3 className="lesson-title-cie">{lesson.title}</h3>
                       </div>
-                      
+                      <button className="edit-btn-cie">
+                        <span className="material-symbols-outlined">edit</span>
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -243,6 +242,9 @@ export default function CourseInfoEdit() {
                   <div className="module-content-cie">
                     <h3 className="module-title-cie">{module.title}</h3>
                   </div>
+                  <button className="edit-btn-cie">
+                      <span className="material-symbols-outlined">edit</span>
+                  </button>
                 </div>
               </div>
             ))}
