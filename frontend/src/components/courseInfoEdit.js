@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/courseInfoEdit.css";
+import SuccessMessage from "./successMessage.js";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -15,6 +16,9 @@ export default function CourseInfoEdit() {
   const [groups, setGroups] = useState([]);
   const [selectedGroups, setSelectedGroups] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
+  const [moduleInEdit, setModuleInEdit] = useState(null); // module being edited
+  const [editedModuleTitle, setEditedModuleTitle] = useState(""); // temp title
+  const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
 
   // ---- Fetch course + groups on mount ----
   useEffect(() => {
@@ -45,19 +49,40 @@ export default function CourseInfoEdit() {
     }
   };
 
-  // ---- Course Actions ----
+  // Update module title in course state
   const handleSaveCourse = async () => {
-  try {
-    await axios.put(`${API_BASE}/api/course/${id}`, {
-      title: courseTitle,
-      accessGroups: selectedGroups,
-    });
-    navigate("/media");  //  go back to Media Library page
-  } catch (err) {
-    console.error("Error saving course:", err);
-  }
-};
+    try {
+      // Update module if editing
+      if (moduleInEdit) {
+        await axios.put(`${API_BASE}/api/course/module/${moduleInEdit}`, {
+          title: editedModuleTitle
+        });
+      }
 
+      // Update course itself
+      await axios.put(`${API_BASE}/api/course/${id}`, {
+        title: courseTitle,
+        accessGroups: selectedGroups,
+      });
+
+      // Update frontend state
+      const updatedModules = course.modules.map((m) =>
+        m._id === moduleInEdit ? { ...m, title: editedModuleTitle } : m
+      );
+
+      setCourse((prev) => ({
+        ...prev,
+        title: courseTitle,
+        modules: updatedModules,
+      }));
+
+      setModuleInEdit(null); // exit edit mode
+      setEditedModuleTitle("");
+      setSuccessMsg({ show: true, text: "Course saved successfully" });
+    } catch (err) {
+      console.error("Error saving course:", err);
+    }
+  };
 
   const handleDeleteCourse = async () => {
     try {
@@ -78,7 +103,11 @@ export default function CourseInfoEdit() {
   };
 
   // ---- Module Actions ----
-  const handleModuleClick = (module) => setSelectedModule(module);
+  // Module click opens lessons (disable pencil in this view)
+  const handleModuleClick = (module) => {
+    setSelectedModule(module);
+    setModuleInEdit(null); // disable module edit while in lesson view
+  };
 
   const handleAddModule = async () => {
     const title = prompt("Enter new module title:");
@@ -89,6 +118,13 @@ export default function CourseInfoEdit() {
     } catch (err) {
       console.error("Error adding module:", err);
     }
+  };
+
+  // Handle pencil click
+  const handleModuleEditClick = (e, module) => {
+    e.stopPropagation(); // prevent triggering module click (lesson view)
+    setModuleInEdit(module._id);
+    setEditedModuleTitle(module.title);
   };
 
   const handleDeleteModule = async () => {
@@ -115,15 +151,6 @@ export default function CourseInfoEdit() {
     }
   };
 
-  const handleDeleteLesson = async (lessonId) => {
-    try {
-      await axios.delete(`${API_BASE}/api/course/lessons/${lessonId}`);
-      fetchCourse();
-    } catch (err) {
-      console.error("Error deleting lesson:", err);
-    }
-  };
-
   const handleCancelInline = () => {
     setCourseTitle(course?.title || "");
     setSelectedModule(null);
@@ -134,6 +161,11 @@ export default function CourseInfoEdit() {
 
   return (
     <div className="course-edit-container-cie">
+      <SuccessMessage
+        show={successMsg.show}
+        message={successMsg.text}
+        onClose={() => setSuccessMsg({ show: false, text: "" })}
+      />
       {/* Course Title Section */}
       <div className="course-title-section-cie">
         <div className="course-title-header-cie">
@@ -239,12 +271,31 @@ export default function CourseInfoEdit() {
                 onClick={() => handleModuleClick(module)}
               >
                 <div className="input-with-edit-cie">
-                  <div className="module-content-cie">
-                    <h3 className="module-title-cie">{module.title}</h3>
-                  </div>
-                  <button className="edit-btn-cie">
+                  {moduleInEdit === module._id ? (
+                    // Editable input
+                    <input
+                      type="text"
+                      value={editedModuleTitle}
+                      onChange={(e) => setEditedModuleTitle(e.target.value)}
+                      className="course-title-input-cie"
+                      onClick={(e) => e.stopPropagation()} // prevent opening lessons while editing
+                    />
+                  ) : (
+                    <div className="module-content-cie">
+                      <h3 className="module-title-cie">{module.title}</h3>
+                    </div>
+                  )}
+
+                  {/* Show pencil only if module is NOT being edited */}
+                  {moduleInEdit !== module._id && (
+                    <button
+                      className="edit-btn-cie"
+                      onClick={(e) => handleModuleEditClick(e, module)}
+                      disabled={selectedModule?._id === module._id} // disable in lesson view
+                    >
                       <span className="material-symbols-outlined">edit</span>
-                  </button>
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

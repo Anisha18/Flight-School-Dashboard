@@ -16,6 +16,7 @@ router.put("/:id/status", courseController.updateCourseStatus);
 // Modules
 router.post("/:id/modules", courseController.addModule);   // add module to course
 router.delete("/modules/:id", courseController.deleteModule); // delete module
+router.put("/module/:id", courseController.updateModuleTitle); // update module title
 
 // Lessons
 router.post("/modules/:id/lessons", courseController.addLesson); // add lesson to module
