@@ -66,7 +66,7 @@ export default function StudentGroupListTable({
       );
 
       if (typeof onStudentRemoved === "function") {
-        onStudentRemoved(student.id);
+        onStudentRemoved(student.id, [selectedGroupName]);
       }
 
       setStudentList((prev) => prev.filter((s) => s.id !== student.id));
