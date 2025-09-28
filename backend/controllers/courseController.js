@@ -8,7 +8,7 @@ const User = require("../models/userModel");
 // ---- Utility: hydrate course with modules + lessons ----
 async function hydrateCourse(courseId) {
   let course = await Course.findById(courseId)
-    .populate("accessGroups", "_id name") // ✅ Populate groups
+    .populate("accessGroups", "_id name") // Populate groups
     .lean();
 
   if (!course) return null;
@@ -59,7 +59,7 @@ exports.createCourse = async (req, res) => {
         title: moduleTitle,
         courseId: newCourse._id,
         lessons: [],
-        order: 0 // 👈 default order for first module
+        order: 0 // default order for first module
       });
       await newModule.save();
 
@@ -68,7 +68,7 @@ exports.createCourse = async (req, res) => {
         const newLesson = new Lesson({
           title: lessonTitle,
           moduleId: newModule._id,
-          order: 0, // 👈 default order for first lesson
+          order: 0, // default order for first lesson
           completed: false,
           tags: []
         });
@@ -103,7 +103,7 @@ exports.updateCourse = async (req, res) => {
     if (req.body.title) updateData.title = req.body.title;
     if (req.body.description) updateData.description = req.body.description;
     if (req.body.shortTitle) updateData.shortTitle = req.body.shortTitle;
-    if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups; // ✅
+    if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups; // 
 
     const updated = await Course.findByIdAndUpdate(id, updateData, { new: true });
     if (!updated) return res.status(404).json({ message: "Course not found" });
@@ -186,6 +186,31 @@ exports.deleteModule = async (req, res) => {
     res.status(200).json({ message: "Module deleted", course: hydrated });
   } catch (error) {
     console.error("Error deleting module:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// Update module title
+exports.updateModuleTitle = async (req, res) => {
+  try {
+    const { id } = req.params; // moduleId
+    const { title } = req.body;
+
+    if (!title) return res.status(400).json({ message: "Title is required" });
+
+    const updatedModule = await Module.findByIdAndUpdate(
+      id,
+      { title },
+      { new: true }
+    );
+
+    if (!updatedModule) return res.status(404).json({ message: "Module not found" });
+
+    // Return hydrated course so UI refreshes
+    const hydrated = await hydrateCourse(updatedModule.courseId);
+    res.status(200).json({ message: "Module updated", course: hydrated });
+  } catch (error) {
+    console.error("Error updating module:", error);
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
