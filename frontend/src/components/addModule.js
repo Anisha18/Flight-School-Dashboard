@@ -66,7 +66,7 @@ export default function AddModule({
   }, [visible]);
 
   /**
-   * Cheap, reactive duplicate check against titles we already have.
+   * duplicate check against titles we already have.
    * Normalizes spacing/case to avoid false negatives.
    */
   const titleClash = useMemo(() => {
@@ -184,8 +184,7 @@ export default function AddModule({
         }
       }
 
-      // NOTE: If you later wire actual asset uploads, do it here (after module/lesson creation).
-      // Example: use a signed URL or upload endpoint, attach to the created lesson/module, etc.
+      // NOTE: If you later wire actual asset uploads, should be done here (after module/lesson creation).
 
       onSaved?.(); // Let parent refresh its view
       onClose?.(); // Close the drawer
