@@ -4,6 +4,7 @@ import axios from "axios";
 import "../css/courseInfoEdit.css";
 import SuccessMessage from "./successMessage.js";
 import AddModule from "./addModule";
+import AddLesson from "./addLesson"; 
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -31,6 +32,11 @@ export default function CourseInfoEdit() {
 
   // local drafts created from AddModule popup
   const [draftModules, setDraftModules] = useState([]);
+
+  // NEW: lesson popup + drafts-per-module
+  const [showAddLesson, setShowAddLesson] = useState(false);
+  // { [moduleId]: [{ _id, title, isDraft, file }] }
+  const [draftLessonsByModule, setDraftLessonsByModule] = useState({});
 
   // remember original title to support true "Cancel" for drafts
   const editOriginalTitleRef = useRef("");
@@ -81,7 +87,6 @@ export default function CourseInfoEdit() {
           draftsEffective = draftModules.map((m) =>
             m._id === moduleInEdit ? { ...m, title: editedModuleTitle } : m
           );
-          // reflect in UI (non-blocking)
           setDraftModules(draftsEffective);
         } else {
           await axios.put(`${API_BASE}/api/course/module/${moduleInEdit}`, {
@@ -92,10 +97,10 @@ export default function CourseInfoEdit() {
 
       // Lesson edit: draft or persisted
       if (lessonInEdit) {
-        const inDraft = (draftsEffective || draftModules).some((m) =>
+        const inDraftModule = (draftsEffective || draftModules).some((m) =>
           (m.lessons || []).some((l) => l._id === lessonInEdit)
         );
-        if (inDraft) {
+        if (inDraftModule) {
           draftsEffective = (draftsEffective || draftModules).map((m) => ({
             ...m,
             lessons: (m.lessons || []).map((l) =>
@@ -104,9 +109,25 @@ export default function CourseInfoEdit() {
           }));
           setDraftModules(draftsEffective);
         } else {
-          await axios.put(`${API_BASE}/api/course/lessons/${lessonInEdit}`, {
-            title: editedLessonTitle,
-          });
+          // check if lessonInEdit is in draftLessonsByModule
+          const isInDraftMap = Object.values(draftLessonsByModule).some((arr) =>
+            (arr || []).some((l) => l._id === lessonInEdit)
+          );
+          if (isInDraftMap) {
+            setDraftLessonsByModule((prev) => {
+              const next = { ...prev };
+              for (const k of Object.keys(next)) {
+                next[k] = next[k].map((l) =>
+                  l._id === lessonInEdit ? { ...l, title: editedLessonTitle } : l
+                );
+              }
+              return next;
+            });
+          } else {
+            await axios.put(`${API_BASE}/api/course/lessons/${lessonInEdit}`, {
+              title: editedLessonTitle,
+            });
+          }
         }
       }
 
@@ -124,13 +145,39 @@ export default function CourseInfoEdit() {
         const created = (latest?.modules || []).find(
           (m) => String(m.title).trim().toLowerCase() === d.title.trim().toLowerCase()
         );
-        if (created && d.lessons?.length) {
-          const first = d.lessons[0];
-          if (first?.title?.trim()) {
-            await axios.post(
-              `${API_BASE}/api/course/modules/${created._id}/lessons`,
-              { title: first.title.trim() }
-            );
+        if (created) {
+          // optional first lesson from module popup
+          if (d.lessons?.length) {
+            const first = d.lessons[0];
+            if (first?.title?.trim()) {
+              await axios.post(
+                `${API_BASE}/api/course/modules/${created._id}/lessons`,
+                { title: first.title.trim() }
+              );
+            }
+          }
+          // extra draft lessons staged via AddLesson (keyed by draft module id)
+          const extraDrafts = draftLessonsByModule[d._id] || [];
+          for (const l of extraDrafts) {
+            if (l.title?.trim()) {
+              await axios.post(
+                `${API_BASE}/api/course/modules/${created._id}/lessons`,
+                { title: l.title.trim() }
+              );
+            }
+          }
+        }
+      }
+
+      // Persist draft lessons for existing (persisted) modules
+      for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
+        const belongsToDraftModule = (draftsEffective || draftModules).some((m) => m._id === modId);
+        if (belongsToDraftModule) continue; // handled above
+        for (const l of drafts) {
+          if (l.title?.trim()) {
+            await axios.post(`${API_BASE}/api/course/modules/${modId}/lessons`, {
+              title: l.title.trim(),
+            });
           }
         }
       }
@@ -138,6 +185,7 @@ export default function CourseInfoEdit() {
       // Rehydrate & clear draft state
       await fetchCourse();
       setDraftModules([]);
+      setDraftLessonsByModule({});
 
       setPendingDeleteModules([]);
       setModuleInEdit(null);
@@ -173,7 +221,12 @@ export default function CourseInfoEdit() {
 
   // --- Module interactions ---
   const handleModuleClick = (module) => {
-    setSelectedModule(module);
+    // Merge in any draft lessons for this module for the detail view
+    const drafts = draftLessonsByModule[module._id] || [];
+    setSelectedModule({
+      ...module,
+      lessons: [...(module.lessons || []), ...drafts],
+    });
     setModuleInEdit(null);
   };
 
@@ -211,35 +264,9 @@ export default function CourseInfoEdit() {
   };
 
   // --- Lesson interactions ---
-  const handleAddLesson = async () => {
+  const handleAddLesson = () => {
     if (!selectedModule) return;
-    const title = prompt("Enter new lesson title:");
-    if (!title) return;
-    try {
-      if (selectedModule.isDraft) {
-        const dlId = `draftL-${Date.now()}`;
-        setDraftModules((prev) =>
-          prev.map((m) =>
-            m._id === selectedModule._id
-              ? { ...m, lessons: [...(m.lessons || []), { _id: dlId, title }] }
-              : m
-          )
-        );
-        setSelectedModule((prev) =>
-          prev?._id === selectedModule._id
-            ? { ...prev, lessons: [...(prev.lessons || []), { _id: dlId, title }] }
-            : prev
-        );
-      } else {
-        await axios.post(
-          `${API_BASE}/api/course/modules/${selectedModule._id}/lessons`,
-          { title }
-        );
-        fetchCourse();
-      }
-    } catch (err) {
-      console.error("Error adding lesson:", err);
-    }
+    setShowAddLesson(true);
   };
 
   const handleLessonEditClick = (e, lesson) => {
@@ -295,6 +322,11 @@ export default function CourseInfoEdit() {
                     setDraftModules((prev) =>
                       prev.filter((m) => m._id !== selectedModule._id)
                     );
+                    setDraftLessonsByModule((prev) => {
+                      const next = { ...prev };
+                      delete next[selectedModule._id];
+                      return next;
+                    });
                   } else {
                     setPendingDeleteModules((prev) => [
                       ...prev,
@@ -306,6 +338,11 @@ export default function CourseInfoEdit() {
                         (m) => m._id !== selectedModule._id
                       ),
                     }));
+                    setDraftLessonsByModule((prev) => {
+                      const next = { ...prev };
+                      delete next[selectedModule._id];
+                      return next;
+                    });
                   }
                   setSelectedModule(null);
                   setShowDeleteModuleConfirm(false);
@@ -422,7 +459,10 @@ export default function CourseInfoEdit() {
                         ) : (
                           <>
                             <div className="lesson-content-cie">
-                              <h3 className="lesson-title-cie">{lesson.title}</h3>
+                              <h3 className="lesson-title-cie">
+                                  {lesson.title}
+                                  {lesson.isDraft && <span className="module-draft-badge">Draft</span>}
+                              </h3>
                             </div>
                             <button
                               className="edit-btn-cie"
@@ -536,13 +576,41 @@ export default function CourseInfoEdit() {
             isDraft: true,
             title,
             lessons: lessonTitle
-              ? [{ _id: `draftL-${ts}`, title: lessonTitle }]
+              ? [{ _id: `draftL-${ts}`, title: lessonTitle, isDraft: true}]
               : [],
             file,
           };
           setDraftModules((prev) => [...prev, draft]);
           setShowAddModule(false);
           setSuccessMsg({ show: true, text: "Module added (draft)" });
+        }}
+      />
+
+      {/* Lesson popup */}
+      <AddLesson
+        visible={showAddLesson}
+        existingTitles={[
+          ...(selectedModule?.lessons || []).map((l) => l.title),
+          ...((draftLessonsByModule[selectedModule?._id] || []).map((l) => l.title)),
+        ]}
+        onClose={() => setShowAddLesson(false)}
+        onAddDraft={({ title, file }) => {
+          if (!selectedModule) return;
+          const draftId = `draftL-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          setDraftLessonsByModule((prev) => ({
+            ...prev,
+            [selectedModule._id]: [
+              ...(prev[selectedModule._id] || []),
+              { _id: draftId, title, isDraft: true, file },
+            ],
+          }));
+          setSelectedModule((prev) =>
+            prev
+              ? { ...prev, lessons: [...(prev.lessons || []), { _id: draftId, title, isDraft: true }] }
+              : prev
+          );
+          setShowAddLesson(false);
+          setSuccessMsg({ show: true, text: "Lesson added (draft)" });
         }}
       />
     </div>
