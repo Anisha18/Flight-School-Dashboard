@@ -71,6 +71,7 @@ export default function AddModule({
     const v = validateFile(f);
     if (!v.ok) {
       setErrors((prev) => ({ ...prev, file: v.message }));
+      setServerErr(v.message);
       setFile(null);
     } else {
       setErrors((prev) => {
@@ -78,6 +79,7 @@ export default function AddModule({
         delete p.file;
         return p;
       });
+      if (serverErr) setServerErr("");
       setFile(f);
     }
   };
@@ -88,6 +90,7 @@ export default function AddModule({
     const v = validateFile(f);
     if (!v.ok) {
       setErrors((prev) => ({ ...prev, file: v.message }));
+      setServerErr(v.message);
       setFile(null);
     } else {
       setErrors((prev) => {
@@ -95,20 +98,34 @@ export default function AddModule({
         delete p.file;
         return p;
       });
+      if (serverErr) setServerErr("");
       setFile(f);
     }
   };
 
   const validate = () => {
     const e = {};
-    if (!moduleTitle.trim()) e.moduleTitle = "Module title is required.";
-    else if (titleClash)
-      e.moduleTitle = "That module name already exists in this course.";
+    const name = moduleTitle.trim();
+    let banner = "";
+
+    if (!name) {
+      e.moduleTitle = "Module title is required.";
+      banner = "Module title is required.";
+    } else if (titleClash) {
+      e.moduleTitle = "A module with this title already exists in this course.";
+      banner = "A module with this title already exists in this course.";
+    }
+
     if (file) {
       const v = validateFile(file);
-      if (!v.ok) e.file = v.message;
+      if (!v.ok) {
+        e.file = v.message;
+        if (!banner) banner = v.message;
+      }
     }
+
     setErrors(e);
+    setServerErr(banner);
     return Object.keys(e).length === 0;
   };
 
@@ -159,9 +176,6 @@ export default function AddModule({
               if (serverErr) setServerErr("");
             }}
           />
-          {errors.moduleTitle && (
-            <div className="amodal-error">{errors.moduleTitle}</div>
-          )}
 
           <div className="amodal-field-gap" />
 
@@ -196,21 +210,7 @@ export default function AddModule({
               />
             </div>
 
-            {errors.file && <div className="amodal-error">{errors.file}</div>}
-
-            {file && (
-              <div className="amodal-filechip">
-                <span className="amodal-filechip-name">{file.name}</span>
-                <button
-                  type="button"
-                  className="amodal-filechip-x"
-                  onClick={() => setFile(null)}
-                  aria-label="Remove file"
-                >
-                  ×
-                </button>
-              </div>
-            )}
+            {/* no inline file error */}
           </div>
         </div>
 
