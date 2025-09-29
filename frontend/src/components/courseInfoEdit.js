@@ -19,6 +19,8 @@ export default function CourseInfoEdit() {
   const [moduleInEdit, setModuleInEdit] = useState(null); // module being edited
   const [editedModuleTitle, setEditedModuleTitle] = useState(""); // temp title
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
+  const [showDeleteModuleConfirm, setShowDeleteModuleConfirm] = useState(false);
+  const [pendingDeleteModules, setPendingDeleteModules] = useState([]);
 
   // ---- Fetch course + groups on mount ----
   useEffect(() => {
@@ -52,6 +54,11 @@ export default function CourseInfoEdit() {
   // Update module title in course state
   const handleSaveCourse = async () => {
     try {
+      // Delete modules from DB
+      for (const moduleId of pendingDeleteModules) {
+        await axios.delete(`${API_BASE}/api/course/modules/${moduleId}`);
+      }
+
       // Update module if editing
       if (moduleInEdit) {
         await axios.put(`${API_BASE}/api/course/module/${moduleInEdit}`, {
@@ -76,6 +83,7 @@ export default function CourseInfoEdit() {
         modules: updatedModules,
       }));
 
+      setPendingDeleteModules([]); // clear queue
       setModuleInEdit(null); // exit edit mode
       setEditedModuleTitle("");
       setSuccessMsg({ show: true, text: "Course saved successfully" });
@@ -133,6 +141,7 @@ export default function CourseInfoEdit() {
       await axios.delete(`${API_BASE}/api/course/modules/${selectedModule._id}`);
       setSelectedModule(null);
       fetchCourse();
+      setSuccessMsg({ show: true, text: "Module deleted successfully" });
     } catch (err) {
       console.error("Error deleting module:", err);
     }
@@ -166,6 +175,49 @@ export default function CourseInfoEdit() {
         message={successMsg.text}
         onClose={() => setSuccessMsg({ show: false, text: "" })}
       />
+      {showDeleteModuleConfirm && (
+        <div className="confirm-overlay">
+          <div className="confirm-modal">
+            <h3 className="confirm-title">
+              <span className="confirm-icon" aria-hidden>
+                <span className="material-symbols-outlined">warning</span>
+              </span>
+              Confirm Module Deletion?
+            </h3>
+            <p>
+              Are you sure you want to delete module{" "}
+              <strong>{selectedModule?.title}</strong> and all its lessons?
+            </p>
+            <div className="confirm-buttons">
+              <button
+                className="btn cancel-btn"
+                onClick={() => setShowDeleteModuleConfirm(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn confirm-btn"
+                onClick={() => {
+                  if (!selectedModule) return;
+                  // Mark this module for deletion
+                  setPendingDeleteModules((prev) => [...prev, selectedModule._id]);
+
+                  // Remove it visually from course.modules
+                  setCourse((prev) => ({
+                    ...prev,
+                    modules: prev.modules.filter((m) => m._id !== selectedModule._id),
+                  }));
+
+                  setSelectedModule(null);
+                  setShowDeleteModuleConfirm(false);
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Course Title Section */}
       <div className="course-title-section-cie">
         <div className="course-title-header-cie">
@@ -231,7 +283,9 @@ export default function CourseInfoEdit() {
                 readOnly
                 className="course-title-input-cie"
               />
-              <button onClick={handleDeleteModule} className="delete-course-btn-cie">
+              <button onClick={() => setShowDeleteModuleConfirm(true)} 
+                className="delete-course-btn-cie"
+              >
                 Delete Module
               </button>
               <button className="cancel-course-btn-cie" onClick={handleCancelInline}>
