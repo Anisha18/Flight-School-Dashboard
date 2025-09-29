@@ -272,14 +272,28 @@ export default function CourseInfoEdit() {
               >
                 <div className="input-with-edit-cie">
                   {moduleInEdit === module._id ? (
-                    // Editable input
-                    <input
-                      type="text"
-                      value={editedModuleTitle}
-                      onChange={(e) => setEditedModuleTitle(e.target.value)}
-                      className="course-title-input-cie"
-                      onClick={(e) => e.stopPropagation()} // prevent opening lessons while editing
-                    />
+                    <>
+                      {/* Editable input */}
+                      <input
+                        type="text"
+                        value={editedModuleTitle}
+                        onChange={(e) => setEditedModuleTitle(e.target.value)}
+                        className="course-title-input-cie"
+                        onClick={(e) => e.stopPropagation()} // prevent opening lessons while editing
+                      />
+
+                      {/* Cancel (X) button */}
+                      <button
+                        className="cancel-module-btn-cie"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setModuleInEdit(null);
+                          setEditedModuleTitle("");
+                        }}
+                      >
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    </>
                   ) : (
                     <div className="module-content-cie">
                       <h3 className="module-title-cie">{module.title}</h3>
