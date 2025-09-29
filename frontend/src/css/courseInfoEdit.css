@@ -358,3 +358,30 @@
     gap: 8px;
   }
 }
+
+.cancel-module-btn-cie {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: none;
+  color: #666; /* grey by default */
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.cancel-module-btn-cie .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.cancel-module-btn-cie:hover {
+  color: #d32f2f; /* red on hover */
+  transform: translateY(-50%) scale(1.2);
+}
+
