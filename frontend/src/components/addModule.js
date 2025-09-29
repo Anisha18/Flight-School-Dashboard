@@ -1,27 +1,21 @@
 /**
- * AddModule
- * ----------
- * Modal to create a new Module (and optional first Lesson) for a given Course.
+ * AddModule (Draft-only)
+ * ----------------------
+ * Creates a LOCAL draft (no API calls). The parent persists drafts
+ * when "Save Course" is clicked.
  *
- * UX notes:
- * - Validates module title (required + duplicate within course)
- * - Validates file type if a file is picked/dropped (mp4/pdf/pptx only)
- * - Adds the module, then (optionally) creates the first lesson
- * - Clears inline/server errors as users type
- *
- * Data flow:
- * - 'existingTitles' is used client-side to prevent duplicate module names
- * - Backend route '/api/course/:courseId/modules' is expected to append
- *   'order' at the end automatically. 
+ * Props:
+ * - visible
+ * - courseId                (unused here; kept for signature compatibility)
+ * - existingTitles: string[] (to prevent duplicates client-side)
+ * - onClose()
+ * - onAddDraft({ title, lessonTitle, file })
  */
 
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import "../css/addModule.css";
 
-const API_BASE = process.env.REACT_APP_API_BASE;
-
-/** Allowed file types for the drag-and-drop/upload area */
+// Allowed file types
 const ALLOWED_EXT = [".mp4", ".pdf", ".pptx"];
 const ALLOWED_MIME = new Set([
   "video/mp4",
@@ -29,33 +23,22 @@ const ALLOWED_MIME = new Set([
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 
-/**
- * @param {boolean}   visible         Controls mount/visibility of the drawer
- * @param {string}    courseId        MongoDB id of the course we add into
- * @param {string[]}  existingTitles  Existing module titles (for duplicate check)
- * @param {Function}  onClose         Called when the user closes the modal
- * @param {Function}  onSaved         Called after successful save (parent refresh)
- */
 export default function AddModule({
   visible,
-  courseId,
+  courseId, // not used in draft mode
   existingTitles = [],
   onClose,
-  onSaved,
+  onAddDraft,
 }) {
-  // --- Form fields ---
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
   const [file, setFile] = useState(null);
 
-  // --- UI/Validation state ---
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [serverErr, setServerErr] = useState("");
 
-  /**
-   * When modal opens, reset form state so we never carry over previous inputs.
-   */
+  // Reset state when opening
   useEffect(() => {
     if (!visible) return;
     setModuleTitle("");
@@ -65,19 +48,12 @@ export default function AddModule({
     setServerErr("");
   }, [visible]);
 
-  /**
-   * duplicate check against titles we already have.
-   * Normalizes spacing/case to avoid false negatives.
-   */
+  // Duplicate check (case + spacing insensitive)
   const titleClash = useMemo(() => {
     const t = moduleTitle.trim().toLowerCase();
     return t && existingTitles.some((x) => String(x).trim().toLowerCase() === t);
   }, [moduleTitle, existingTitles]);
 
-  /**
-   * Validate a dropped/picked file purely on extension + MIME.
-   * MIME can be an empty string in some browsers—so allow it if extension passes.
-   */
   const validateFile = (f) => {
     if (!f) return { ok: true };
     const name = f.name.toLowerCase();
@@ -88,7 +64,6 @@ export default function AddModule({
     return { ok: true };
   };
 
-  /** Handle drag-and-drop file selection */
   const onDrop = (e) => {
     e.preventDefault();
     const f = e.dataTransfer.files?.[0];
@@ -107,7 +82,6 @@ export default function AddModule({
     }
   };
 
-  /** Handle file picked via the hidden input */
   const onPick = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -125,75 +99,29 @@ export default function AddModule({
     }
   };
 
-  /**
-   * Synchronous client-side validation prior to saving.
-   * - moduleTitle: required + cannot duplicate in same course
-   * - file: optional, but must match allowed types if present
-   */
   const validate = () => {
     const e = {};
     if (!moduleTitle.trim()) e.moduleTitle = "Module title is required.";
     else if (titleClash)
       e.moduleTitle = "That module name already exists in this course.";
-
     if (file) {
       const v = validateFile(file);
       if (!v.ok) e.file = v.message;
     }
-
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  /**
-   * Save handler:
-   * 1) Create Module (server should append order). 
-   * 2) If a Lesson title was provided, fetch the course, locate new module, then create Lesson.
-   * 3) Notify parent to refresh and close drawer.
-   */
-  const handleSave = async () => {
-    if (!validate() || !courseId) return;
-
+  const handleSave = () => {
+    if (!validate()) return;
     setBusy(true);
-    setServerErr("");
-
-    try {
-      // Create module
-      await axios.post(`${API_BASE}/api/course/${courseId}/modules`, {
-        title: moduleTitle.trim(),
-      });
-
-      // Optional: create first lesson
-      if (lessonTitle.trim()) {
-        // Re-fetch course to get the new module id by title
-        const { data: course } = await axios.get(
-          `${API_BASE}/api/course/${courseId}`
-        );
-
-        const mod = (course?.modules || []).find(
-          (m) =>
-            String(m.title).trim().toLowerCase() ===
-            moduleTitle.trim().toLowerCase()
-        );
-
-        if (mod) {
-          await axios.post(
-            `${API_BASE}/api/course/modules/${mod._id}/lessons`,
-            { title: lessonTitle.trim() }
-          );
-        }
-      }
-
-      // NOTE: If you later wire actual asset uploads, should be done here (after module/lesson creation).
-
-      onSaved?.(); // Let parent refresh its view
-      onClose?.(); // Close the drawer
-    } catch (err) {
-      const msg = err?.response?.data?.message || "Failed to create module.";
-      setServerErr(msg);
-    } finally {
-      setBusy(false);
-    }
+    onAddDraft?.({
+      title: moduleTitle.trim(),
+      lessonTitle: lessonTitle.trim() || "",
+      file,
+    });
+    setBusy(false);
+    onClose?.();
   };
 
   if (!visible) return null;
@@ -201,7 +129,6 @@ export default function AddModule({
   return (
     <div className="amodal-backdrop" onClick={onClose}>
       <div className="amodal" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
         <div className="amodal-head">
           <h3>Add Module</h3>
           <button className="amodal-close" aria-label="Close" onClick={onClose}>
@@ -209,14 +136,11 @@ export default function AddModule({
           </button>
         </div>
 
-        {/* Server-side error banner */}
         {serverErr && (
           <div className="amodal-alert amodal-alert-error">{serverErr}</div>
         )}
 
-        {/* Body */}
         <div className="amodal-body">
-          {/* Module title */}
           <label className="amodal-label">Module Title</label>
           <input
             className={`amodal-input ${errors.moduleTitle ? "is-invalid" : ""}`}
@@ -225,8 +149,6 @@ export default function AddModule({
             onChange={(e) => {
               const v = e.target.value;
               setModuleTitle(v);
-
-              // Clear inline + server errors while typing for a smoother UX
               if (errors.moduleTitle) {
                 setErrors((prev) => {
                   const p = { ...prev };
@@ -243,7 +165,6 @@ export default function AddModule({
 
           <div className="amodal-field-gap" />
 
-          {/* Optional first lesson title */}
           <label className="amodal-label">Lesson Title</label>
           <input
             className="amodal-input"
@@ -254,7 +175,6 @@ export default function AddModule({
 
           <div className="amodal-field-gap" />
 
-          {/* Upload area (optional) */}
           <div className="amodal-upload-outer">
             <div
               className={`amodal-upload ${errors.file ? "is-invalid" : ""}`}
@@ -268,8 +188,6 @@ export default function AddModule({
                   Accepted File Type: mp4, pdf, pptx
                 </div>
               </div>
-
-              {/* Transparent input that captures click-to-upload */}
               <input
                 type="file"
                 className="amodal-file-input"
@@ -280,7 +198,6 @@ export default function AddModule({
 
             {errors.file && <div className="amodal-error">{errors.file}</div>}
 
-            {/* Selected file chip */}
             {file && (
               <div className="amodal-filechip">
                 <span className="amodal-filechip-name">{file.name}</span>
@@ -297,7 +214,6 @@ export default function AddModule({
           </div>
         </div>
 
-        {/* Footer actions (equal-width buttons) */}
         <div className="amodal-actions amodal-actions-equal">
           <button className="btn btn-outline amodal-btn-equal" onClick={onClose}>
             Cancel
