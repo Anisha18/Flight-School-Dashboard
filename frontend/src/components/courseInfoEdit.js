@@ -17,10 +17,13 @@ export default function CourseInfoEdit() {
   const [selectedGroups, setSelectedGroups] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
   const [moduleInEdit, setModuleInEdit] = useState(null); // module being edited
-  const [editedModuleTitle, setEditedModuleTitle] = useState(""); // temp title
+  const [editedModuleTitle, setEditedModuleTitle] = useState(""); // temp module title
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [showDeleteModuleConfirm, setShowDeleteModuleConfirm] = useState(false);
   const [pendingDeleteModules, setPendingDeleteModules] = useState([]);
+  const [lessonInEdit, setLessonInEdit] = useState(null); // lesson ID being edited
+  const [editedLessonTitle, setEditedLessonTitle] = useState(""); // temp lesson title
+
 
   // ---- Fetch course + groups on mount ----
   useEffect(() => {
@@ -66,6 +69,13 @@ export default function CourseInfoEdit() {
         });
       }
 
+      // Update lesson if editing
+      if (lessonInEdit) {
+        await axios.put(`${API_BASE}/api/course/lessons/${lessonInEdit}`, {
+          title: editedLessonTitle
+        });
+      }
+
       // Update course itself
       await axios.put(`${API_BASE}/api/course/${id}`, {
         title: courseTitle,
@@ -73,9 +83,19 @@ export default function CourseInfoEdit() {
       });
 
       // Update frontend state
-      const updatedModules = course.modules.map((m) =>
-        m._id === moduleInEdit ? { ...m, title: editedModuleTitle } : m
-      );
+      const updatedModules = course.modules.map((m) => {
+        // Update module title
+        const updatedModule = m._id === moduleInEdit ? { ...m, title: editedModuleTitle } : m;
+
+        // Update lesson title inside modules
+        if (updatedModule.lessons) {
+          updatedModule.lessons = updatedModule.lessons.map((l) =>
+            l._id === lessonInEdit ? { ...l, title: editedLessonTitle } : l
+          );
+        }
+
+        return updatedModule;
+      });
 
       setCourse((prev) => ({
         ...prev,
@@ -83,9 +103,11 @@ export default function CourseInfoEdit() {
         modules: updatedModules,
       }));
 
-      setPendingDeleteModules([]); // clear queue
-      setModuleInEdit(null); // exit edit mode
+      setPendingDeleteModules([]);
+      setModuleInEdit(null);
       setEditedModuleTitle("");
+      setLessonInEdit(null);
+      setEditedLessonTitle("");
       setSuccessMsg({ show: true, text: "Course saved successfully" });
     } catch (err) {
       console.error("Error saving course:", err);
@@ -135,18 +157,6 @@ export default function CourseInfoEdit() {
     setEditedModuleTitle(module.title);
   };
 
-  const handleDeleteModule = async () => {
-    if (!selectedModule) return;
-    try {
-      await axios.delete(`${API_BASE}/api/course/modules/${selectedModule._id}`);
-      setSelectedModule(null);
-      fetchCourse();
-      setSuccessMsg({ show: true, text: "Module deleted successfully" });
-    } catch (err) {
-      console.error("Error deleting module:", err);
-    }
-  };
-
   // ---- Lesson Actions ----
   const handleAddLesson = async () => {
     if (!selectedModule) return;
@@ -158,6 +168,12 @@ export default function CourseInfoEdit() {
     } catch (err) {
       console.error("Error adding lesson:", err);
     }
+  };
+
+  const handleLessonEditClick = (e, lesson) => {
+    e.stopPropagation(); // prevent any parent clicks
+    setLessonInEdit(lesson._id);
+    setEditedLessonTitle(lesson.title);
   };
 
   const handleCancelInline = () => {
@@ -300,12 +316,39 @@ export default function CourseInfoEdit() {
                 {selectedModule.lessons?.map((lesson) => (
                   <div key={lesson._id} className="lesson-item-cie">
                     <div className="input-with-edit-cie">
-                      <div className="lesson-content-cie">
-                        <h3 className="lesson-title-cie">{lesson.title}</h3>
+                      <div className="input-with-edit-cie">
+                        {lessonInEdit === lesson._id ? (
+                          <>
+                            <input
+                              type="text"
+                              value={editedLessonTitle}
+                              onChange={(e) => setEditedLessonTitle(e.target.value)}
+                              className="course-title-input-cie"
+                            />
+                            <button
+                              className="cancel-module-btn-cie"
+                              onClick={() => {
+                                setLessonInEdit(null);
+                                setEditedLessonTitle("");
+                              }}
+                            >
+                              <span className="material-symbols-outlined">close</span>
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <div className="lesson-content-cie">
+                              <h3 className="lesson-title-cie">{lesson.title}</h3>
+                            </div>
+                            <button
+                              className="edit-btn-cie"
+                              onClick={(e) => handleLessonEditClick(e, lesson)}
+                            >
+                              <span className="material-symbols-outlined">edit</span>
+                            </button>
+                          </>
+                        )}
                       </div>
-                      <button className="edit-btn-cie">
-                        <span className="material-symbols-outlined">edit</span>
-                      </button>
                     </div>
                   </div>
                 ))}

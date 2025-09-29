@@ -20,6 +20,7 @@ router.put("/module/:id", courseController.updateModuleTitle); // update module 
 
 // Lessons
 router.post("/modules/:id/lessons", courseController.addLesson); // add lesson to module
-router.delete("/lessons/:id", courseController.deleteLesson);    // delete lesson
+router.delete("/lessons/:id", courseController.deleteLesson); // delete lesson
+router.put("/lessons/:id", courseController.updateLessonTitle); // update lesson title
 
 module.exports = router;

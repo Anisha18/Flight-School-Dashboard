@@ -259,6 +259,33 @@ exports.deleteLesson = async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
+
+// ---- Update lesson title ----
+exports.updateLessonTitle = async (req, res) => {
+  try {
+    const { id } = req.params; // lessonId
+    const { title } = req.body;
+
+    if (!title) return res.status(400).json({ message: "Title is required" });
+
+    const updatedLesson = await Lesson.findByIdAndUpdate(
+      id,
+      { title },
+      { new: true }
+    );
+
+    if (!updatedLesson) return res.status(404).json({ message: "Lesson not found" });
+
+    // Return hydrated course so UI refreshes
+    const hydrated = await hydrateCourse(updatedLesson.moduleId?.courseId);
+    res.status(200).json({ message: "Lesson updated", course: hydrated });
+  } catch (error) {
+    console.error("Error updating lesson:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// ---- Get all courses (list view) ----
 exports.getAllCourses = async (req, res) => {
   try {
     const courses = await Course.find({})
