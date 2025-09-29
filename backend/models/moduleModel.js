@@ -11,4 +11,14 @@ const moduleSchema = new Schema({
   collection: "module",
   timestamps: true
 });
+
+/**
+ * Enforce: title is unique WITHIN a course.
+ * Case-insensitive uniqueness via collation.
+ */
+moduleSchema.index(
+  { courseId: 1, title: 1 },
+  { unique: true, collation: { locale: "en", strength: 2 } }
+);
+
 module.exports = mongoose.model("Module", moduleSchema);
