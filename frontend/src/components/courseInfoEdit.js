@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/courseInfoEdit.css";
@@ -17,17 +17,23 @@ export default function CourseInfoEdit() {
   const [groups, setGroups] = useState([]);
   const [selectedGroups, setSelectedGroups] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
+
+  // inline edit state
   const [moduleInEdit, setModuleInEdit] = useState(null);
   const [editedModuleTitle, setEditedModuleTitle] = useState("");
+  const [lessonInEdit, setLessonInEdit] = useState(null);
+  const [editedLessonTitle, setEditedLessonTitle] = useState("");
+
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [showDeleteModuleConfirm, setShowDeleteModuleConfirm] = useState(false);
   const [pendingDeleteModules, setPendingDeleteModules] = useState([]);
-  const [lessonInEdit, setLessonInEdit] = useState(null);
-  const [editedLessonTitle, setEditedLessonTitle] = useState("");
   const [showAddModule, setShowAddModule] = useState(false);
 
-  // NEW: local drafts created from AddModule popup
+  // local drafts created from AddModule popup
   const [draftModules, setDraftModules] = useState([]);
+
+  // remember original title to support true "Cancel" for drafts
+  const editOriginalTitleRef = useRef("");
 
   useEffect(() => {
     if (id) {
@@ -56,6 +62,7 @@ export default function CourseInfoEdit() {
     }
   };
 
+  // --- Save Course ---
   const handleSaveCourse = async () => {
     try {
       // 1) Delete persisted modules that were queued
@@ -64,15 +71,18 @@ export default function CourseInfoEdit() {
       }
 
       // 2) Apply inline edits (module + lesson)
+      // Build a local snapshot of drafts that includes any unsaved inline edit
+      let draftsEffective = draftModules;
+
       // Module edit: could be draft or persisted
       if (moduleInEdit) {
         const isDraft = draftModules.some((m) => m._id === moduleInEdit);
         if (isDraft) {
-          setDraftModules((prev) =>
-            prev.map((m) =>
-              m._id === moduleInEdit ? { ...m, title: editedModuleTitle } : m
-            )
+          draftsEffective = draftModules.map((m) =>
+            m._id === moduleInEdit ? { ...m, title: editedModuleTitle } : m
           );
+          // reflect in UI (non-blocking)
+          setDraftModules(draftsEffective);
         } else {
           await axios.put(`${API_BASE}/api/course/module/${moduleInEdit}`, {
             title: editedModuleTitle,
@@ -82,18 +92,17 @@ export default function CourseInfoEdit() {
 
       // Lesson edit: draft or persisted
       if (lessonInEdit) {
-        const inDraft = draftModules.some((m) =>
+        const inDraft = (draftsEffective || draftModules).some((m) =>
           (m.lessons || []).some((l) => l._id === lessonInEdit)
         );
         if (inDraft) {
-          setDraftModules((prev) =>
-            prev.map((m) => ({
-              ...m,
-              lessons: (m.lessons || []).map((l) =>
-                l._id === lessonInEdit ? { ...l, title: editedLessonTitle } : l
-              ),
-            }))
-          );
+          draftsEffective = (draftsEffective || draftModules).map((m) => ({
+            ...m,
+            lessons: (m.lessons || []).map((l) =>
+              l._id === lessonInEdit ? { ...l, title: editedLessonTitle } : l
+            ),
+          }));
+          setDraftModules(draftsEffective);
         } else {
           await axios.put(`${API_BASE}/api/course/lessons/${lessonInEdit}`, {
             title: editedLessonTitle,
@@ -108,8 +117,7 @@ export default function CourseInfoEdit() {
       });
 
       // 4) Persist drafts (create module and optional first lesson)
-      for (const d of draftModules) {
-        // Create module
+      for (const d of (draftsEffective || draftModules)) {
         await axios.post(`${API_BASE}/api/course/${id}/modules`, { title: d.title });
         // Fetch to get new module id
         const { data: latest } = await axios.get(`${API_BASE}/api/course/${id}`);
@@ -138,9 +146,11 @@ export default function CourseInfoEdit() {
       setEditedLessonTitle("");
       setSuccessMsg({ show: true, text: "Course saved successfully" });
     } catch (err) {
-      // surface 11000 or other errors in the UI console
       console.error("Error saving course:", err?.response?.data || err);
-      setSuccessMsg({ show: true, text: err?.response?.data?.message || "Failed to save course" });
+      setSuccessMsg({
+        show: true,
+        text: err?.response?.data?.message || "Failed to save course",
+      });
     }
   };
 
@@ -161,6 +171,7 @@ export default function CourseInfoEdit() {
     }
   };
 
+  // --- Module interactions ---
   const handleModuleClick = (module) => {
     setSelectedModule(module);
     setModuleInEdit(null);
@@ -172,8 +183,34 @@ export default function CourseInfoEdit() {
     e.stopPropagation();
     setModuleInEdit(module._id);
     setEditedModuleTitle(module.title);
+    editOriginalTitleRef.current = module.title; // remember original for cancel
   };
 
+  // Commit the edit of a draft (used on Blur or Enter)
+  const commitDraftTitle = (moduleId) => {
+    const next = editedModuleTitle.trim();
+    if (!next) return; // ignore empty
+    setDraftModules((prev) =>
+      prev.map((m) => (m._id === moduleId ? { ...m, title: next } : m))
+    );
+    // if detail view is open for this draft, mirror it
+    setSelectedModule((prev) =>
+      prev?._id === moduleId ? { ...prev, title: next } : prev
+    );
+    setModuleInEdit(null);
+  };
+
+  const cancelDraftEdit = (moduleId) => {
+    // revert to original title for drafts
+    const original = editOriginalTitleRef.current;
+    setDraftModules((prev) =>
+      prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
+    );
+    setModuleInEdit(null);
+    setEditedModuleTitle("");
+  };
+
+  // --- Lesson interactions ---
   const handleAddLesson = async () => {
     if (!selectedModule) return;
     const title = prompt("Enter new lesson title:");
@@ -217,8 +254,8 @@ export default function CourseInfoEdit() {
     setSelectedGroups((course?.accessGroups || []).map((g) => g._id));
   };
 
-  // Combine drafts + persisted for display
-  const allModules = [...draftModules, ...(course?.modules || [])];
+  // Persisted first, drafts at the end
+  const allModules = [...(course?.modules || []), ...draftModules];
 
   if (!course) return <div>Loading course...</div>;
 
@@ -422,13 +459,35 @@ export default function CourseInfoEdit() {
                         onChange={(e) => setEditedModuleTitle(e.target.value)}
                         className="course-title-input-cie"
                         onClick={(e) => e.stopPropagation()}
+                        onBlur={() => {
+                          if (module.isDraft) commitDraftTitle(module._id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && module.isDraft) {
+                            e.preventDefault();
+                            commitDraftTitle(module._id);
+                          }
+                          if (e.key === "Escape") {
+                            e.preventDefault();
+                            if (module.isDraft) cancelDraftEdit(module._id);
+                            else {
+                              setModuleInEdit(null);
+                              setEditedModuleTitle("");
+                            }
+                          }
+                        }}
                       />
                       <button
                         className="cancel-module-btn-cie"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setModuleInEdit(null);
-                          setEditedModuleTitle("");
+                          if (module.isDraft) {
+                            // true cancel for drafts: revert to original title
+                            cancelDraftEdit(module._id);
+                          } else {
+                            setModuleInEdit(null);
+                            setEditedModuleTitle("");
+                          }
                         }}
                       >
                         <span className="material-symbols-outlined">close</span>
