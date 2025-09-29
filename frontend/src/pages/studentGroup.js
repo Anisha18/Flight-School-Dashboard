@@ -4,9 +4,9 @@ import { useNavigate } from "react-router-dom";
 import "../css/studentGroup.css";
 import StudentGroupListTable from "../components/studentGroupListTable";
 import axios from "axios";
-import AddGroup from "../components/AddGroup";
+import AddGroup from "../components/addGroup";
 import Toast from "../components/Toast";
-import AddStudentToGroup from "../components/AddStudentToGroup";
+import AddStudentToGroup from "../components/addStudentToGroup";
 import SuccessMessage from "../components/successMessage.js";
 
 const IconBack = () => (

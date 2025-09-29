@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import "../css/studentDashboard.css";
 import StudentListTable from "../components/studentListTable";
 import StudentToolBar from "../components/studentToolBar";
-import AddStudent from "../components/AddStudent";
+import AddStudent from "../components/addStudent";
 import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
