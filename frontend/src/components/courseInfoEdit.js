@@ -20,8 +20,6 @@ export default function CourseInfoEdit() {
   const [selectedModule, setSelectedModule] = useState(null);
 
   // inline edit state
-  const [moduleInEdit, setModuleInEdit] = useState(null);
-  const [editedModuleTitle, setEditedModuleTitle] = useState("");
   const [modulesInEdit, setModulesInEdit] = useState({});
   const [lessonsInEdit, setLessonsInEdit] = useState({});
 
@@ -82,16 +80,18 @@ export default function CourseInfoEdit() {
       let draftsEffective = draftModules;
 
       // Module edit: could be draft or persisted
-      if (moduleInEdit) {
-        const isDraft = draftModules.some((m) => m._id === moduleInEdit);
+      for (const [moduleId, newTitle] of Object.entries(modulesInEdit)) {
+        const trimmedTitle = newTitle.trim();
+        if (!trimmedTitle) continue;
+
+        const isDraft = draftModules.some((m) => m._id === moduleId);
         if (isDraft) {
-          draftsEffective = draftModules.map((m) =>
-            m._id === moduleInEdit ? { ...m, title: editedModuleTitle } : m
+          setDraftModules((prev) =>
+            prev.map((m) => (m._id === moduleId ? { ...m, title: trimmedTitle } : m))
           );
-          setDraftModules(draftsEffective);
         } else {
-          await axios.put(`${API_BASE}/api/course/module/${moduleInEdit}`, {
-            title: editedModuleTitle,
+          await axios.put(`${API_BASE}/api/course/module/${moduleId}`, {
+            title: trimmedTitle,
           });
         }
       }
@@ -193,8 +193,7 @@ export default function CourseInfoEdit() {
       setDraftLessonsByModule({});
 
       setPendingDeleteModules([]);
-      setModuleInEdit(null);
-      setEditedModuleTitle("");
+      setModulesInEdit({});
       setLessonsInEdit({});
       lessonEditOriginalTitleRef.current = {};
 
@@ -243,50 +242,51 @@ export default function CourseInfoEdit() {
       ...module,
       lessons: [...(module.lessons || []), ...drafts],
     });
-    setModuleInEdit(null);
     setModulesInEdit({}); // <-- Clear any module inline edits
   };
 
   const handleAddModule = () => setShowAddModule(true);
 
-  const handleModuleEditClick = (e, module) => {
-    e.stopPropagation();
-    setModuleInEdit(module._id);
-    setEditedModuleTitle(module.title);
-    editOriginalTitleRef.current = module.title; // remember original for cancel
-  };
-
   // Commit the edit of a draft module (used on Blur or Enter)
   const commitModuleTitle = (moduleId, isDraft) => {
-    const nextTitle = modulesInEdit[moduleId]?.trim();
-    if (!nextTitle) return;
+    const newTitle = (modulesInEdit[moduleId] || "").trim();
+    if (!newTitle) {
+      cancelModuleEdit(moduleId, isDraft);
+      return;
+    }
 
     if (isDraft) {
       setDraftModules((prev) =>
-        prev.map((m) => (m._id === moduleId ? { ...m, title: nextTitle } : m))
+        prev.map((m) => (m._id === moduleId ? { ...m, title: newTitle } : m))
       );
     } else {
-      setModulesInEdit((prev) => ({ ...prev, [moduleId]: nextTitle }));
-      // update local course.modules view
+      axios.put(`${API_BASE}/api/course/module/${moduleId}`, { title: newTitle });
       setCourse((prev) => ({
         ...prev,
         modules: (prev.modules || []).map((m) =>
-          m._id === moduleId ? { ...m, title: nextTitle } : m
+          m._id === moduleId ? { ...m, title: newTitle } : m
         ),
       }));
     }
+
+    setModulesInEdit((prev) => {
+      const next = { ...prev };
+      delete next[moduleId];
+      return next;
+    });
   };
 
   const cancelModuleEdit = (moduleId, isDraft) => {
     const original = isDraft
       ? draftModules.find((m) => m._id === moduleId)?.title
-      : course?.modules.find((m) => m._id === moduleId)?.title;
+      : editOriginalTitleRef.current[moduleId] || course?.modules.find((m) => m._id === moduleId)?.title;
 
     if (isDraft) {
       setDraftModules((prev) =>
         prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
       );
     }
+
     setModulesInEdit((prev) => {
       const next = { ...prev };
       delete next[moduleId];
@@ -650,29 +650,26 @@ export default function CourseInfoEdit() {
         ) : (
           <div className="modules-list-cie">
             {allModules.map((module) => {
-              const isEditing = modulesInEdit[module._id] !== undefined || moduleInEdit === module._id;
-              const editTitle = modulesInEdit[module._id] ?? module.title;
+              const isEditing = modulesInEdit[module._id] !== undefined;
 
               return (
                 <div
                   key={module._id}
                   className="module-item-cie"
-                  onClick={() => handleModuleClick(module)}
+                  onClick={() => {
+                    if (!isEditing) handleModuleClick(module);
+                  }}
                 >
                   <div className="input-with-edit-cie">
                     {isEditing ? (
                       <>
                         <input
                           type="text"
-                          value={editTitle}
+                          value={modulesInEdit[module._id]}
                           onChange={(e) =>
-                            setModulesInEdit((prev) => ({
-                              ...prev,
-                              [module._id]: e.target.value,
-                            }))
+                            setModulesInEdit((prev) => ({ ...prev, [module._id]: e.target.value }))
                           }
                           className="course-title-input-cie"
-                          onClick={(e) => e.stopPropagation()}
                           onBlur={() => commitModuleTitle(module._id, module.isDraft)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
@@ -684,6 +681,7 @@ export default function CourseInfoEdit() {
                               cancelModuleEdit(module._id, module.isDraft);
                             }
                           }}
+                          onClick={(e) => e.stopPropagation()} // <-- important
                         />
                         <button
                           className="cancel-module-btn-cie"
@@ -701,20 +699,17 @@ export default function CourseInfoEdit() {
                           {module.title}
                           {module.isDraft && <span className="module-draft-badge">Draft</span>}
                         </h3>
+                        <button
+                          className="edit-btn-cie"
+                          onClick={(e) => {
+                            e.stopPropagation(); // <-- prevent module click
+                            setModulesInEdit((prev) => ({ ...prev, [module._id]: module.title }));
+                          }}
+                          disabled={selectedModule?._id === module._id}
+                        >
+                          <span className="material-symbols-outlined">edit</span>
+                        </button>
                       </div>
-                    )}
-
-                    {!isEditing && (
-                      <button
-                        className="edit-btn-cie"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setModulesInEdit((prev) => ({ ...prev, [module._id]: module.title }));
-                        }}
-                        disabled={selectedModule?._id === module._id}
-                      >
-                        <span className="material-symbols-outlined">edit</span>
-                      </button>
                     )}
                   </div>
                 </div>
