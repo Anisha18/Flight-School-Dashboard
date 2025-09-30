@@ -22,8 +22,8 @@ export default function CourseInfoEdit() {
   // inline edit state
   const [moduleInEdit, setModuleInEdit] = useState(null);
   const [editedModuleTitle, setEditedModuleTitle] = useState("");
-  const [lessonInEdit, setLessonInEdit] = useState(null);
-  const [editedLessonTitle, setEditedLessonTitle] = useState("");
+  const [modulesInEdit, setModulesInEdit] = useState({});
+  const [lessonsInEdit, setLessonsInEdit] = useState({});
 
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [showDeleteModuleConfirm, setShowDeleteModuleConfirm] = useState(false);
@@ -55,6 +55,7 @@ export default function CourseInfoEdit() {
       setCourse(res.data);
       setCourseTitle(res.data.title || "");
       setSelectedGroups((res.data.accessGroups || []).map((g) => g._id));
+      return res.data;
     } catch (err) {
       console.error("Error fetching course:", err);
     }
@@ -96,35 +97,40 @@ export default function CourseInfoEdit() {
       }
 
       // Lesson edit: draft or persisted
-      if (lessonInEdit) {
-        const inDraftModule = (draftsEffective || draftModules).some((m) =>
-          (m.lessons || []).some((l) => l._id === lessonInEdit)
+      for (const [lessonId, newTitle] of Object.entries(lessonsInEdit)) {
+        const trimmed = newTitle.trim();
+        if (!trimmed) continue;
+
+        const isInDraftModule = (draftModules || []).some((m) =>
+          (m.lessons || []).some((l) => l._id === lessonId)
         );
-        if (inDraftModule) {
-          draftsEffective = (draftsEffective || draftModules).map((m) => ({
-            ...m,
-            lessons: (m.lessons || []).map((l) =>
-              l._id === lessonInEdit ? { ...l, title: editedLessonTitle } : l
-            ),
-          }));
-          setDraftModules(draftsEffective);
+
+        if (isInDraftModule) {
+          setDraftModules((prev) =>
+            prev.map((m) => ({
+              ...m,
+              lessons: (m.lessons || []).map((l) =>
+                l._id === lessonId ? { ...l, title: trimmed } : l
+              ),
+            }))
+          );
         } else {
           const isInDraftMap = Object.values(draftLessonsByModule).some((arr) =>
-            (arr || []).some((l) => l._id === lessonInEdit)
+            (arr || []).some((l) => l._id === lessonId)
           );
           if (isInDraftMap) {
             setDraftLessonsByModule((prev) => {
               const next = { ...prev };
               for (const k of Object.keys(next)) {
                 next[k] = next[k].map((l) =>
-                  l._id === lessonInEdit ? { ...l, title: editedLessonTitle } : l
+                  l._id === lessonId ? { ...l, title: trimmed } : l
                 );
               }
               return next;
             });
           } else {
-            await axios.put(`${API_BASE}/api/course/lessons/${lessonInEdit}`, {
-              title: editedLessonTitle,
+            await axios.put(`${API_BASE}/api/course/lessons/${lessonId}`, {
+              title: trimmed,
             });
           }
         }
@@ -182,15 +188,26 @@ export default function CourseInfoEdit() {
       }
 
       // Rehydrate & clear draft state
-      await fetchCourse();
+      const latestCourse = await fetchCourse(); // <-- make fetchCourse return the course object
       setDraftModules([]);
       setDraftLessonsByModule({});
 
       setPendingDeleteModules([]);
       setModuleInEdit(null);
       setEditedModuleTitle("");
-      setLessonInEdit(null);
-      setEditedLessonTitle("");
+      setLessonsInEdit({});
+      lessonEditOriginalTitleRef.current = {};
+
+      // rebind selectedModule if it was open
+      if (selectedModule?._id) {
+        const refreshed = latestCourse.modules.find(m => m._id === selectedModule._id);
+        if (refreshed) {
+          setSelectedModule(refreshed);
+        } else {
+          setSelectedModule(null);
+        }
+      }
+
       setSuccessMsg({ show: true, text: "Course saved successfully" });
     } catch (err) {
       console.error("Error saving course:", err?.response?.data || err);
@@ -227,6 +244,7 @@ export default function CourseInfoEdit() {
       lessons: [...(module.lessons || []), ...drafts],
     });
     setModuleInEdit(null);
+    setModulesInEdit({}); // <-- Clear any module inline edits
   };
 
   const handleAddModule = () => setShowAddModule(true);
@@ -239,26 +257,41 @@ export default function CourseInfoEdit() {
   };
 
   // Commit the edit of a draft module (used on Blur or Enter)
-  const commitDraftTitle = (moduleId) => {
-    const next = editedModuleTitle.trim();
-    if (!next) return; // ignore empty
-    setDraftModules((prev) =>
-      prev.map((m) => (m._id === moduleId ? { ...m, title: next } : m))
-    );
-    // mirror detail view if open
-    setSelectedModule((prev) =>
-      prev?._id === moduleId ? { ...prev, title: next } : prev
-    );
-    setModuleInEdit(null);
+  const commitModuleTitle = (moduleId, isDraft) => {
+    const nextTitle = modulesInEdit[moduleId]?.trim();
+    if (!nextTitle) return;
+
+    if (isDraft) {
+      setDraftModules((prev) =>
+        prev.map((m) => (m._id === moduleId ? { ...m, title: nextTitle } : m))
+      );
+    } else {
+      setModulesInEdit((prev) => ({ ...prev, [moduleId]: nextTitle }));
+      // update local course.modules view
+      setCourse((prev) => ({
+        ...prev,
+        modules: (prev.modules || []).map((m) =>
+          m._id === moduleId ? { ...m, title: nextTitle } : m
+        ),
+      }));
+    }
   };
 
-  const cancelDraftEdit = (moduleId) => {
-    const original = editOriginalTitleRef.current;
-    setDraftModules((prev) =>
-      prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
-    );
-    setModuleInEdit(null);
-    setEditedModuleTitle("");
+  const cancelModuleEdit = (moduleId, isDraft) => {
+    const original = isDraft
+      ? draftModules.find((m) => m._id === moduleId)?.title
+      : course?.modules.find((m) => m._id === moduleId)?.title;
+
+    if (isDraft) {
+      setDraftModules((prev) =>
+        prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
+      );
+    }
+    setModulesInEdit((prev) => {
+      const next = { ...prev };
+      delete next[moduleId];
+      return next;
+    });
   };
 
   // --- Lesson interactions ---
@@ -269,104 +302,113 @@ export default function CourseInfoEdit() {
 
   const handleLessonEditClick = (e, lesson) => {
     e.stopPropagation();
-    setLessonInEdit(lesson._id);
-    setEditedLessonTitle(lesson.title);
-    // remember original per-lesson
+    setLessonsInEdit((prev) => ({
+      ...prev,
+      [lesson._id]: lesson.title,
+    }));
     lessonEditOriginalTitleRef.current = {
       ...lessonEditOriginalTitleRef.current,
       [lesson._id]: lesson.title,
     };
   };
 
-  // Commit edit for DRAFT lessons only (used on Blur or Enter)
-  const commitDraftLessonTitle = (lessonId) => {
-    const next = editedLessonTitle.trim();
-    if (!next || !selectedModule) {
-      setLessonInEdit(null);
+  // Commit edit (persisted or draft)
+  const commitLessonTitle = (lessonId, isDraft) => {
+    const newTitle = (lessonsInEdit[lessonId] || "").trim();
+    if (!newTitle) {
+      cancelLessonEdit(lessonId, isDraft);
       return;
     }
 
-    // 1) If lesson lives inside a draft module's built-in lessons (e.g., the first from AddModule)
-    setDraftModules((prev) =>
-      prev.map((m) =>
-        m._id === selectedModule._id
-          ? {
-              ...m,
-              lessons: (m.lessons || []).map((l) =>
-                l._id === lessonId ? { ...l, title: next } : l
-              ),
-            }
-          : m
-      )
-    );
+    if (isDraft) {
+      // update draft modules and draftLessonsByModule
+      setDraftModules((prev) =>
+        prev.map((m) => ({
+          ...m,
+          lessons: (m.lessons || []).map((l) =>
+            l._id === lessonId ? { ...l, title: newTitle } : l
+          ),
+        }))
+      );
 
-    // 2) If lesson lives in the draft lessons map (for either draft or persisted module)
-    setDraftLessonsByModule((prev) => {
-      const list = prev[selectedModule._id] || [];
-      const existsInMap = list.some((l) => l._id === lessonId);
-      if (!existsInMap) return prev;
-      return {
-        ...prev,
-        [selectedModule._id]: list.map((l) =>
-          l._id === lessonId ? { ...l, title: next } : l
-        ),
-      };
-    });
+      setDraftLessonsByModule((prev) => {
+        const next = { ...prev };
+        for (const k of Object.keys(next)) {
+          next[k] = next[k].map((l) =>
+            l._id === lessonId ? { ...l, title: newTitle } : l
+          );
+        }
+        return next;
+      });
+    } else {
+      // persisted lesson update
+      axios.put(`${API_BASE}/api/course/lessons/${lessonId}`, {
+        title: newTitle,
+      });
+    }
 
-    // 3) Mirror the detail view
+    // <-- Add this: update course.modules state locally
+    setCourse(prevCourse => ({
+      ...prevCourse,
+      modules: (prevCourse.modules || []).map(m => ({
+        ...m,
+        lessons: (m.lessons || []).map(l =>
+          l._id === lessonId ? { ...l, title: newTitle } : l
+        )
+      }))
+    }));
+
+    // update selectedModule view
     setSelectedModule((prev) =>
       prev
         ? {
             ...prev,
             lessons: (prev.lessons || []).map((l) =>
-              l._id === lessonId ? { ...l, title: next } : l
+              l._id === lessonId ? { ...l, title: newTitle } : l
             ),
           }
         : prev
     );
 
-    setLessonInEdit(null);
+    setLessonsInEdit((prev) => {
+      const next = { ...prev };
+      delete next[lessonId];
+      return next;
+    });
   };
 
-  const cancelDraftLessonEdit = (lessonId) => {
-    const original =
-      lessonEditOriginalTitleRef.current &&
-      lessonEditOriginalTitleRef.current[lessonId];
-
-    if (!selectedModule || original == null) {
-      setLessonInEdit(null);
-      setEditedLessonTitle("");
+  const cancelLessonEdit = (lessonId, isDraft) => {
+    const original = lessonEditOriginalTitleRef.current[lessonId];
+    if (!original) {
+      setLessonsInEdit((prev) => {
+        const next = { ...prev };
+        delete next[lessonId];
+        return next;
+      });
       return;
     }
 
-    // revert draftModules
-    setDraftModules((prev) =>
-      prev.map((m) =>
-        m._id === selectedModule._id
-          ? {
-              ...m,
-              lessons: (m.lessons || []).map((l) =>
-                l._id === lessonId ? { ...l, title: original } : l
-              ),
-            }
-          : m
-      )
-    );
+    if (isDraft) {
+      setDraftModules((prev) =>
+        prev.map((m) => ({
+          ...m,
+          lessons: (m.lessons || []).map((l) =>
+            l._id === lessonId ? { ...l, title: original } : l
+          ),
+        }))
+      );
 
-    // revert draftLessonsByModule
-    setDraftLessonsByModule((prev) => {
-      const list = prev[selectedModule._id] || [];
-      const existsInMap = list.some((l) => l._id === lessonId);
-      if (!existsInMap) return prev;
-      return {
-        ...prev,
-        [selectedModule._id]: list.map((l) =>
-          l._id === lessonId ? { ...l, title: original } : l
-        ),
-      };
-    });
+      setDraftLessonsByModule((prev) => {
+        const next = { ...prev };
+        for (const k of Object.keys(next)) {
+          next[k] = next[k].map((l) =>
+            l._id === lessonId ? { ...l, title: original } : l
+          );
+        }
+        return next;
+      });
+    }
 
-    // revert UI
     setSelectedModule((prev) =>
       prev
         ? {
@@ -378,8 +420,11 @@ export default function CourseInfoEdit() {
         : prev
     );
 
-    setLessonInEdit(null);
-    setEditedLessonTitle("");
+    setLessonsInEdit((prev) => {
+      const next = { ...prev };
+      delete next[lessonId];
+      return next;
+    });
   };
 
   const handleCancelInline = () => {
@@ -545,42 +590,33 @@ export default function CourseInfoEdit() {
                   <div key={lesson._id} className="lesson-item-cie">
                     <div className="input-with-edit-cie">
                       <div className="input-with-edit-cie">
-                        {lessonInEdit === lesson._id ? (
+                        {lessonsInEdit[lesson._id] !== undefined ? (
                           <>
                             <input
                               type="text"
-                              value={editedLessonTitle}
-                              onChange={(e) => setEditedLessonTitle(e.target.value)}
+                              value={lessonsInEdit[lesson._id]}
+                              onChange={(e) =>
+                                setLessonsInEdit((prev) => ({
+                                  ...prev,
+                                  [lesson._id]: e.target.value,
+                                }))
+                              }
                               className="course-title-input-cie"
-                              onBlur={() => {
-                                if (lesson.isDraft) commitDraftLessonTitle(lesson._id);
-                              }}
+                              onBlur={() => commitLessonTitle(lesson._id, lesson.isDraft)}
                               onKeyDown={(e) => {
-                                if (e.key === "Enter" && lesson.isDraft) {
+                                if (e.key === "Enter") {
                                   e.preventDefault();
-                                  commitDraftLessonTitle(lesson._id);
+                                  commitLessonTitle(lesson._id, lesson.isDraft);
                                 }
                                 if (e.key === "Escape") {
                                   e.preventDefault();
-                                  if (lesson.isDraft) {
-                                    cancelDraftLessonEdit(lesson._id);
-                                  } else {
-                                    setLessonInEdit(null);
-                                    setEditedLessonTitle("");
-                                  }
+                                  cancelLessonEdit(lesson._id, lesson.isDraft);
                                 }
                               }}
                             />
                             <button
                               className="cancel-module-btn-cie"
-                              onClick={() => {
-                                if (lesson.isDraft) {
-                                  cancelDraftLessonEdit(lesson._id);
-                                } else {
-                                  setLessonInEdit(null);
-                                  setEditedLessonTitle("");
-                                }
-                              }}
+                              onClick={() => cancelLessonEdit(lesson._id, lesson.isDraft)}
                             >
                               <span className="material-symbols-outlined">close</span>
                             </button>
@@ -590,9 +626,7 @@ export default function CourseInfoEdit() {
                             <div className="lesson-content-cie">
                               <h3 className="lesson-title-cie">
                                 {lesson.title}
-                                {lesson.isDraft && (
-                                  <span className="module-draft-badge">Draft</span>
-                                )}
+                                {lesson.isDraft && <span className="module-draft-badge">Draft</span>}
                               </h3>
                             </div>
                             <button
@@ -615,77 +649,77 @@ export default function CourseInfoEdit() {
           </div>
         ) : (
           <div className="modules-list-cie">
-            {allModules.map((module) => (
-              <div
-                key={module._id}
-                className="module-item-cie"
-                onClick={() => handleModuleClick(module)}
-              >
-                <div className="input-with-edit-cie">
-                  {moduleInEdit === module._id ? (
-                    <>
-                      <input
-                        type="text"
-                        value={editedModuleTitle}
-                        onChange={(e) => setEditedModuleTitle(e.target.value)}
-                        className="course-title-input-cie"
-                        onClick={(e) => e.stopPropagation()}
-                        onBlur={() => {
-                          if (module.isDraft) commitDraftTitle(module._id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && module.isDraft) {
-                            e.preventDefault();
-                            commitDraftTitle(module._id);
+            {allModules.map((module) => {
+              const isEditing = modulesInEdit[module._id] !== undefined || moduleInEdit === module._id;
+              const editTitle = modulesInEdit[module._id] ?? module.title;
+
+              return (
+                <div
+                  key={module._id}
+                  className="module-item-cie"
+                  onClick={() => handleModuleClick(module)}
+                >
+                  <div className="input-with-edit-cie">
+                    {isEditing ? (
+                      <>
+                        <input
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) =>
+                            setModulesInEdit((prev) => ({
+                              ...prev,
+                              [module._id]: e.target.value,
+                            }))
                           }
-                          if (e.key === "Escape") {
-                            e.preventDefault();
-                            if (module.isDraft) cancelDraftEdit(module._id);
-                            else {
-                              setModuleInEdit(null);
-                              setEditedModuleTitle("");
+                          className="course-title-input-cie"
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={() => commitModuleTitle(module._id, module.isDraft)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              commitModuleTitle(module._id, module.isDraft);
                             }
-                          }
-                        }}
-                      />
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              cancelModuleEdit(module._id, module.isDraft);
+                            }
+                          }}
+                        />
+                        <button
+                          className="cancel-module-btn-cie"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            cancelModuleEdit(module._id, module.isDraft);
+                          }}
+                        >
+                          <span className="material-symbols-outlined">close</span>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="module-content-cie">
+                        <h3 className="module-title-cie">
+                          {module.title}
+                          {module.isDraft && <span className="module-draft-badge">Draft</span>}
+                        </h3>
+                      </div>
+                    )}
+
+                    {!isEditing && (
                       <button
-                        className="cancel-module-btn-cie"
+                        className="edit-btn-cie"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (module.isDraft) {
-                            cancelDraftEdit(module._id);
-                          } else {
-                            setModuleInEdit(null);
-                            setEditedModuleTitle("");
-                          }
+                          setModulesInEdit((prev) => ({ ...prev, [module._id]: module.title }));
                         }}
+                        disabled={selectedModule?._id === module._id}
                       >
-                        <span className="material-symbols-outlined">close</span>
+                        <span className="material-symbols-outlined">edit</span>
                       </button>
-                    </>
-                  ) : (
-                    <div className="module-content-cie">
-                      <h3 className="module-title-cie">
-                        {module.title}
-                        {module.isDraft && (
-                          <span className="module-draft-badge">Draft</span>
-                        )}
-                      </h3>
-                    </div>
-                  )}
-
-                  {moduleInEdit !== module._id && (
-                    <button
-                      className="edit-btn-cie"
-                      onClick={(e) => handleModuleEditClick(e, module)}
-                      disabled={selectedModule?._id === module._id}
-                    >
-                      <span className="material-symbols-outlined">edit</span>
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
