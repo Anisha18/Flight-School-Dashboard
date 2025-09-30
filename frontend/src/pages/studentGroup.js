@@ -5,7 +5,7 @@ import "../css/studentGroup.css";
 import StudentGroupListTable from "../components/studentGroupListTable";
 import axios from "axios";
 import AddGroup from "../components/addGroup";
-import Toast from "../components/Toast";
+import Toast from "../components/toast";
 import AddStudentToGroup from "../components/addStudentToGroup";
 import SuccessMessage from "../components/successMessage.js";
 
