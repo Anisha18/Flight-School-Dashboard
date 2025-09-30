@@ -1,0 +1,163 @@
+.amodal-backdrop{
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding-right: 36px;
+  background: rgba(0,0,0,.35);
+  backdrop-filter: blur(2px);
+}
+
+/* === Drawer panel === */
+.amodal{
+  width: 440px;
+  max-width: 92vw;
+  background: #fff;
+  border: 2px solid #1271ff;
+  border-radius: 14px;
+  box-shadow: -6px 0 18px rgba(0,0,0,.15);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Header */
+.amodal-head{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px 10px;
+}
+.amodal-head h3{
+  margin: 0;
+  font: 700 24px/1 "Montserrat", sans-serif;
+  color: #0f172a;
+}
+.amodal-close{
+  background: transparent;
+  border: 0;
+  font-size: 28px;
+  line-height: 1;
+  color: #64748b;
+  cursor: pointer;
+}
+
+/* Body */
+.amodal-body{
+  padding: 6px 22px 12px;
+  box-sizing: border-box;
+}
+.amodal-label{
+  display: block;
+  margin: 2px 0 8px;
+  font: 700 18px/1.2 "Montserrat", sans-serif;
+  color: #111827;
+}
+.amodal-input{
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f9fafb;
+  font: 400 16px/1.2 "Montserrat", sans-serif;
+  outline: none;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+}
+.amodal-input:focus{
+  border-color: #1271ff;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(18,113,255,.12);
+}
+.is-invalid{ border-color: #b91c1c !important; }
+
+.amodal-error{
+  margin-top: 4px;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.amodal-field-gap{ height: 12px; }
+
+/* Upload */
+.amodal-upload-outer{ margin: 6px 0 10px; }
+.amodal-upload{
+  position: relative;
+  padding: 18px 14px;
+  border: 2px solid #1271ff;
+  border-radius: 12px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.amodal-upload.is-invalid{ border-color: #b91c1c; }
+
+.amodal-upload-inner{
+  margin: 0 auto;
+  width: min(340px, 100% - 28px);
+  padding: 18px 16px;
+  background: #e5e7eb;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+.amodal-upload-title{ font: 700 18px/1.2 "Montserrat", sans-serif; color: #6b7280; }
+.amodal-upload-sub{ color: #475569; margin-top: 6px; }
+.amodal-upload-hint{ color: #6b7280; margin-top: 8px; font-size: 14px; }
+.amodal-file-input{ position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* File chip */
+.amodal-filechip{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #eef2ff;
+  color: #1e293b;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+.amodal-filechip-name{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amodal-filechip-x{ background: transparent; border: 0; font-size: 18px; line-height: 1; color: #334155; cursor: pointer; }
+
+/* Alert */
+.amodal-alert{
+  margin: 0 22px 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.amodal-alert-error{ background: #fee2e2; color: #991b1b; }
+
+/* Footer & Buttons (equal width) */
+.amodal-actions{
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 22px 18px;
+  box-sizing: border-box;
+}
+.amodal-btn-equal{ min-width: 90px; text-align: center; }
+
+/* Shared button styles */
+.btn{
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: 600 16px/1 "Montserrat", sans-serif;
+  cursor: pointer;
+}
+.btn-primary{ background: #1271ff; color: #fff; }
+.btn-primary:hover{ filter: brightness(0.95); }
+.btn-outline{ background: #fff; color: #111827; border-color: #cbd5e1; }
+.btn-outline:hover{ background: #f8fafc; }
+
+/* Ensure all pieces respect container width */
+.amodal, .amodal-body, .amodal-input,
+.amodal-upload, .amodal-upload-inner,
+.amodal-filechip { box-sizing: border-box; }
+
+

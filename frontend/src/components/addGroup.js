@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import "../css/AddGroup.css";
+import "../css/addGroup.css";
 import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
