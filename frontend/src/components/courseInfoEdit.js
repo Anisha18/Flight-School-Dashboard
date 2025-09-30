@@ -71,114 +71,104 @@ export default function CourseInfoEdit() {
   // --- Save Course ---
   const handleSaveCourse = async () => {
     try {
-      // 1) Delete persisted modules that were queued
-      for (const moduleId of pendingDeleteModules) {
-        await axios.delete(`${API_BASE}/api/course/modules/${moduleId}`);
+      // 1) Delete persisted modules queued for deletion
+      if (pendingDeleteModules.length) {
+        await Promise.all(
+          pendingDeleteModules.map((moduleId) =>
+            axios.delete(`${API_BASE}/api/course/modules/${moduleId}`)
+          )
+        );
       }
 
-      // 2) Apply inline edits (module + lesson)
-      let draftsEffective = draftModules;
+      // 2) Apply inline edits locally
+      // --- Modules ---
+      const updatedDraftModules = draftModules.map((m) => ({
+        ...m,
+        title: modulesInEdit[m._id]?.trim() || m.title,
+        lessons: (m.lessons || []).map((l) => ({
+          ...l,
+          title: lessonsInEdit[l._id]?.trim() || l.title,
+        })),
+      }));
 
-      // Module edit: could be draft or persisted
-      for (const [moduleId, newTitle] of Object.entries(modulesInEdit)) {
-        const trimmedTitle = newTitle.trim();
-        if (!trimmedTitle) continue;
+      const updatedCourseModules = (course?.modules || []).map((m) => ({
+        ...m,
+        title: modulesInEdit[m._id]?.trim() || m.title,
+        lessons: (m.lessons || []).map((l) => ({
+          ...l,
+          title: lessonsInEdit[l._id]?.trim() || l.title,
+        })),
+      }));
 
-        const isDraft = draftModules.some((m) => m._id === moduleId);
-        if (isDraft) {
-          setDraftModules((prev) =>
-            prev.map((m) => (m._id === moduleId ? { ...m, title: trimmedTitle } : m))
-          );
-        } else {
-          await axios.put(`${API_BASE}/api/course/module/${moduleId}`, {
-            title: trimmedTitle,
+      const updatedDraftLessonsByModule = { ...draftLessonsByModule };
+      updatedDraftModules.forEach((m) => {
+        if (updatedDraftLessonsByModule[m._id]) {
+          updatedDraftLessonsByModule[m._id] = updatedDraftLessonsByModule[m._id].map((l) => ({
+            ...l,
+            title: lessonsInEdit[l._id]?.trim() || l.title,
+          }));
+        }
+      });
+
+      // 3) Persist updates for persisted modules
+      for (const m of updatedCourseModules) {
+        await axios.put(`${API_BASE}/api/course/module/${m._id}`, {
+          title: m.title,
+        });
+
+        // Persist lessons
+        for (const l of m.lessons) {
+          await axios.put(`${API_BASE}/api/course/lessons/${l._id}`, {
+            title: l.title,
           });
         }
       }
 
-      // Lesson edit: draft or persisted
-      for (const [lessonId, newTitle] of Object.entries(lessonsInEdit)) {
-        const trimmed = newTitle.trim();
-        if (!trimmed) continue;
-
-        const isInDraftModule = (draftModules || []).some((m) =>
-          (m.lessons || []).some((l) => l._id === lessonId)
-        );
-
-        if (isInDraftModule) {
-          setDraftModules((prev) =>
-            prev.map((m) => ({
-              ...m,
-              lessons: (m.lessons || []).map((l) =>
-                l._id === lessonId ? { ...l, title: trimmed } : l
-              ),
-            }))
-          );
-        } else {
-          const isInDraftMap = Object.values(draftLessonsByModule).some((arr) =>
-            (arr || []).some((l) => l._id === lessonId)
-          );
-          if (isInDraftMap) {
-            setDraftLessonsByModule((prev) => {
-              const next = { ...prev };
-              for (const k of Object.keys(next)) {
-                next[k] = next[k].map((l) =>
-                  l._id === lessonId ? { ...l, title: trimmed } : l
-                );
-              }
-              return next;
-            });
-          } else {
-            await axios.put(`${API_BASE}/api/course/lessons/${lessonId}`, {
-              title: trimmed,
-            });
-          }
-        }
-      }
-
-      // 3) Update course meta
+      // 4) Update course metadata
       await axios.put(`${API_BASE}/api/course/${id}`, {
         title: courseTitle,
         accessGroups: selectedGroups,
       });
 
-      // 4) Persist drafts (create module and optional first lesson)
-      for (const d of (draftsEffective || draftModules)) {
-        await axios.post(`${API_BASE}/api/course/${id}/modules`, { title: d.title });
-        // Fetch to get new module id
-        const { data: latest } = await axios.get(`${API_BASE}/api/course/${id}`);
-        const created = (latest?.modules || []).find(
-          (m) => String(m.title).trim().toLowerCase() === d.title.trim().toLowerCase()
+      // 5) Persist draft modules and their lessons
+      for (const draft of updatedDraftModules) {
+        const { data: latestCourse } = await axios.post(
+          `${API_BASE}/api/course/${id}/modules`,
+          { title: draft.title }
         );
-        if (created) {
-          // optional first lesson from module popup
-          if (d.lessons?.length) {
-            const first = d.lessons[0];
-            if (first?.title?.trim()) {
-              await axios.post(
-                `${API_BASE}/api/course/modules/${created._id}/lessons`,
-                { title: first.title.trim() }
-              );
-            }
+
+        const createdModule = (latestCourse.modules || []).find(
+          (m) => m.title.trim().toLowerCase() === draft.title.trim().toLowerCase()
+        );
+        if (!createdModule) continue;
+
+        // First lesson from module popup
+        if (draft.lessons?.length) {
+          const firstLesson = draft.lessons[0];
+          if (firstLesson.title?.trim()) {
+            await axios.post(
+              `${API_BASE}/api/course/modules/${createdModule._id}/lessons`,
+              { title: firstLesson.title.trim() }
+            );
           }
-          // extra draft lessons staged via AddLesson (keyed by draft module id)
-          const extraDrafts = draftLessonsByModule[d._id] || [];
-          for (const l of extraDrafts) {
-            if (l.title?.trim()) {
-              await axios.post(
-                `${API_BASE}/api/course/modules/${created._id}/lessons`,
-                { title: l.title.trim() }
-              );
-            }
+        }
+
+        // Extra draft lessons
+        const extraLessons = updatedDraftLessonsByModule[draft._id] || [];
+        for (const l of extraLessons) {
+          if (l.title?.trim()) {
+            await axios.post(
+              `${API_BASE}/api/course/modules/${createdModule._id}/lessons`,
+              { title: l.title.trim() }
+            );
           }
         }
       }
 
-      // Persist draft lessons for existing (persisted) modules
-      for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
-        const belongsToDraftModule = (draftsEffective || draftModules).some((m) => m._id === modId);
-        if (belongsToDraftModule) continue; // handled above
-        for (const l of drafts) {
+      // Draft lessons for existing persisted modules
+      for (const [modId, lessons] of Object.entries(updatedDraftLessonsByModule)) {
+        if (updatedDraftModules.some((m) => m._id === modId)) continue; // already handled
+        for (const l of lessons) {
           if (l.title?.trim()) {
             await axios.post(`${API_BASE}/api/course/modules/${modId}/lessons`, {
               title: l.title.trim(),
@@ -187,24 +177,19 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // Rehydrate & clear draft state
-      const latestCourse = await fetchCourse(); // <-- make fetchCourse return the course object
+      // 6) Refresh course & clear edit states
+      const latestCourse = await fetchCourse();
+
       setDraftModules([]);
       setDraftLessonsByModule({});
-
-      setPendingDeleteModules([]);
       setModulesInEdit({});
       setLessonsInEdit({});
+      setPendingDeleteModules([]);
       lessonEditOriginalTitleRef.current = {};
 
-      // rebind selectedModule if it was open
       if (selectedModule?._id) {
-        const refreshed = latestCourse.modules.find(m => m._id === selectedModule._id);
-        if (refreshed) {
-          setSelectedModule(refreshed);
-        } else {
-          setSelectedModule(null);
-        }
+        const refreshed = latestCourse.modules.find((m) => m._id === selectedModule._id);
+        setSelectedModule(refreshed || null);
       }
 
       setSuccessMsg({ show: true, text: "Course saved successfully" });
@@ -236,18 +221,21 @@ export default function CourseInfoEdit() {
 
   // --- Module interactions ---
   const handleModuleClick = (module) => {
-    // Merge in any draft lessons for this module for the detail view
-    const drafts = draftLessonsByModule[module._id] || [];
-    setSelectedModule({
+    // Merge in inline edits for this module
+    const editedModule = {
       ...module,
-      lessons: [...(module.lessons || []), ...drafts],
-    });
-    setModulesInEdit({}); // <-- Clear any module inline edits
+      title: modulesInEdit[module._id] ?? module.title,
+      lessons: (module.lessons || []).map((l) => ({
+        ...l,
+        title: lessonsInEdit[l._id] ?? l.title,
+      })),
+    };
+    setSelectedModule(editedModule);
   };
 
   const handleAddModule = () => setShowAddModule(true);
 
-  // Commit the edit of a draft module (used on Blur or Enter)
+  // Commit module title (inline edit) locally
   const commitModuleTitle = (moduleId, isDraft) => {
     const newTitle = (modulesInEdit[moduleId] || "").trim();
     if (!newTitle) {
@@ -260,7 +248,7 @@ export default function CourseInfoEdit() {
         prev.map((m) => (m._id === moduleId ? { ...m, title: newTitle } : m))
       );
     } else {
-      axios.put(`${API_BASE}/api/course/module/${moduleId}`, { title: newTitle });
+      // Persisted module – just update locally
       setCourse((prev) => ({
         ...prev,
         modules: (prev.modules || []).map((m) =>
@@ -269,6 +257,7 @@ export default function CourseInfoEdit() {
       }));
     }
 
+    // Remove from edit state
     setModulesInEdit((prev) => {
       const next = { ...prev };
       delete next[moduleId];
@@ -321,7 +310,7 @@ export default function CourseInfoEdit() {
     }
 
     if (isDraft) {
-      // update draft modules and draftLessonsByModule
+      // Update draft modules & draft lessons map
       setDraftModules((prev) =>
         prev.map((m) => ({
           ...m,
@@ -341,24 +330,19 @@ export default function CourseInfoEdit() {
         return next;
       });
     } else {
-      // persisted lesson update
-      axios.put(`${API_BASE}/api/course/lessons/${lessonId}`, {
-        title: newTitle,
-      });
+      // Persisted lesson – just update locally
+      setCourse((prevCourse) => ({
+        ...prevCourse,
+        modules: (prevCourse.modules || []).map((m) => ({
+          ...m,
+          lessons: (m.lessons || []).map((l) =>
+            l._id === lessonId ? { ...l, title: newTitle } : l
+          ),
+        })),
+      }));
     }
 
-    // <-- Add this: update course.modules state locally
-    setCourse(prevCourse => ({
-      ...prevCourse,
-      modules: (prevCourse.modules || []).map(m => ({
-        ...m,
-        lessons: (m.lessons || []).map(l =>
-          l._id === lessonId ? { ...l, title: newTitle } : l
-        )
-      }))
-    }));
-
-    // update selectedModule view
+    // Update selectedModule locally
     setSelectedModule((prev) =>
       prev
         ? {
@@ -370,6 +354,7 @@ export default function CourseInfoEdit() {
         : prev
     );
 
+    // Remove from edit state
     setLessonsInEdit((prev) => {
       const next = { ...prev };
       delete next[lessonId];
