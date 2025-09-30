@@ -7,7 +7,7 @@ import Dashboard from "./pages/dashboard";
 import MediaLibrary from "./pages/mediaLibrary";
 import NewCourseCreate from "./components/newCourseCreate";
 import CourseInfoEdit from "./components/courseInfoEdit";
-import Sidebar from "./components/Sidebar";
+import Sidebar from "./components/sidebar";
 
 function App() {
   return (

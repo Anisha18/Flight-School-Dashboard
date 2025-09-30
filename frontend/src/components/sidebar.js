@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import "../css/Sidebar.css";
+import "../css/sidebar.css";
 import logo from "../assets/AAD_Large_Logo.svg";
 import { NavLink } from "react-router-dom";
 
