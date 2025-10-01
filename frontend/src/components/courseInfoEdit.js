@@ -738,18 +738,40 @@ export default function CourseInfoEdit() {
         onAddDraft={({ title, file }) => {
           if (!selectedModule) return;
           const draftId = `draftL-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          const newLesson = { _id: draftId, title, isDraft: true, file };
+
+          // 1) Update draftLessonsByModule
           setDraftLessonsByModule((prev) => ({
             ...prev,
-            [selectedModule._id]: [
-              ...(prev[selectedModule._id] || []),
-              { _id: draftId, title, isDraft: true, file },
-            ],
+            [selectedModule._id]: [...(prev[selectedModule._id] || []), newLesson],
           }));
+
+          // 2) Update selectedModule
           setSelectedModule((prev) =>
-            prev
-              ? { ...prev, lessons: [...(prev.lessons || []), { _id: draftId, title, isDraft: true }] }
-              : prev
+            prev ? { ...prev, lessons: [...(prev.lessons || []), newLesson] } : prev
           );
+
+          // 3) Update course.modules (only if this is a persisted module)
+          if (!selectedModule.isDraft) {
+            setCourse((prev) => ({
+              ...prev,
+              modules: prev.modules.map((m) =>
+                m._id === selectedModule._id
+                  ? { ...m, lessons: [...(m.lessons || []), newLesson] }
+                  : m
+              ),
+            }));
+          } else {
+            // if it's a draft module, also update draftModules
+            setDraftModules((prev) =>
+              prev.map((m) =>
+                m._id === selectedModule._id
+                  ? { ...m, lessons: [...(m.lessons || []), newLesson] }
+                  : m
+              )
+            );
+          }
+
           setShowAddLesson(false);
           setSuccessMsg({ show: true, text: "Lesson added (draft)" });
         }}
