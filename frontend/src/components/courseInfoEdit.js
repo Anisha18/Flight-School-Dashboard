@@ -8,6 +8,10 @@ import AddLesson from "./addLesson";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
+const IconBack = () => (
+  <span className="material-symbols-outlined">arrow_back_ios_new</span>
+);
+
 export default function CourseInfoEdit() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -46,6 +50,11 @@ export default function CourseInfoEdit() {
       fetchGroups();
     }
   }, [id]);
+
+  // Handle back button click to navigate to media library
+  const handleBackClick = () => {
+    navigate("/media");
+  };
 
   const fetchCourse = async () => {
     try {
@@ -208,7 +217,7 @@ export default function CourseInfoEdit() {
         setSelectedModule(refreshed || null);
       }
 
-      setSuccessMsg({ show: true, text: "Course saved successfully" });
+      setSuccessMsg({ show: true, text: "Course saved successfully!" });
     } catch (err) {
       console.error("Error saving course:", err?.response?.data || err);
       setSuccessMsg({
@@ -442,448 +451,428 @@ export default function CourseInfoEdit() {
 
   return (
     <div className="dashboard-fsl">
-      <div className="dashboard-container-fsl">
-        <div className="dashboard-header-fsl">
-          <h3
-            className="text-xl font-semibold"
-            style={{
-              fontFamily: "Montserrat, sans-serif",
-              fontWeight: 700,
-              fontSize: "24px",
-              lineHeight: "26px",
-              marginTop: "44px",
-            }}
-          >
+      <div className="dashboard-header">
+        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <button className="back-button" onClick={handleBackClick}>
+            <IconBack />
+          </button>
+
+          <h3 className="page-heading" style={{ marginBottom: "3px" }}>
             Flight School Library
           </h3>
         </div>
+      </div>
 
-        {/* {component === "courseEdit" && <CourseInfoEdit />}
-            {component === "courseCreate" && <NewCourseCreate />}
-            {!component && (
-              <div>
-                <p style={{ marginTop: "20px", color: "#666" }}>
-                  Select an option from Media Library to view content.
-                </p>
-              </div>
-            )}
-          </div> */}
-        <div className="course-edit-container-cie">
-          <SuccessMessage
-            show={successMsg.show}
-            message={successMsg.text}
-            onClose={() => setSuccessMsg({ show: false, text: "" })}
-          />
+      <div className="course-edit-container-cie">
+        <SuccessMessage
+          show={successMsg.show}
+          message={successMsg.text}
+          onClose={() => setSuccessMsg({ show: false, text: "" })}
+        />
 
-          {showDeleteModuleConfirm && (
-            <div className="confirm-overlay">
-              <div className="confirm-modal">
-                <h3 className="confirm-title">
-                  <span className="confirm-icon" aria-hidden>
-                    <span className="material-symbols-outlined">warning</span>
-                  </span>
-                  Confirm Module Deletion?
-                </h3>
-                <p>
-                  Are you sure you want to delete module{" "}
-                  <strong>{selectedModule?.title}</strong> and all its lessons?
-                </p>
-                <div className="confirm-buttons">
-                  <button
-                    className="btn cancel-btn"
-                    onClick={() => setShowDeleteModuleConfirm(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="btn confirm-btn"
-                    onClick={() => {
-                      if (!selectedModule) return;
-                      if (selectedModule.isDraft) {
-                        setDraftModules((prev) =>
-                          prev.filter((m) => m._id !== selectedModule._id)
-                        );
-                        setDraftLessonsByModule((prev) => {
-                          const next = { ...prev };
-                          delete next[selectedModule._id];
-                          return next;
-                        });
-                      } else {
-                        setPendingDeleteModules((prev) => [
-                          ...prev,
-                          selectedModule._id,
-                        ]);
-                        setCourse((prev) => ({
-                          ...prev,
-                          modules: prev.modules.filter(
-                            (m) => m._id !== selectedModule._id
-                          ),
-                        }));
-                        setDraftLessonsByModule((prev) => {
-                          const next = { ...prev };
-                          delete next[selectedModule._id];
-                          return next;
-                        });
-                      }
-                      setSelectedModule(null);
-                      setShowDeleteModuleConfirm(false);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Course Title */}
-          <div className="course-title-section-cie">
-            <div className="course-title-header-cie">
-              <h2 className="section-header-cie">Course Title</h2>
-              <div>
+        {showDeleteModuleConfirm && (
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden>
+                  <span className="material-symbols-outlined">warning</span>
+                </span>
+                Confirm Module Deletion?
+              </h3>
+              <p>
+                Are you sure you want to delete module{" "}
+                <strong>{selectedModule?.title}</strong> and all its lessons?
+              </p>
+              <div className="confirm-buttons">
                 <button
-                  onClick={handleSaveCourse}
-                  className="save-course-btn-cie"
+                  className="btn cancel-btn"
+                  onClick={() => setShowDeleteModuleConfirm(false)}
                 >
-                  Save Course
+                  Cancel
+                </button>
+                <button
+                  className="btn confirm-btn"
+                  onClick={() => {
+                    if (!selectedModule) return;
+                    if (selectedModule.isDraft) {
+                      setDraftModules((prev) =>
+                        prev.filter((m) => m._id !== selectedModule._id)
+                      );
+                      setDraftLessonsByModule((prev) => {
+                        const next = { ...prev };
+                        delete next[selectedModule._id];
+                        return next;
+                      });
+                    } else {
+                      setPendingDeleteModules((prev) => [
+                        ...prev,
+                        selectedModule._id,
+                      ]);
+                      setCourse((prev) => ({
+                        ...prev,
+                        modules: prev.modules.filter(
+                          (m) => m._id !== selectedModule._id
+                        ),
+                      }));
+                      setDraftLessonsByModule((prev) => {
+                        const next = { ...prev };
+                        delete next[selectedModule._id];
+                        return next;
+                      });
+                    }
+                    setSelectedModule(null);
+                    setShowDeleteModuleConfirm(false);
+                  }}
+                >
+                  Delete
                 </button>
               </div>
             </div>
-            <div className="title-input-container-cie">
-              <div className="input-with-edit-cie">
+          </div>
+        )}
+
+        {/* Course Title */}
+        <div className="course-title-section-cie">
+          <div className="course-title-header-cie">
+            <h2 className="section-header-cie">Course Title</h2>
+            <div>
+              <button
+                onClick={handleSaveCourse}
+                className="save-course-btn-cie"
+              >
+                Save Course
+              </button>
+            </div>
+          </div>
+          <div className="title-input-container-cie">
+            <div className="input-with-edit-cie">
+              <input
+                type="text"
+                value={courseTitle}
+                onChange={(e) => setCourseTitle(e.target.value)}
+                className="course-title-input-cie"
+                placeholder="Enter course title"
+              />
+              <button className="edit-btn-cie">
+                <span className="material-symbols-outlined">edit</span>
+              </button>
+            </div>
+            <button
+              onClick={handleDeleteCourse}
+              className="delete-course-btn-cie"
+            >
+              Delete Course
+            </button>
+          </div>
+        </div>
+
+        {/* Access Groups */}
+        <div className="access-groups-section-cie">
+          <h2 className="section-header-cie">Student Access Groups</h2>
+          <div className="groups-tags-container-cie">
+            {groups.map((group) => (
+              <span
+                key={group._id}
+                className={`group-tag-cie ${
+                  selectedGroups.includes(group._id) ? "selected" : ""
+                }`}
+                onClick={() => handleGroupClick(group._id)}
+              >
+                {group.name}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Modules */}
+        <div className="modules-section-cie">
+          <div className="course-title-header-cie">
+            <h2 className="section-header-cie">Modules</h2>
+            <button onClick={handleAddModule} className="add-module-btn-cie">
+              Add Module
+            </button>
+          </div>
+
+          {selectedModule ? (
+            <div className="module-detail-view-cie">
+              <div className="title-input-container-cie">
                 <input
                   type="text"
-                  value={courseTitle}
-                  onChange={(e) => setCourseTitle(e.target.value)}
+                  value={selectedModule.title}
+                  readOnly
                   className="course-title-input-cie"
-                  placeholder="Enter course title"
                 />
-                <button className="edit-btn-cie">
-                  <span className="material-symbols-outlined">edit</span>
+                <button
+                  onClick={() => setShowDeleteModuleConfirm(true)}
+                  className="delete-course-btn-cie"
+                >
+                  Delete Module
+                </button>
+                <button
+                  className="cancel-course-btn-cie"
+                  onClick={handleCancelInline}
+                >
+                  Cancel
                 </button>
               </div>
-              <button
-                onClick={handleDeleteCourse}
-                className="delete-course-btn-cie"
-              >
-                Delete Course
-              </button>
-            </div>
-          </div>
 
-          {/* Access Groups */}
-          <div className="access-groups-section-cie">
-            <h2 className="section-header-cie">Student Access Groups</h2>
-            <div className="groups-tags-container-cie">
-              {groups.map((group) => (
-                <span
-                  key={group._id}
-                  className={`group-tag-cie ${
-                    selectedGroups.includes(group._id) ? "selected" : ""
-                  }`}
-                  onClick={() => handleGroupClick(group._id)}
-                >
-                  {group.name}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Modules */}
-          <div className="modules-section-cie">
-            <div className="course-title-header-cie">
-              <h2 className="section-header-cie">Modules</h2>
-              <button onClick={handleAddModule} className="add-module-btn-cie">
-                Add Module
-              </button>
-            </div>
-
-            {selectedModule ? (
-              <div className="module-detail-view-cie">
-                <div className="title-input-container-cie">
-                  <input
-                    type="text"
-                    value={selectedModule.title}
-                    readOnly
-                    className="course-title-input-cie"
-                  />
-                  <button
-                    onClick={() => setShowDeleteModuleConfirm(true)}
-                    className="delete-course-btn-cie"
-                  >
-                    Delete Module
-                  </button>
-                  <button
-                    className="cancel-course-btn-cie"
-                    onClick={handleCancelInline}
-                  >
-                    Cancel
-                  </button>
-                </div>
-
-                <div className="lesson-section-cie">
-                  <h2 className="section-header-cie">Lessons</h2>
-                  <div className="lessons-list-cie">
-                    {selectedModule.lessons?.map((lesson) => (
-                      <div key={lesson._id} className="lesson-item-cie">
+              <div className="lesson-section-cie">
+                <h2 className="section-header-cie">Lessons</h2>
+                <div className="lessons-list-cie">
+                  {selectedModule.lessons?.map((lesson) => (
+                    <div key={lesson._id} className="lesson-item-cie">
+                      <div className="input-with-edit-cie">
                         <div className="input-with-edit-cie">
-                          <div className="input-with-edit-cie">
-                            {lessonsInEdit[lesson._id] !== undefined ? (
-                              <>
-                                <input
-                                  type="text"
-                                  value={lessonsInEdit[lesson._id]}
-                                  onChange={(e) =>
-                                    setLessonsInEdit((prev) => ({
-                                      ...prev,
-                                      [lesson._id]: e.target.value,
-                                    }))
-                                  }
-                                  className="course-title-input-cie"
-                                  onBlur={() =>
+                          {lessonsInEdit[lesson._id] !== undefined ? (
+                            <>
+                              <input
+                                type="text"
+                                value={lessonsInEdit[lesson._id]}
+                                onChange={(e) =>
+                                  setLessonsInEdit((prev) => ({
+                                    ...prev,
+                                    [lesson._id]: e.target.value,
+                                  }))
+                                }
+                                className="course-title-input-cie"
+                                onBlur={() =>
+                                  commitLessonTitle(lesson._id, lesson.isDraft)
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
                                     commitLessonTitle(
                                       lesson._id,
                                       lesson.isDraft
-                                    )
+                                    );
                                   }
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                      e.preventDefault();
-                                      commitLessonTitle(
-                                        lesson._id,
-                                        lesson.isDraft
-                                      );
-                                    }
-                                    if (e.key === "Escape") {
-                                      e.preventDefault();
-                                      cancelLessonEdit(
-                                        lesson._id,
-                                        lesson.isDraft
-                                      );
-                                    }
-                                  }}
-                                />
-                                <button
-                                  className="cancel-module-btn-cie"
-                                  onClick={() =>
-                                    cancelLessonEdit(lesson._id, lesson.isDraft)
+                                  if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    cancelLessonEdit(
+                                      lesson._id,
+                                      lesson.isDraft
+                                    );
                                   }
-                                >
-                                  <span className="material-symbols-outlined">
-                                    close
-                                  </span>
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <div className="lesson-content-cie">
-                                  <h3 className="lesson-title-cie">
-                                    {lesson.title}
-                                    {lesson.isDraft && (
-                                      <span className="module-draft-badge">
-                                        Draft
-                                      </span>
-                                    )}
-                                  </h3>
-                                </div>
-                                <button
-                                  className="edit-btn-cie"
-                                  onClick={(e) =>
-                                    handleLessonEditClick(e, lesson)
-                                  }
-                                >
-                                  <span className="material-symbols-outlined">
-                                    edit
-                                  </span>
-                                </button>
-                              </>
-                            )}
-                          </div>
+                                }}
+                              />
+                              <button
+                                className="cancel-module-btn-cie"
+                                onClick={() =>
+                                  cancelLessonEdit(lesson._id, lesson.isDraft)
+                                }
+                              >
+                                <span className="material-symbols-outlined">
+                                  close
+                                </span>
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <div className="lesson-content-cie">
+                                <h3 className="lesson-title-cie">
+                                  {lesson.title}
+                                  {lesson.isDraft && (
+                                    <span className="module-draft-badge">
+                                      Draft
+                                    </span>
+                                  )}
+                                </h3>
+                              </div>
+                              <button
+                                className="edit-btn-cie"
+                                onClick={(e) =>
+                                  handleLessonEditClick(e, lesson)
+                                }
+                              >
+                                <span className="material-symbols-outlined">
+                                  edit
+                                </span>
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
-                    ))}
-                    <button
-                      onClick={handleAddLesson}
-                      className="add-lesson-item-btn-cie"
-                    >
-                      Add New Lesson
-                    </button>
-                  </div>
+                    </div>
+                  ))}
+                  <button
+                    onClick={handleAddLesson}
+                    className="add-lesson-item-btn-cie"
+                  >
+                    Add New Lesson
+                  </button>
                 </div>
               </div>
-            ) : (
-              <div className="modules-list-cie">
-                {allModules.map((module) => {
-                  const isEditing = modulesInEdit[module._id] !== undefined;
+            </div>
+          ) : (
+            <div className="modules-list-cie">
+              {allModules.map((module) => {
+                const isEditing = modulesInEdit[module._id] !== undefined;
 
-                  return (
-                    <div
-                      key={module._id}
-                      className="module-item-cie"
-                      onClick={() => {
-                        if (!isEditing) handleModuleClick(module);
-                      }}
-                    >
-                      <div className="input-with-edit-cie">
-                        {isEditing ? (
-                          <>
-                            <input
-                              type="text"
-                              value={modulesInEdit[module._id]}
-                              onChange={(e) =>
-                                setModulesInEdit((prev) => ({
-                                  ...prev,
-                                  [module._id]: e.target.value,
-                                }))
+                return (
+                  <div
+                    key={module._id}
+                    className="module-item-cie"
+                    onClick={() => {
+                      if (!isEditing) handleModuleClick(module);
+                    }}
+                  >
+                    <div className="input-with-edit-cie">
+                      {isEditing ? (
+                        <>
+                          <input
+                            type="text"
+                            value={modulesInEdit[module._id]}
+                            onChange={(e) =>
+                              setModulesInEdit((prev) => ({
+                                ...prev,
+                                [module._id]: e.target.value,
+                              }))
+                            }
+                            className="course-title-input-cie"
+                            onBlur={() =>
+                              commitModuleTitle(module._id, module.isDraft)
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                commitModuleTitle(module._id, module.isDraft);
                               }
-                              className="course-title-input-cie"
-                              onBlur={() =>
-                                commitModuleTitle(module._id, module.isDraft)
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  commitModuleTitle(module._id, module.isDraft);
-                                }
-                                if (e.key === "Escape") {
-                                  e.preventDefault();
-                                  cancelModuleEdit(module._id, module.isDraft);
-                                }
-                              }}
-                              onClick={(e) => e.stopPropagation()} // <-- important
-                            />
-                            <button
-                              className="cancel-module-btn-cie"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              if (e.key === "Escape") {
+                                e.preventDefault();
                                 cancelModuleEdit(module._id, module.isDraft);
-                              }}
-                            >
-                              <span className="material-symbols-outlined">
-                                close
-                              </span>
-                            </button>
-                          </>
-                        ) : (
-                          <div className="module-content-cie">
-                            <h3 className="module-title-cie">
-                              {module.title}
-                              {module.isDraft && (
-                                <span className="module-draft-badge">
-                                  Draft
-                                </span>
-                              )}
-                            </h3>
-                            <button
-                              className="edit-btn-cie"
-                              onClick={(e) => {
-                                e.stopPropagation(); // <-- prevent module click
-                                setModulesInEdit((prev) => ({
-                                  ...prev,
-                                  [module._id]: module.title,
-                                }));
-                              }}
-                              disabled={selectedModule?._id === module._id}
-                            >
-                              <span className="material-symbols-outlined">
-                                edit
-                              </span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                              }
+                            }}
+                            onClick={(e) => e.stopPropagation()} // <-- important
+                          />
+                          <button
+                            className="cancel-module-btn-cie"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              cancelModuleEdit(module._id, module.isDraft);
+                            }}
+                          >
+                            <span className="material-symbols-outlined">
+                              close
+                            </span>
+                          </button>
+                        </>
+                      ) : (
+                        <div className="module-content-cie">
+                          <h3 className="module-title-cie">
+                            {module.title}
+                            {module.isDraft && (
+                              <span className="module-draft-badge">Draft</span>
+                            )}
+                          </h3>
+                          <button
+                            className="edit-btn-cie"
+                            onClick={(e) => {
+                              e.stopPropagation(); // <-- prevent module click
+                              setModulesInEdit((prev) => ({
+                                ...prev,
+                                [module._id]: module.title,
+                              }));
+                            }}
+                            disabled={selectedModule?._id === module._id}
+                          >
+                            <span className="material-symbols-outlined">
+                              edit
+                            </span>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <AddModule
-            visible={showAddModule}
-            courseId={id}
-            onClose={() => setShowAddModule(false)}
-            existingTitles={[
-              ...draftModules.map((m) => m.title),
-              ...(course?.modules || []).map((m) => m.title),
-            ]}
-            onAddDraft={({ title, lessonTitle, file }) => {
-              const ts = Date.now();
-              const draftId = `draft-${ts}`;
-              const draft = {
-                _id: draftId,
-                isDraft: true,
-                title,
-                lessons: lessonTitle
-                  ? [{ _id: `draftL-${ts}`, title: lessonTitle, isDraft: true }]
-                  : [],
-                file,
-              };
-              setDraftModules((prev) => [...prev, draft]);
-              setShowAddModule(false);
-              setSuccessMsg({ show: true, text: "Module added (draft)" });
-            }}
-          />
-
-          {/* Lesson popup */}
-          <AddLesson
-            visible={showAddLesson}
-            existingTitles={[
-              ...(selectedModule?.lessons || []).map((l) => l.title),
-              ...(draftLessonsByModule[selectedModule?._id] || []).map(
-                (l) => l.title
-              ),
-            ]}
-            onClose={() => setShowAddLesson(false)}
-            onAddDraft={({ title, file }) => {
-              if (!selectedModule) return;
-              const draftId = `draftL-${Date.now()}-${Math.random()
-                .toString(36)
-                .slice(2, 7)}`;
-              const newLesson = { _id: draftId, title, isDraft: true, file };
-
-              // 1) Update draftLessonsByModule
-              setDraftLessonsByModule((prev) => ({
-                ...prev,
-                [selectedModule._id]: [
-                  ...(prev[selectedModule._id] || []),
-                  newLesson,
-                ],
-              }));
-
-              // 2) Update selectedModule
-              setSelectedModule((prev) =>
-                prev
-                  ? { ...prev, lessons: [...(prev.lessons || []), newLesson] }
-                  : prev
-              );
-
-              // 3) Update course.modules (only if this is a persisted module)
-              if (!selectedModule.isDraft) {
-                setCourse((prev) => ({
-                  ...prev,
-                  modules: prev.modules.map((m) =>
-                    m._id === selectedModule._id
-                      ? { ...m, lessons: [...(m.lessons || []), newLesson] }
-                      : m
-                  ),
-                }));
-              } else {
-                // if it's a draft module, also update draftModules
-                setDraftModules((prev) =>
-                  prev.map((m) =>
-                    m._id === selectedModule._id
-                      ? { ...m, lessons: [...(m.lessons || []), newLesson] }
-                      : m
-                  )
+                  </div>
                 );
-              }
-
-              setShowAddLesson(false);
-              setSuccessMsg({ show: true, text: "Lesson added (draft)" });
-            }}
-          />
+              })}
+            </div>
+          )}
         </div>
+
+        <AddModule
+          visible={showAddModule}
+          courseId={id}
+          onClose={() => setShowAddModule(false)}
+          existingTitles={[
+            ...draftModules.map((m) => m.title),
+            ...(course?.modules || []).map((m) => m.title),
+          ]}
+          onAddDraft={({ title, lessonTitle, file }) => {
+            const ts = Date.now();
+            const draftId = `draft-${ts}`;
+            const draft = {
+              _id: draftId,
+              isDraft: true,
+              title,
+              lessons: lessonTitle
+                ? [{ _id: `draftL-${ts}`, title: lessonTitle, isDraft: true }]
+                : [],
+              file,
+            };
+            setDraftModules((prev) => [...prev, draft]);
+            setShowAddModule(false);
+            setSuccessMsg({ show: true, text: "Module added (draft)" });
+          }}
+        />
+
+        {/* Lesson popup */}
+        <AddLesson
+          visible={showAddLesson}
+          existingTitles={[
+            ...(selectedModule?.lessons || []).map((l) => l.title),
+            ...(draftLessonsByModule[selectedModule?._id] || []).map(
+              (l) => l.title
+            ),
+          ]}
+          onClose={() => setShowAddLesson(false)}
+          onAddDraft={({ title, file }) => {
+            if (!selectedModule) return;
+            const draftId = `draftL-${Date.now()}-${Math.random()
+              .toString(36)
+              .slice(2, 7)}`;
+            const newLesson = { _id: draftId, title, isDraft: true, file };
+
+            // 1) Update draftLessonsByModule
+            setDraftLessonsByModule((prev) => ({
+              ...prev,
+              [selectedModule._id]: [
+                ...(prev[selectedModule._id] || []),
+                newLesson,
+              ],
+            }));
+
+            // 2) Update selectedModule
+            setSelectedModule((prev) =>
+              prev
+                ? { ...prev, lessons: [...(prev.lessons || []), newLesson] }
+                : prev
+            );
+
+            // 3) Update course.modules (only if this is a persisted module)
+            if (!selectedModule.isDraft) {
+              setCourse((prev) => ({
+                ...prev,
+                modules: prev.modules.map((m) =>
+                  m._id === selectedModule._id
+                    ? { ...m, lessons: [...(m.lessons || []), newLesson] }
+                    : m
+                ),
+              }));
+            } else {
+              // if it's a draft module, also update draftModules
+              setDraftModules((prev) =>
+                prev.map((m) =>
+                  m._id === selectedModule._id
+                    ? { ...m, lessons: [...(m.lessons || []), newLesson] }
+                    : m
+                )
+              );
+            }
+
+            setShowAddLesson(false);
+            setSuccessMsg({ show: true, text: "Lesson added (draft)" });
+          }}
+        />
       </div>
     </div>
   );
