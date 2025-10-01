@@ -71,14 +71,13 @@ export default function CourseInfoEdit() {
   // --- Save Course ---
   const handleSaveCourse = async () => {
     try {
-      // 1) Delete persisted modules queued for deletion
-      if (pendingDeleteModules.length) {
-        await Promise.all(
-          pendingDeleteModules.map((moduleId) =>
-            axios.delete(`${API_BASE}/api/course/modules/${moduleId}`)
-          )
-        );
+      // 1) Delete persisted modules that were queued
+      for (const moduleId of pendingDeleteModules) {
+        await axios.delete(`${API_BASE}/api/course/modules/${moduleId}`);
       }
+
+      // Apply inline edits (module + lesson)
+      let draftsEffective = draftModules;
 
       // 2) Apply inline edits locally
       // --- Modules ---
@@ -131,44 +130,42 @@ export default function CourseInfoEdit() {
       });
 
       // 5) Persist draft modules and their lessons
-      for (const draft of updatedDraftModules) {
-        const { data: latestCourse } = await axios.post(
-          `${API_BASE}/api/course/${id}/modules`,
-          { title: draft.title }
+      for (const d of (draftsEffective || draftModules)) {
+        await axios.post(`${API_BASE}/api/course/${id}/modules`, { title: d.title });
+        // Fetch to get new module id
+        const { data: latest } = await axios.get(`${API_BASE}/api/course/${id}`);
+        const created = (latest?.modules || []).find(
+          (m) => String(m.title).trim().toLowerCase() === d.title.trim().toLowerCase()
         );
-
-        const createdModule = (latestCourse.modules || []).find(
-          (m) => m.title.trim().toLowerCase() === draft.title.trim().toLowerCase()
-        );
-        if (!createdModule) continue;
-
-        // First lesson from module popup
-        if (draft.lessons?.length) {
-          const firstLesson = draft.lessons[0];
-          if (firstLesson.title?.trim()) {
-            await axios.post(
-              `${API_BASE}/api/course/modules/${createdModule._id}/lessons`,
-              { title: firstLesson.title.trim() }
-            );
+        if (created) {
+          // optional first lesson from module popup
+          if (d.lessons?.length) {
+            const first = d.lessons[0];
+            if (first?.title?.trim()) {
+              await axios.post(
+                `${API_BASE}/api/course/modules/${created._id}/lessons`,
+                { title: first.title.trim() }
+              );
+            }
           }
-        }
-
-        // Extra draft lessons
-        const extraLessons = updatedDraftLessonsByModule[draft._id] || [];
-        for (const l of extraLessons) {
-          if (l.title?.trim()) {
-            await axios.post(
-              `${API_BASE}/api/course/modules/${createdModule._id}/lessons`,
-              { title: l.title.trim() }
-            );
+          // extra draft lessons staged via AddLesson (keyed by draft module id)
+          const extraDrafts = draftLessonsByModule[d._id] || [];
+          for (const l of extraDrafts) {
+            if (l.title?.trim()) {
+              await axios.post(
+                `${API_BASE}/api/course/modules/${created._id}/lessons`,
+                { title: l.title.trim() }
+              );
+            }
           }
         }
       }
 
-      // Draft lessons for existing persisted modules
-      for (const [modId, lessons] of Object.entries(updatedDraftLessonsByModule)) {
-        if (updatedDraftModules.some((m) => m._id === modId)) continue; // already handled
-        for (const l of lessons) {
+      // Persist draft lessons for existing (persisted) modules
+      for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
+        const belongsToDraftModule = (draftsEffective || draftModules).some((m) => m._id === modId);
+        if (belongsToDraftModule) continue; // handled above
+        for (const l of drafts) {
           if (l.title?.trim()) {
             await axios.post(`${API_BASE}/api/course/modules/${modId}/lessons`, {
               title: l.title.trim(),
