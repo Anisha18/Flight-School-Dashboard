@@ -53,7 +53,7 @@ export default function NewCourseCreate() {
       setModuleTitle("");
       setLessonTitle("");
       setSelectedGroups([]);
-      navigate("/media")
+      navigate("/media");
     } catch (error) {
       console.error("Error creating course:", error);
       alert("Error creating course");
@@ -61,99 +61,121 @@ export default function NewCourseCreate() {
   };
 
   return (
-    <div className="course-edit-container-ncc">
-      {/* Course Title Section */}
-      <div className="course-title-section-ncc">
-        <div className="course-title-header-ncc">
-          <h2 className="section-header-ncc">Course Title</h2>
-          <button className="save-course-btn-ncc" onClick={handleCreateCourse}>
-            Create Course
-          </button>
+    <div className="dashboard-fsl">
+      <div className="dashboard-container-fsl">
+        <div className="dashboard-header-fsl">
+          <h3
+            className="text-xl font-semibold"
+            style={{
+              fontFamily: "Montserrat, sans-serif",
+              fontWeight: 700,
+              fontSize: "24px",
+              lineHeight: "26px",
+              marginTop: "44px",
+            }}
+          >
+            Flight School Library
+          </h3>
         </div>
 
-        <div className="modules-list-ncc">
-          <div className="module-item-ncc">
-            <input
-              type="text"
-              value={courseTitle}
-              onChange={(e) => setCourseTitle(e.target.value)}
-              className="course-title-input-ncc"
-              placeholder="Please enter course title..."
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Student Access Groups Section */}
-      <div className="access-groups-section-ncc">
-        <h2 className="section-header-ncc">Student Access Groups</h2>
-        <div className="groups-tags-container-ncc">
-          {groups.length > 0 ? (
-            groups.map((group) => (
-              <span
-                key={group._id}
-                className={`group-tag-ncc ${
-                  selectedGroups.includes(group._id) ? "selected" : ""
-                }`}
-                onClick={() => handleGroupClick(group._id)}
+        <div className="course-edit-container-ncc">
+          {/* Course Title Section */}
+          <div className="course-title-section-ncc">
+            <div className="course-title-header-ncc">
+              <h2 className="section-header-ncc">Course Title</h2>
+              <button
+                className="save-course-btn-ncc"
+                onClick={handleCreateCourse}
               >
-                {/* safe render */}
-                {typeof group.name === "string"
-                  ? group.name
-                  : JSON.stringify(group.name)}
-              </span>
-            ))
-          ) : (
-            <p>Loading groups...</p>
-          )}
-        </div>
-      </div>
+                Create Course
+              </button>
+            </div>
 
-      {/* Upload Section */}
-      <div className="modules-section-ncc">
-        <h2 className="section-header-ncc">Upload</h2>
-        <div className="modules-list-ncc">
-          <div className="upload-button-container-ncc">
-            <button className="upload-button-ncc">
-              <div className="upload-text-main-ncc">
-                Drag and Drop or Click to upload
+            <div className="modules-list-ncc">
+              <div className="module-item-ncc">
+                <input
+                  type="text"
+                  value={courseTitle}
+                  onChange={(e) => setCourseTitle(e.target.value)}
+                  className="course-title-input-ncc"
+                  placeholder="Please enter course title..."
+                />
               </div>
-              <div className="upload-text-sub-ncc">
-                Accepted File Type: mp4, pdf, pptx
+            </div>
+          </div>
+
+          {/* Student Access Groups Section */}
+          <div className="access-groups-section-ncc">
+            <h2 className="section-header-ncc">Student Access Groups</h2>
+            <div className="groups-tags-container-ncc">
+              {groups.length > 0 ? (
+                groups.map((group) => (
+                  <span
+                    key={group._id}
+                    className={`group-tag-ncc ${
+                      selectedGroups.includes(group._id) ? "selected" : ""
+                    }`}
+                    onClick={() => handleGroupClick(group._id)}
+                  >
+                    {/* safe render */}
+                    {typeof group.name === "string"
+                      ? group.name
+                      : JSON.stringify(group.name)}
+                  </span>
+                ))
+              ) : (
+                <p>Loading groups...</p>
+              )}
+            </div>
+          </div>
+
+          {/* Upload Section */}
+          <div className="modules-section-ncc">
+            <h2 className="section-header-ncc">Upload</h2>
+            <div className="modules-list-ncc">
+              <div className="upload-button-container-ncc">
+                <button className="upload-button-ncc">
+                  <div className="upload-text-main-ncc">
+                    Drag and Drop or Click to upload
+                  </div>
+                  <div className="upload-text-sub-ncc">
+                    Accepted File Type: mp4, pdf, pptx
+                  </div>
+                </button>
               </div>
-            </button>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Module Section */}
-      <div className="modules-section-ncc">
-        <h2 className="section-header-ncc">Module Title</h2>
-        <div className="modules-list-ncc">
-          <div className="module-item-ncc">
-            <input
-              type="text"
-              value={moduleTitle}
-              onChange={(e) => setModuleTitle(e.target.value)}
-              className="course-title-input-ncc"
-              placeholder="e.g. Pre Solo"
-            />
+          {/* Module Section */}
+          <div className="modules-section-ncc">
+            <h2 className="section-header-ncc">Module Title</h2>
+            <div className="modules-list-ncc">
+              <div className="module-item-ncc">
+                <input
+                  type="text"
+                  value={moduleTitle}
+                  onChange={(e) => setModuleTitle(e.target.value)}
+                  className="course-title-input-ncc"
+                  placeholder="e.g. Pre Solo"
+                />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Lesson Title Section */}
-      <div className="lessons-section-ncc">
-        <h2 className="section-header-ncc">Lesson Title</h2>
-        <div className="modules-list-ncc">
-          <div className="module-item-ncc">
-            <input
-              type="text"
-              value={lessonTitle}
-              onChange={(e) => setLessonTitle(e.target.value)}
-              className="course-title-input-ncc"
-              placeholder="e.g. Medium Level Turns"
-            />
+          {/* Lesson Title Section */}
+          <div className="lessons-section-ncc">
+            <h2 className="section-header-ncc">Lesson Title</h2>
+            <div className="modules-list-ncc">
+              <div className="module-item-ncc">
+                <input
+                  type="text"
+                  value={lessonTitle}
+                  onChange={(e) => setLessonTitle(e.target.value)}
+                  className="course-title-input-ncc"
+                  placeholder="e.g. Medium Level Turns"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -335,3 +335,31 @@
     gap: 8px;
   }
 }
+
+/*flight school library styles*/
+.dashboard-fsl {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-height: auto;
+  overflow-x: auto;
+}
+
+.dashboard-container-fsl {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.dashboard-header-fsl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dashboard-header-fsl h3 {
+  margin: 0;
+  line-height: 1;
+}
