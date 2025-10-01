@@ -115,8 +115,12 @@ export default function CourseInfoEdit() {
           title: m.title,
         });
 
-        // Persist lessons
+        // Persist lessons (skip drafts / non-ObjectId ids)
         for (const l of m.lessons) {
+          const idStr = String(l._id || "");
+          const isObjectId = /^[a-f0-9]{24}$/i.test(idStr);
+          if (l.isDraft || !isObjectId) continue;
+
           await axios.put(`${API_BASE}/api/course/lessons/${l._id}`, {
             title: l.title,
           });
@@ -493,7 +497,7 @@ export default function CourseInfoEdit() {
       <div className="course-title-section-cie">
         <div className="course-title-header-cie">
           <h2 className="section-header-cie">Course Title</h2>
-        <div>
+          <div>
             <button onClick={handleSaveCourse} className="save-course-btn-cie">
               Save Course
             </button>
