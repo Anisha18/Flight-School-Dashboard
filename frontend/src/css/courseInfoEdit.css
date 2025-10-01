@@ -9,10 +9,9 @@
   /* margin-top: 0px; */
   position: relative;
 }
-.cancel-course-btn-cie{
-  
+.cancel-course-btn-cie {
   background-color: white;
-  border: 1.5px solid #334155;
+  border: 1px solid #334155;
   border-radius: 8px;
   padding: 12px 15px;
   font-size: 12px;
@@ -386,11 +385,10 @@
 }
 
 /* in courseInfoEdit.css */
-.module-draft-badge{
-  margin-left:8px;
-  font-size:12px;
-  padding:2px 6px;
-  border:1px dashed #9aa4b2;
-  border-radius:6px;
+.module-draft-badge {
+  margin-left: 8px;
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px dashed #9aa4b2;
+  border-radius: 6px;
 }
-
