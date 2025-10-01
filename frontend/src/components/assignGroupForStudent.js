@@ -2,7 +2,7 @@ import "../css/assignGroupForStudent.css";
 import SuccessMessage from "../components/successMessage.js"; 
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import "../css/AddStudent.css";
+import "../css/addStudent.css";
 const API_BASE = process.env.REACT_APP_API_BASE;
 export default function AssignGroupForStudent({
   visible,
