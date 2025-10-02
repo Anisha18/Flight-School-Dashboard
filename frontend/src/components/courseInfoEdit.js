@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/courseInfoEdit.css";
@@ -9,7 +9,7 @@ import AddLesson from "./addLesson";
 const API_BASE = process.env.REACT_APP_API_BASE;
 
 const IconBack = () => (
-  <span className="material-symbols-outlined">arrow_back_ios_new</span>
+  <span className="material-symbols-outlined">arrow_back</span>
 );
 
 export default function CourseInfoEdit() {
@@ -26,6 +26,12 @@ export default function CourseInfoEdit() {
   // inline edit state
   const [modulesInEdit, setModulesInEdit] = useState({});
   const [lessonsInEdit, setLessonsInEdit] = useState({});
+  const [courseTitleInEdit, setCourseTitleInEdit] = useState(false);
+  const [originalCourseTitle, setOriginalCourseTitle] = useState("");
+
+  // Track original data and changes
+  const [originalCourse, setOriginalCourse] = useState(null);
+  const [hasChanges, setHasChanges] = useState(false);
 
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [showDeleteModuleConfirm, setShowDeleteModuleConfirm] = useState(false);
@@ -62,6 +68,15 @@ export default function CourseInfoEdit() {
       setCourse(res.data);
       setCourseTitle(res.data.title || "");
       setSelectedGroups((res.data.accessGroups || []).map((g) => g._id));
+
+      // Save original data for comparison
+      setOriginalCourse({
+        title: res.data.title || "",
+        accessGroups: (res.data.accessGroups || []).map((g) => g._id),
+        modules: res.data.modules || [],
+      });
+      setHasChanges(false);
+
       return res.data;
     } catch (err) {
       console.error("Error fetching course:", err);
@@ -217,6 +232,9 @@ export default function CourseInfoEdit() {
         setSelectedModule(refreshed || null);
       }
 
+      // Reset changes tracking
+      setHasChanges(false);
+
       setSuccessMsg({ show: true, text: "Course saved successfully!" });
     } catch (err) {
       console.error("Error saving course:", err?.response?.data || err);
@@ -325,6 +343,23 @@ export default function CourseInfoEdit() {
       ...lessonEditOriginalTitleRef.current,
       [lesson._id]: lesson.title,
     };
+
+    // Focus and set cursor to end of text
+    setTimeout(() => {
+      const inputs = document.querySelectorAll(
+        ".course-title-input-cie:not([readonly])"
+      );
+      const targetInput = Array.from(inputs).find(
+        (input) => input.value === lesson.title
+      );
+      if (targetInput) {
+        targetInput.focus();
+        targetInput.setSelectionRange(
+          targetInput.value.length,
+          targetInput.value.length
+        );
+      }
+    }, 0);
   };
 
   // Commit edit (persisted or draft)
@@ -442,7 +477,151 @@ export default function CourseInfoEdit() {
     setCourseTitle(course?.title || "");
     setSelectedModule(null);
     setSelectedGroups((course?.accessGroups || []).map((g) => g._id));
+    setShowCourseTitleDelete(false);
+    setCourseTitleInEdit(false);
   };
+
+  // Course title editing functions
+  const [showCourseTitleDelete, setShowCourseTitleDelete] = useState(false);
+
+  const handleCourseTitleEditClick = (e) => {
+    e.stopPropagation();
+    setCourseTitleInEdit(true);
+    setOriginalCourseTitle(courseTitle);
+    setShowCourseTitleDelete(false);
+
+    // Focus and set cursor to end of text
+    setTimeout(() => {
+      const input = document.querySelector(
+        ".course-title-input-cie:not([readonly])"
+      );
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }, 0);
+  };
+
+  const handleCourseTitleAreaClick = () => {
+    if (!courseTitleInEdit) {
+      setShowCourseTitleDelete(true);
+    }
+  };
+
+  const commitCourseTitleEdit = () => {
+    const newTitle = courseTitle.trim();
+    if (!newTitle) {
+      cancelCourseTitleEdit();
+      return;
+    }
+    setCourseTitleInEdit(false);
+    setShowCourseTitleDelete(false);
+  };
+
+  const cancelCourseTitleEdit = () => {
+    setCourseTitle(originalCourseTitle);
+    setCourseTitleInEdit(false);
+    setShowCourseTitleDelete(false);
+  };
+
+  // Function to check for changes
+  const checkForChanges = () => {
+    if (!originalCourse) return false;
+
+    // Check course title changes
+    const titleChanged = courseTitle !== originalCourse.title;
+
+    // Check access groups changes
+    const currentGroups = [...selectedGroups].sort();
+    const originalGroups = [...originalCourse.accessGroups].sort();
+    const groupsChanged =
+      JSON.stringify(currentGroups) !== JSON.stringify(originalGroups);
+
+    // Check for any inline edits
+    const hasInlineEdits =
+      Object.keys(modulesInEdit).length > 0 ||
+      Object.keys(lessonsInEdit).length > 0;
+
+    // Check for draft modules or lessons
+    const hasDrafts =
+      draftModules.length > 0 || Object.keys(draftLessonsByModule).length > 0;
+
+    // Check for pending deletes
+    const hasPendingDeletes = pendingDeleteModules.length > 0;
+
+    // Check if current modules have different titles than original
+    const currentModules = course?.modules || [];
+    const originalModules = originalCourse.modules || [];
+
+    let moduleTitlesChanged = false;
+    if (currentModules.length === originalModules.length) {
+      for (let i = 0; i < currentModules.length; i++) {
+        const currentModule = currentModules[i];
+        const originalModule = originalModules.find(
+          (m) => m._id === currentModule._id
+        );
+        if (originalModule && currentModule.title !== originalModule.title) {
+          moduleTitlesChanged = true;
+          break;
+        }
+      }
+    } else {
+      moduleTitlesChanged = true; // Different number of modules
+    }
+
+    // Check if current lessons have different titles than original
+    let lessonTitlesChanged = false;
+    for (const currentModule of currentModules) {
+      const originalModule = originalModules.find(
+        (m) => m._id === currentModule._id
+      );
+      if (originalModule) {
+        const currentLessons = currentModule.lessons || [];
+        const originalLessons = originalModule.lessons || [];
+
+        if (currentLessons.length !== originalLessons.length) {
+          lessonTitlesChanged = true;
+          break;
+        }
+
+        for (const currentLesson of currentLessons) {
+          const originalLesson = originalLessons.find(
+            (l) => l._id === currentLesson._id
+          );
+          if (originalLesson && currentLesson.title !== originalLesson.title) {
+            lessonTitlesChanged = true;
+            break;
+          }
+        }
+      }
+      if (lessonTitlesChanged) break;
+    }
+
+    return (
+      titleChanged ||
+      groupsChanged ||
+      hasInlineEdits ||
+      hasDrafts ||
+      hasPendingDeletes ||
+      moduleTitlesChanged ||
+      lessonTitlesChanged
+    );
+  };
+
+  // Update hasChanges whenever relevant data changes
+  React.useEffect(() => {
+    setHasChanges(checkForChanges());
+  }, [
+    courseTitle,
+    selectedGroups,
+    modulesInEdit,
+    lessonsInEdit,
+    draftModules,
+    draftLessonsByModule,
+    pendingDeleteModules,
+    originalCourse,
+    course,
+  ]);
 
   // Persisted first, drafts at the end
   const allModules = [...(course?.modules || []), ...draftModules];
@@ -450,14 +629,26 @@ export default function CourseInfoEdit() {
   if (!course) return <div>Loading course...</div>;
 
   return (
-    <div className="dashboard-fsl">
+    <div
+      className="dashboard-fsl"
+      onClick={() => {
+        setShowCourseTitleDelete(false);
+      }}
+    >
       <div className="dashboard-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          <button className="back-button" onClick={handleBackClick}>
+        <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+          <button
+            className="back-button"
+            // style={{ marginTop: "39px", marginBottom: "19px" }}
+            onClick={handleBackClick}
+          >
             <IconBack />
           </button>
 
-          <h3 className="page-heading" style={{ marginBottom: "3px" }}>
+          <h3
+            className="page-heading"
+            style={{ marginTop: "42px", marginBottom: "3px" }}
+          >
             Flight School Library
           </h3>
         </div>
@@ -538,31 +729,95 @@ export default function CourseInfoEdit() {
             <div>
               <button
                 onClick={handleSaveCourse}
-                className="save-course-btn-cie"
+                className={`save-course-btn-cie ${
+                  !hasChanges ? "disabled" : ""
+                }`}
+                disabled={!hasChanges}
               >
                 Save Course
               </button>
             </div>
           </div>
-          <div className="title-input-container-cie">
-            <div className="input-with-edit-cie">
-              <input
-                type="text"
-                value={courseTitle}
-                onChange={(e) => setCourseTitle(e.target.value)}
-                className="course-title-input-cie"
-                placeholder="Enter course title"
-              />
-              <button className="edit-btn-cie">
-                <span className="material-symbols-outlined">edit</span>
-              </button>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+            <div className="title-input-container-cie">
+              <div
+                className="input-with-edit-cie"
+                onClick={handleCourseTitleAreaClick}
+              >
+                {courseTitleInEdit ? (
+                  <>
+                    <input
+                      type="text"
+                      value={courseTitle}
+                      onChange={(e) => setCourseTitle(e.target.value)}
+                      className="course-title-input-cie"
+                      placeholder="Enter course title"
+                      onBlur={commitCourseTitleEdit}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          commitCourseTitleEdit();
+                        }
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          cancelCourseTitleEdit();
+                        }
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      autoFocus
+                    />
+                    <button
+                      className="cancel-module-btn-cie"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        cancelCourseTitleEdit();
+                      }}
+                    >
+                      <span className="material-symbols-outlined">close</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      value={courseTitle}
+                      readOnly
+                      className="course-title-input-cie"
+                      placeholder="Enter course title"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowCourseTitleDelete(true);
+                      }}
+                    />
+                    <button
+                      className="edit-btn-cie"
+                      onClick={handleCourseTitleEditClick}
+                    >
+                      <span className="material-symbols-outlined">edit</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-            <button
-              onClick={handleDeleteCourse}
-              className="delete-course-btn-cie"
-            >
-              Delete Course
-            </button>
+            {showCourseTitleDelete && !courseTitleInEdit && (
+              <>
+                <button
+                  onClick={handleDeleteCourse}
+                  className="delete-course-btn-cie"
+                >
+                  Delete Course
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowCourseTitleDelete(false);
+                  }}
+                  className="cancel-course-btn-cie"
+                >
+                  Cancel
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -595,25 +850,32 @@ export default function CourseInfoEdit() {
 
           {selectedModule ? (
             <div className="module-detail-view-cie">
-              <div className="title-input-container-cie">
-                <input
-                  type="text"
-                  value={selectedModule.title}
-                  readOnly
-                  className="course-title-input-cie"
-                />
-                <button
-                  onClick={() => setShowDeleteModuleConfirm(true)}
-                  className="delete-course-btn-cie"
-                >
-                  Delete Module
-                </button>
-                <button
-                  className="cancel-course-btn-cie"
-                  onClick={handleCancelInline}
-                >
-                  Cancel
-                </button>
+              <div
+                style={{ display: "flex", gap: "15px", alignItems: "center" }}
+              >
+                <div className="title-input-container-cie">
+                  <input
+                    type="text"
+                    value={selectedModule.title}
+                    readOnly
+                    className="course-title-input-cie"
+                  />
+                </div>
+
+                <>
+                  <button
+                    onClick={() => setShowDeleteModuleConfirm(true)}
+                    className="delete-course-btn-cie"
+                  >
+                    Delete Module
+                  </button>
+                  <button
+                    className="cancel-course-btn-cie"
+                    onClick={handleCancelInline}
+                  >
+                    Cancel
+                  </button>
+                </>
               </div>
 
               <div className="lesson-section-cie">
@@ -772,6 +1034,23 @@ export default function CourseInfoEdit() {
                                 ...prev,
                                 [module._id]: module.title,
                               }));
+
+                              // Focus and set cursor to end of text
+                              setTimeout(() => {
+                                const inputs = document.querySelectorAll(
+                                  ".course-title-input-cie:not([readonly])"
+                                );
+                                const targetInput = Array.from(inputs).find(
+                                  (input) => input.value === module.title
+                                );
+                                if (targetInput) {
+                                  targetInput.focus();
+                                  targetInput.setSelectionRange(
+                                    targetInput.value.length,
+                                    targetInput.value.length
+                                  );
+                                }
+                              }, 0);
                             }}
                             disabled={selectedModule?._id === module._id}
                           >
