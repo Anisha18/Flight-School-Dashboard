@@ -47,7 +47,7 @@ export default function CourseInfoEdit() {
   const [draftLessonsByModule, setDraftLessonsByModule] = useState({});
 
   // remember original titles to support true "Cancel"
-  const editOriginalTitleRef = useRef("");
+  const editOriginalTitleRef = useRef({});
   const lessonEditOriginalTitleRef = useRef({}); // per-lesson original titles
 
   useEffect(() => {
@@ -309,15 +309,36 @@ export default function CourseInfoEdit() {
   };
 
   const cancelModuleEdit = (moduleId, isDraft) => {
-    const original = isDraft
-      ? draftModules.find((m) => m._id === moduleId)?.title
-      : editOriginalTitleRef.current[moduleId] ||
-        course?.modules.find((m) => m._id === moduleId)?.title;
+    // const original = isDraft
+    //   ? draftModules.find((m) => m._id === moduleId)?.title
+    //   : editOriginalTitleRef.current[moduleId] ||
+    //     course?.modules.find((m) => m._id === moduleId)?.title;
+
+    // if (isDraft) {
+    //   setDraftModules((prev) =>
+    //     prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
+    //   );
+    // }
+
+    // setModulesInEdit((prev) => {
+    //   const next = { ...prev };
+    //   delete next[moduleId];
+    //   return next;
+    // });
+    const original = editOriginalTitleRef.current[moduleId];
 
     if (isDraft) {
       setDraftModules((prev) =>
         prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
       );
+    } else {
+      // Also restore in the course state for persisted modules
+      setCourse((prev) => ({
+        ...prev,
+        modules: (prev.modules || []).map((m) =>
+          m._id === moduleId ? { ...m, title: original } : m
+        ),
+      }));
     }
 
     setModulesInEdit((prev) => {
@@ -325,6 +346,9 @@ export default function CourseInfoEdit() {
       delete next[moduleId];
       return next;
     });
+
+    // Clean up the ref
+    delete editOriginalTitleRef.current[moduleId];
   };
 
   // --- Lesson interactions ---
@@ -632,7 +656,9 @@ export default function CourseInfoEdit() {
     <div
       className="dashboard-fsl"
       onClick={() => {
-        setShowCourseTitleDelete(false);
+        if (!courseTitleInEdit) {
+          setShowCourseTitleDelete(false);
+        }
       }}
     >
       <div className="dashboard-header">
@@ -771,6 +797,9 @@ export default function CourseInfoEdit() {
                       onClick={(e) => {
                         e.stopPropagation();
                         cancelCourseTitleEdit();
+                      }}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
                       }}
                     >
                       <span className="material-symbols-outlined">close</span>
@@ -919,9 +948,13 @@ export default function CourseInfoEdit() {
                               />
                               <button
                                 className="cancel-module-btn-cie"
-                                onClick={() =>
-                                  cancelLessonEdit(lesson._id, lesson.isDraft)
-                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  cancelLessonEdit(lesson._id, lesson.isDraft);
+                                }}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                }}
                               >
                                 <span className="material-symbols-outlined">
                                   close
@@ -1012,6 +1045,9 @@ export default function CourseInfoEdit() {
                               e.stopPropagation();
                               cancelModuleEdit(module._id, module.isDraft);
                             }}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                            }}
                           >
                             <span className="material-symbols-outlined">
                               close
@@ -1030,6 +1066,17 @@ export default function CourseInfoEdit() {
                             className="edit-btn-cie"
                             onClick={(e) => {
                               e.stopPropagation(); // <-- prevent module click
+                              // setModulesInEdit((prev) => ({
+                              //   ...prev,
+                              //   [module._id]: module.title,
+                              // }));
+
+                              // Save original title before editing
+                              editOriginalTitleRef.current = {
+                                ...editOriginalTitleRef.current,
+                                [module._id]: module.title,
+                              };
+
                               setModulesInEdit((prev) => ({
                                 ...prev,
                                 [module._id]: module.title,

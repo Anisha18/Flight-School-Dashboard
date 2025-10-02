@@ -45,17 +45,16 @@ export default function NewCourseCreate() {
 
   // Function to check if form is valid for submission
   const checkFormValidity = () => {
-    // Require course title and at least one module title
+    // Only require course title
     const hasValidCourseTitle = courseTitle.trim().length > 0;
-    const hasValidModuleTitle = moduleTitle.trim().length > 0;
 
-    return hasValidCourseTitle && hasValidModuleTitle;
+    return hasValidCourseTitle;
   };
 
   // Update canSubmit whenever form data changes
   React.useEffect(() => {
     setCanSubmit(checkFormValidity());
-  }, [courseTitle, moduleTitle]);
+  }, [courseTitle]);
 
   // Handle back button click to navigate to media library
   const handleBackClick = () => {
