@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/newCourseCreate.css";
+import SuccessMessage from "./successMessage.js";
 
 const IconBack = () => (
-  <span className="material-symbols-outlined">arrow_back_ios_new</span>
+  <span className="material-symbols-outlined">arrow_back</span>
 );
 
 export default function NewCourseCreate() {
@@ -17,6 +18,8 @@ export default function NewCourseCreate() {
 
   const [groups, setGroups] = useState([]); // fetched groups
   const [selectedGroups, setSelectedGroups] = useState([]); // store group IDs
+  const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
+  const [canSubmit, setCanSubmit] = useState(false);
 
   // 🔵 Fetch groups from API
   useEffect(() => {
@@ -40,6 +43,20 @@ export default function NewCourseCreate() {
     );
   };
 
+  // Function to check if form is valid for submission
+  const checkFormValidity = () => {
+    // Require course title and at least one module title
+    const hasValidCourseTitle = courseTitle.trim().length > 0;
+    const hasValidModuleTitle = moduleTitle.trim().length > 0;
+
+    return hasValidCourseTitle && hasValidModuleTitle;
+  };
+
+  // Update canSubmit whenever form data changes
+  React.useEffect(() => {
+    setCanSubmit(checkFormValidity());
+  }, [courseTitle, moduleTitle]);
+
   // Handle back button click to navigate to media library
   const handleBackClick = () => {
     navigate("/media");
@@ -56,32 +73,45 @@ export default function NewCourseCreate() {
       });
 
       console.log("Course created:", res.data);
-      alert(" Course created successfully!");
+      setSuccessMsg({ show: true, text: "Course created successfully!" });
       // reset form
       setCourseTitle("");
       setModuleTitle("");
       setLessonTitle("");
       setSelectedGroups([]);
-      navigate("/media");
+
+      // Navigate after a short delay to show the success message
+      setTimeout(() => {
+        navigate("/media");
+      }, 1500);
     } catch (error) {
       console.error("Error creating course:", error);
-      alert("Error creating course");
+      setSuccessMsg({ show: true, text: "Error creating course" });
     }
   };
 
   return (
     <div className="dashboard-fsl">
       <div className="dashboard-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
           <button className="back-button" onClick={handleBackClick}>
             <IconBack />
           </button>
 
-          <h3 className="page-heading" style={{ marginBottom: "3px" }}>
+          <h3
+            className="page-heading"
+            style={{ marginTop: "42px", marginBottom: "3px" }}
+          >
             Flight School Library
           </h3>
         </div>
       </div>
+
+      <SuccessMessage
+        show={successMsg.show}
+        message={successMsg.text}
+        onClose={() => setSuccessMsg({ show: false, text: "" })}
+      />
 
       <div className="course-edit-container-ncc">
         {/* Course Title Section */}
@@ -89,8 +119,9 @@ export default function NewCourseCreate() {
           <div className="course-title-header-ncc">
             <h2 className="section-header-ncc">Course Title</h2>
             <button
-              className="save-course-btn-ncc"
+              className={`save-course-btn-ncc ${!canSubmit ? "disabled" : ""}`}
               onClick={handleCreateCourse}
+              disabled={!canSubmit}
             >
               Create Course
             </button>
