@@ -3,12 +3,12 @@ const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const Enrolment = require("../models/enrolmentModel"); 
 const User = require("../models/userModel");           
-
+const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---- Utility: hydrate course with modules + lessons ----
 async function hydrateCourse(courseId) {
   let course = await Course.findById(courseId)
-    .populate("accessGroups", "_id name") // ✅ Populate groups
+    .populate("accessGroups", "_id name") // Populate groups
     .lean();
 
   if (!course) return null;
@@ -59,7 +59,7 @@ exports.createCourse = async (req, res) => {
         title: moduleTitle,
         courseId: newCourse._id,
         lessons: [],
-        order: 0 // 👈 default order for first module
+        order: 0 // default order for first module
       });
       await newModule.save();
 
@@ -68,7 +68,7 @@ exports.createCourse = async (req, res) => {
         const newLesson = new Lesson({
           title: lessonTitle,
           moduleId: newModule._id,
-          order: 0, // 👈 default order for first lesson
+          order: 0, // default order for first lesson
           completed: false,
           tags: []
         });
@@ -103,7 +103,7 @@ exports.updateCourse = async (req, res) => {
     if (req.body.title) updateData.title = req.body.title;
     if (req.body.description) updateData.description = req.body.description;
     if (req.body.shortTitle) updateData.shortTitle = req.body.shortTitle;
-    if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups; // ✅
+    if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups; // 
 
     const updated = await Course.findByIdAndUpdate(id, updateData, { new: true });
     if (!updated) return res.status(404).json({ message: "Course not found" });
@@ -143,30 +143,52 @@ exports.deleteCourse = async (req, res) => {
 };
 
 // ---- Add a module ----
-// Add Module
 exports.addModule = async (req, res) => {
   try {
-    const { id } = req.params; // courseId
+    const { id } = req.params;              // courseId
     const { title } = req.body;
 
-    const course = await Course.findById(id).populate("modules");
+    if (!title || !title.trim()) {
+      return res.status(400).json({ message: "Module title is required." });
+    }
+
+    const course = await Course.findById(id).lean();
     if (!course) return res.status(404).json({ message: "Course not found" });
 
-    const order = course.modules.length; // next index
+    // Prevent duplicate titles (case-insensitive) within the same course
+    const dup = await Module.findOne({
+      courseId: id,
+      title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
+    }).lean();
 
-    const newModule = new Module({ title, courseId: id, lessons: [], order });
-    await newModule.save();
+    if (dup) {
+      return res.status(400).json({ message: "A module with this name already exists in this course." });
+    }
 
-    course.modules.push(newModule._id);
-    await course.save();
+    // Append at the end: order = current max + 1
+    const last = await Module.find({ courseId: id })
+      .sort({ order: -1 })
+      .limit(1)
+      .lean();
+    const order = (last[0]?.order ?? -1) + 1;
+
+    const newModule = await Module.create({
+      title: title.trim(),
+      courseId: id,
+      lessons: [],
+      order,
+    });
+
+    // attach to course.modules 
+    await Course.updateOne({ _id: id }, { $push: { modules: newModule._id } });
 
     const hydrated = await hydrateCourse(id);
     res.status(201).json({ message: "Module added", course: hydrated });
   } catch (err) {
+    console.error("addModule error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
-
 
 // ---- Delete a module ----
 exports.deleteModule = async (req, res) => {
@@ -186,6 +208,31 @@ exports.deleteModule = async (req, res) => {
     res.status(200).json({ message: "Module deleted", course: hydrated });
   } catch (error) {
     console.error("Error deleting module:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// Update module title
+exports.updateModuleTitle = async (req, res) => {
+  try {
+    const { id } = req.params; // moduleId
+    const { title } = req.body;
+
+    if (!title) return res.status(400).json({ message: "Title is required" });
+
+    const updatedModule = await Module.findByIdAndUpdate(
+      id,
+      { title },
+      { new: true }
+    );
+
+    if (!updatedModule) return res.status(404).json({ message: "Module not found" });
+
+    // Return hydrated course so UI refreshes
+    const hydrated = await hydrateCourse(updatedModule.courseId);
+    res.status(200).json({ message: "Module updated", course: hydrated });
+  } catch (error) {
+    console.error("Error updating module:", error);
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
@@ -234,6 +281,33 @@ exports.deleteLesson = async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
+
+// ---- Update lesson title ----
+exports.updateLessonTitle = async (req, res) => {
+  try {
+    const { id } = req.params; // lessonId
+    const { title } = req.body;
+
+    if (!title) return res.status(400).json({ message: "Title is required" });
+
+    const updatedLesson = await Lesson.findByIdAndUpdate(
+      id,
+      { title },
+      { new: true }
+    );
+
+    if (!updatedLesson) return res.status(404).json({ message: "Lesson not found" });
+
+    // Return hydrated course so UI refreshes
+    const hydrated = await hydrateCourse(updatedLesson.moduleId?.courseId);
+    res.status(200).json({ message: "Lesson updated", course: hydrated });
+  } catch (error) {
+    console.error("Error updating lesson:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// ---- Get all courses (list view) ----
 exports.getAllCourses = async (req, res) => {
   try {
     const courses = await Course.find({})
