@@ -17,6 +17,11 @@ const {
   createGroup,
   getAllGroups,
   getUsersWithGroups,
+  updateGroup,
+  addUserToGroup,
+  removeUserFromGroup,
+  deleteGroupAndCleanup,
+  getUnassignedUsers,
 } = require("../controllers/groupController");
 
 const Group = require("../models/groupModel");
@@ -405,6 +410,315 @@ describe("groupController - first 3 functions", () => {
 
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({ message: "Failed to fetch users with groups" });
+    });
+  });
+
+  // ==========================================================================================
+  // updateGroup
+  // ==========================================================================================
+  describe("updateGroup", () => {
+    /**
+     * Test: Responds with updatedGroup when found.
+     * Scenario: Group.findByIdAndUpdate resolves to updated doc.
+     * Expected: res.json(updatedGroup)
+     */
+    it("returns updated group on success", async () => {
+      const updated = { _id: "g1", name: "NewName" };
+      Group.findByIdAndUpdate.mockResolvedValue(updated);
+
+      const req = mockReq({ name: "NewName" }, {}, { groupId: "g1" });
+      const res = mockRes();
+      await updateGroup(req, res);
+
+      expect(Group.findByIdAndUpdate).toHaveBeenCalledWith(
+        "g1",
+        { name: "NewName" },
+        { new: true, runValidators: true }
+      );
+      expect(res.json).toHaveBeenCalledWith(updated);
+    });
+
+    /**
+     * Test: Responds 404 when group not found.
+     * Scenario: Group.findByIdAndUpdate resolves null.
+     * Expected: 404 + { message: "Group not found" }
+     */
+    it("404 when group not found", async () => {
+      Group.findByIdAndUpdate.mockResolvedValue(null);
+
+      const req = mockReq({ name: "X" }, {}, { groupId: "bad" });
+      const res = mockRes();
+      await updateGroup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledWith({ message: "Group not found" });
+    });
+
+    /**
+     * Test: Responds 500 on DB error.
+     * Scenario: Group.findByIdAndUpdate rejects.
+     * Expected: 500 + { message: "Failed to update group name" }
+     */
+    it("500 when update throws", async () => {
+      Group.findByIdAndUpdate.mockRejectedValue(new Error("db fail"));
+
+      const req = mockReq({ name: "X" }, {}, { groupId: "g1" });
+      const res = mockRes();
+      await updateGroup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ message: "Failed to update group name" });
+    });
+  });
+
+  // ==========================================================================================
+  // addUserToGroup
+  // ==========================================================================================
+  describe("addUserToGroup", () => {
+    /**
+     * Test: Success ⇒ returns updated user with groups populated.
+     * Scenario: User.findByIdAndUpdate + .populate resolves user doc.
+     * Expected: res.json(user)
+     */
+    it("success ⇒ returns updated user", async () => {
+      const updatedUser = { _id: "u1", groups: [{ _id: "g1", name: "Alpha" }] };
+      const chain = { populate: jest.fn().mockResolvedValue(updatedUser) };
+      User.findByIdAndUpdate.mockReturnValue(chain);
+
+      const req = mockReq({}, {}, { userId: "u1", groupId: "g1" });
+      const res = mockRes();
+      await addUserToGroup(req, res);
+
+      expect(User.findByIdAndUpdate).toHaveBeenCalledWith(
+        "u1",
+        { $addToSet: { groups: "g1" } },
+        { new: true }
+      );
+      expect(chain.populate).toHaveBeenCalledWith("groups", "name");
+      expect(res.json).toHaveBeenCalledWith(updatedUser);
+    });
+
+    /**
+     * Test: Responds 404 when user not found.
+     * Scenario: populate resolves null.
+     * Expected: 404 + { message: "User not found" }
+     */
+    it("404 when user not found", async () => {
+      const chain = { populate: jest.fn().mockResolvedValue(null) };
+      User.findByIdAndUpdate.mockReturnValue(chain);
+
+      const req = mockReq({}, {}, { userId: "bad", groupId: "g1" });
+      const res = mockRes();
+      await addUserToGroup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledWith({ message: "User not found" });
+    });
+
+    /**
+     * Test: Responds 500 when query throws.
+     * Scenario: populate rejects.
+     * Expected: 500 + { message: "Failed to add user to group" }
+     */
+    it("500 when query throws", async () => {
+      const chain = { populate: jest.fn().mockRejectedValue(new Error("fail")) };
+      User.findByIdAndUpdate.mockReturnValue(chain);
+
+      const req = mockReq({}, {}, { userId: "u1", groupId: "g1" });
+      const res = mockRes();
+      await addUserToGroup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ message: "Failed to add user to group" });
+    });
+  });
+
+  // ==========================================================================================
+  // removeUserFromGroup
+  // ==========================================================================================
+  describe("removeUserFromGroup", () => {
+    /**
+     * Test: Success ⇒ returns updated user after removing group.
+     * Scenario: User.findByIdAndUpdate + .populate resolves updated doc.
+     * Expected: res.json(user)
+     */
+    it("success ⇒ returns updated user", async () => {
+      const updatedUser = { _id: "u1", groups: [] };
+      const chain = { populate: jest.fn().mockResolvedValue(updatedUser) };
+      User.findByIdAndUpdate.mockReturnValue(chain);
+
+      const req = mockReq({}, {}, { userId: "u1", groupId: "g1" });
+      const res = mockRes();
+      await removeUserFromGroup(req, res);
+
+      expect(User.findByIdAndUpdate).toHaveBeenCalledWith(
+        "u1",
+        { $pull: { groups: "g1" } },
+        { new: true }
+      );
+      expect(chain.populate).toHaveBeenCalledWith("groups", "name");
+      expect(res.json).toHaveBeenCalledWith(updatedUser);
+    });
+
+    /**
+     * Test: Responds 404 when user not found.
+     * Scenario: populate resolves null.
+     * Expected: 404 + { message: "User not found" }
+     */
+    it("404 when user not found", async () => {
+      const chain = { populate: jest.fn().mockResolvedValue(null) };
+      User.findByIdAndUpdate.mockReturnValue(chain);
+
+      const req = mockReq({}, {}, { userId: "bad", groupId: "g1" });
+      const res = mockRes();
+      await removeUserFromGroup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledWith({ message: "User not found" });
+    });
+
+    /**
+     * Test: Responds 500 when DB throws.
+     * Scenario: populate rejects.
+     * Expected: 500 + { message: "Failed to remove user from group" }
+     */
+    it("500 when DB error", async () => {
+      const chain = { populate: jest.fn().mockRejectedValue(new Error("err")) };
+      User.findByIdAndUpdate.mockReturnValue(chain);
+
+      const req = mockReq({}, {}, { userId: "u1", groupId: "g1" });
+      const res = mockRes();
+      await removeUserFromGroup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ message: "Failed to remove user from group" });
+    });
+  });
+
+  // ==========================================================================================
+  // deleteGroupAndCleanup
+  // ==========================================================================================
+  describe("deleteGroupAndCleanup", () => {
+    /**
+     * Test: Success ⇒ removes group from users and deletes group doc.
+     * Scenario: updateMany modifies users, deleteOne deletes group.
+     * Expected: res.json({ ok:true, removedFromUsers, deletedGroupId })
+     */
+    it("success ⇒ removes from users and deletes group", async () => {
+      User.updateMany.mockResolvedValue({ modifiedCount: 2 });
+      Group.deleteOne.mockResolvedValue({ deletedCount: 1 });
+
+      const req = mockReq({}, {}, { groupId: "g1" });
+      const res = mockRes();
+      await deleteGroupAndCleanup(req, res);
+
+      expect(User.updateMany).toHaveBeenCalledWith(
+        { groups: "g1" },
+        { $pull: { groups: "g1" } }
+      );
+      expect(Group.deleteOne).toHaveBeenCalledWith({ _id: "g1" });
+      expect(res.json).toHaveBeenCalledWith({
+        ok: true,
+        removedFromUsers: 2,
+        deletedGroupId: "g1",
+      });
+    });
+
+    /**
+     * Test: Responds 404 when group not found.
+     * Scenario: updateMany.modifiedCount = 0, deleteOne.deletedCount = 0
+     * Expected: 404 + { message: "Group not found" }
+     */
+    it("404 when group not found", async () => {
+      User.updateMany.mockResolvedValue({ modifiedCount: 0 });
+      Group.deleteOne.mockResolvedValue({ deletedCount: 0 });
+
+      const req = mockReq({}, {}, { groupId: "bad" });
+      const res = mockRes();
+      await deleteGroupAndCleanup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledWith({ message: "Group not found" });
+    });
+
+    /**
+     * Test: Responds 500 when DB throws.
+     * Scenario: updateMany or deleteOne rejects.
+     * Expected: 500 + { message: "Failed to delete group" }
+     */
+    it("500 when DB throws", async () => {
+      User.updateMany.mockRejectedValue(new Error("fail"));
+
+      const req = mockReq({}, {}, { groupId: "g1" });
+      const res = mockRes();
+      await deleteGroupAndCleanup(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ message: "Failed to delete group" });
+    });
+  });
+
+  // ==========================================================================================
+  // getUnassignedUsers
+  // ==========================================================================================
+  describe("getUnassignedUsers", () => {
+    const mockUsers = [
+      { _id: "u1", firstName: "A", lastName: "Z", email: "a@a.com", groups: [] },
+      { _id: "u2", firstName: "B", lastName: "Y", email: "b@b.com", groups: [] },
+    ];
+
+    const expected = mockUsers.map(u => ({
+      _id: u._id,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      groups: [],
+    }));
+
+    // Helper chain for User.find().select().sort().lean()
+    const makeFindChain = (resolved, rejectErr) => {
+      const chain = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        lean: rejectErr
+          ? jest.fn().mockRejectedValue(rejectErr)
+          : jest.fn().mockResolvedValue(resolved),
+      };
+      User.find.mockReturnValue(chain);
+      return chain;
+    };
+
+    /**
+     * Test: Success ⇒ returns users with no groups.
+     * Scenario: User.find({ groups:$size:0, enabled:true }).lean() resolves users.
+     * Expected: res.json(mapped users with empty groups)
+     */
+    it("success ⇒ returns mapped unassigned users", async () => {
+      const chain = makeFindChain(mockUsers);
+
+      const req = mockReq();
+      const res = mockRes();
+      await getUnassignedUsers(req, res);
+
+      expect(User.find).toHaveBeenCalledWith({ groups: { $size: 0 }, enabled: true });
+      expect(chain.select).toHaveBeenCalledWith("firstName lastName email groups");
+      expect(chain.sort).toHaveBeenCalledWith({ lastName: 1, firstName: 1 });
+      expect(res.json).toHaveBeenCalledWith(expected);
+    });
+
+    /**
+     * Test: Responds 500 when query fails.
+     * Scenario: User.find().select().sort().lean() rejects.
+     * Expected: 500 + { message: "Failed to fetch unassigned users" }
+     */
+    it("500 when query fails", async () => {
+      makeFindChain(null, new Error("fail"));
+
+      const req = mockReq();
+      const res = mockRes();
+      await getUnassignedUsers(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ message: "Failed to fetch unassigned users" });
     });
   });
 });
