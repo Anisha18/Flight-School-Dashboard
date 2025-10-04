@@ -1,5 +1,5 @@
 import "../css/assignGroupForStudent.css";
-import SuccessMessage from "../components/successMessage.js"; 
+import SuccessMessage from "../components/successMessage.js";
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "../css/addStudent.css";
@@ -25,18 +25,18 @@ export default function AssignGroupForStudent({
   const [confirmRemove, setConfirmRemove] = useState({
     visible: false,
     index: null,
-    groupName: ""
+    groupName: "",
   });
 
   // Handle removing a group
   const handleRemoveGroup = (index) => {
     const group = modifiedGroups[index];
     const groupName = typeof group === "string" ? group : group.name;
-    
+
     setConfirmRemove({
       visible: true,
       index,
-      groupName
+      groupName,
     });
   };
 
@@ -46,7 +46,9 @@ export default function AssignGroupForStudent({
 
     if (groupId) {
       try {
-        await axios.delete(`${API_BASE}/api/groups/${groupId}/users/${studentId}`);
+        await axios.delete(
+          `${API_BASE}/api/groups/${groupId}/users/${studentId}`
+        );
         const updatedGroups = modifiedGroups.filter(
           (_, i) => i !== confirmRemove.index
         );
@@ -55,7 +57,7 @@ export default function AssignGroupForStudent({
         setTimeout(() => setMsg({ text: "", type: "" }), 3000);
       } catch (err) {
         console.error(err);
-        setMsg({text: "Failed to remove group.", type:"error"});
+        setMsg({ text: "Failed to remove group.", type: "error" });
       }
     }
 
@@ -79,7 +81,9 @@ export default function AssignGroupForStudent({
         if (!isAlreadyAssigned) {
           try {
             // Call backend to add group
-            await axios.put(`${API_BASE}/api/groups/${groupId}/users/${studentId}`);
+            await axios.put(
+              `${API_BASE}/api/groups/${groupId}/users/${studentId}`
+            );
 
             // Update local state
             const updatedGroups = [...modifiedGroups, selectedGroup];
@@ -91,12 +95,15 @@ export default function AssignGroupForStudent({
             setTimeout(() => setMsg({ text: "", type: "" }), 3000);
           } catch (err) {
             console.error(err);
-            setMsg({text: "Failed to add group. Try again.", type:"error"});
+            setMsg({ text: "Failed to add group. Try again.", type: "error" });
             // Notify parent
             if (onSaved) onSaved();
           }
         } else {
-          setMsg({ text: "This group is already assigned to the student.", type: "error" });
+          setMsg({
+            text: "This group is already assigned to the student.",
+            type: "error",
+          });
           setTimeout(() => setMsg({ text: "", type: "" }), 3000);
         }
       }
@@ -119,7 +126,7 @@ export default function AssignGroupForStudent({
         const response = await axios.get(`${API_BASE}/api/groups`);
         setGroups(response.data || []);
       } catch (e) {
-        setMsg({text: "Failed to load groups data.", type:"error" });
+        setMsg({ text: "Failed to load groups data.", type: "error" });
       }
     };
     fetchOptions();
@@ -144,7 +151,11 @@ export default function AssignGroupForStudent({
         </div>
 
         {msg.text && (
-          <div className={`alert ${msg.type === "success" ? "alert-success" : "alert-error"}`}>
+          <div
+            className={`alert ${
+              msg.type === "success" ? "alert-success" : "alert-error"
+            }`}
+          >
             {msg.text}
           </div>
         )}
@@ -255,13 +266,17 @@ export default function AssignGroupForStudent({
                 Confirm Removal?
               </h3>
               <p>
-                Are you sure you want to remove <strong>{studentName}</strong> from <strong>{confirmRemove.groupName}</strong>?
+                Are you sure you want to remove <strong>{studentName}</strong>{" "}
+                from <strong>{confirmRemove.groupName}</strong>?
               </p>
               <div className="confirm-buttons">
                 <button className="btn cancel-btn" onClick={cancelRemoveGroup}>
                   Cancel
                 </button>
-                <button className="btn confirm-btn" onClick={confirmRemoveGroup}>
+                <button
+                  className="btn confirm-btn"
+                  onClick={confirmRemoveGroup}
+                >
                   Remove
                 </button>
               </div>
