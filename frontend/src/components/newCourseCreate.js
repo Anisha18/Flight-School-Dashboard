@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/newCourseCreate.css";
 import SuccessMessage from "./successMessage.js";
+import Toast from "../components/toast.js";   // ⬅️ import Toast
+import Select from "react-select";
+
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
@@ -16,21 +19,20 @@ export default function NewCourseCreate() {
   const [lessonTitle, setLessonTitle] = useState("");
   const navigate = useNavigate();
 
-  const [groups, setGroups] = useState([]); // fetched groups
-  const [selectedGroups, setSelectedGroups] = useState([]); // store group IDs
+  const [groups, setGroups] = useState([]); 
+  const [selectedGroups, setSelectedGroups] = useState([]); 
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
+  const [errorMsg, setErrorMsg] = useState({ show: false, text: "" }); // 🔴 error state
   const [canSubmit, setCanSubmit] = useState(false);
 
-  // 🔵 Fetch groups from API
+  // 🔵 Fetch groups
   useEffect(() => {
     axios
       .get(`${API_BASE}/api/groups`)
-      .then((res) => {
-        console.log("Groups from API:", res.data); // debug
-        setGroups(res.data);
-      })
+      .then((res) => setGroups(res.data))
       .catch((err) => {
         console.error("Error fetching groups:", err);
+        setErrorMsg({ show: true, text: "Failed to load groups." });
       });
   }, [API_BASE]);
 
@@ -43,65 +45,51 @@ export default function NewCourseCreate() {
     );
   };
 
-  // Function to check if form is valid for submission
-  const checkFormValidity = () => {
-    // Only require course title
-    const hasValidCourseTitle = courseTitle.trim().length > 0;
-
-    return hasValidCourseTitle;
-  };
-
-  // Update canSubmit whenever form data changes
-  React.useEffect(() => {
-    setCanSubmit(checkFormValidity());
+  // Validation
+  useEffect(() => {
+    setCanSubmit(courseTitle.trim().length > 0);
   }, [courseTitle]);
 
-  // Handle back button click to navigate to media library
-  const handleBackClick = () => {
-    navigate("/media");
-  };
+  // Navigate back
+  const handleBackClick = () => navigate("/media");
 
-  // 🔵 Create Course
-  // 🔵 Create Course
-const handleCreateCourse = async () => {
-  try {
-    const res = await axios.post(`${API_BASE}/api/course`, {
-      title: courseTitle,
-      moduleTitle,
-      lessonTitle,
-      accessGroups: selectedGroups,
-    });
-
-    console.log("Course created:", res.data);
-    setSuccessMsg({ show: true, text: "Course created successfully!" });
-
-    // reset form
-    setCourseTitle("");
-    setModuleTitle("");
-    setLessonTitle("");
-    setSelectedGroups([]);
-
-    setTimeout(() => {
-      navigate("/media");
-    }, 1500);
-  } catch (error) {
-    console.error("Error creating course:", error);
-
-   
-    if (error.response && error.response.status === 400) {
-      setSuccessMsg({
-        show: true,
-        text: error.response.data.message || "Course already exists",
+  // Create course
+  const handleCreateCourse = async () => {
+    try {
+      await axios.post(`${API_BASE}/api/course`, {
+        title: courseTitle,
+        moduleTitle,
+        lessonTitle,
+        accessGroups: selectedGroups,
       });
-    } else {
-      setSuccessMsg({
-        show: true,
-        text: "Unexpected error while creating course",
-      });
+
+      setSuccessMsg({ show: true, text: "Course created successfully!" });
+      setErrorMsg({ show: false, text: "" });
+
+      // reset
+      setCourseTitle("");
+      setModuleTitle("");
+      setLessonTitle("");
+      setSelectedGroups([]);
+
+      setTimeout(() => navigate("/media"), 1500);
+    } catch (error) {
+      console.error("Error creating course:", error);
+      setSuccessMsg({ show: false, text: "" });
+
+      if (error.response && error.response.status === 400) {
+        setErrorMsg({
+          show: true,
+          text: error.response.data.message || "Course already exists",
+        });
+      } else {
+        setErrorMsg({
+          show: true,
+          text: "Unexpected error while creating course",
+        });
+      }
     }
-  }
-};
-
+  };
 
   return (
     <div className="dashboard-fsl">
@@ -120,11 +108,21 @@ const handleCreateCourse = async () => {
         </div>
       </div>
 
+      {/* ✅ Success */}
       <SuccessMessage
         show={successMsg.show}
         message={successMsg.text}
         onClose={() => setSuccessMsg({ show: false, text: "" })}
       />
+
+      {/* ✅ Error */}
+      {errorMsg.show && (
+        <Toast
+          message={errorMsg.text}
+          type="error"
+          onClose={() => setErrorMsg({ show: false, text: "" })}
+        />
+      )}
 
       <div className="course-edit-container-ncc">
         {/* Course Title Section */}
@@ -153,32 +151,45 @@ const handleCreateCourse = async () => {
           </div>
         </div>
 
-        {/* Student Access Groups Section */}
-        <div className="access-groups-section-ncc">
-          <h2 className="section-header-ncc">Student Access Groups</h2>
-          <div className="groups-tags-container-ncc">
-            {groups.length > 0 ? (
-              groups.map((group) => (
-                <span
-                  key={group._id}
-                  className={`group-tag-ncc ${
-                    selectedGroups.includes(group._id) ? "selected" : ""
-                  }`}
-                  onClick={() => handleGroupClick(group._id)}
-                >
-                  {/* safe render */}
-                  {typeof group.name === "string"
-                    ? group.name
-                    : JSON.stringify(group.name)}
-                </span>
-              ))
-            ) : (
-              <p>Loading groups...</p>
-            )}
-          </div>
-        </div>
+        {/* Student Access Groups */}
+<div className="access-groups-section-ncc">
+  <h2 className="section-header-ncc">Student Access Groups</h2>
 
-        {/* Upload Section */}
+  <div className="groups-tags-container-ncc">
+    {/* Selected groups as tags */}
+    {groups
+      .filter((g) => selectedGroups.includes(g._id))
+      .map((g) => (
+        <div
+          key={g._id}
+          className="group-tag-ncc selected"
+          onClick={() => handleGroupClick(g._id)} // deselect
+        >
+          {g.name}
+        </div>
+      ))}
+
+    {/* Inline search dropdown */}
+    <div className="group-search-ncc">
+      <Select
+        options={groups
+          .filter((g) => !selectedGroups.includes(g._id))
+          .map((g) => ({ value: g._id, label: g.name }))}
+        onChange={(selected) => {
+          if (selected && !selectedGroups.includes(selected.value)) {
+            setSelectedGroups([...selectedGroups, selected.value]);
+          }
+        }}
+        placeholder="Search..."
+        classNamePrefix="custom-select"
+        isClearable
+      />
+    </div>
+  </div>
+</div>
+
+
+        {/* Upload */}
         <div className="modules-section-ncc">
           <h2 className="section-header-ncc">Upload</h2>
           <div className="modules-list-ncc">
@@ -195,7 +206,7 @@ const handleCreateCourse = async () => {
           </div>
         </div>
 
-        {/* Module Section */}
+        {/* Module Title */}
         <div className="modules-section-ncc">
           <h2 className="section-header-ncc">Module Title</h2>
           <div className="modules-list-ncc">
@@ -211,7 +222,7 @@ const handleCreateCourse = async () => {
           </div>
         </div>
 
-        {/* Lesson Title Section */}
+        {/* Lesson Title */}
         <div className="lessons-section-ncc">
           <h2 className="section-header-ncc">Lesson Title</h2>
           <div className="modules-list-ncc">
@@ -228,6 +239,5 @@ const handleCreateCourse = async () => {
         </div>
       </div>
     </div>
-    // </div>
   );
 }

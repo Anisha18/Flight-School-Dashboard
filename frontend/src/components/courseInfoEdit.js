@@ -6,6 +6,8 @@ import SuccessMessage from "./successMessage.js";
 import AddModule from "./addModule";
 import AddLesson from "./addLesson";
 import Select from "react-select";
+import Toast from "./toast.js";
+
 
 
 const API_BASE = process.env.REACT_APP_API_BASE;
@@ -24,6 +26,9 @@ export default function CourseInfoEdit() {
   const [groups, setGroups] = useState([]);
   const [selectedGroups, setSelectedGroups] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
+  
+
+
 
   // inline edit state
   const [modulesInEdit, setModulesInEdit] = useState({});
@@ -36,6 +41,7 @@ export default function CourseInfoEdit() {
   const [hasChanges, setHasChanges] = useState(false);
 
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
+  const [errorMsg, setErrorMsg] = useState({ show: false, text: "" });
   const [showDeleteModuleConfirm, setShowDeleteModuleConfirm] = useState(false);
   const [pendingDeleteModules, setPendingDeleteModules] = useState([]);
   const [showAddModule, setShowAddModule] = useState(false);
@@ -242,7 +248,7 @@ export default function CourseInfoEdit() {
       setSuccessMsg({ show: true, text: "Course saved successfully!" });
     } catch (err) {
       console.error("Error saving course:", err?.response?.data || err);
-      setSuccessMsg({
+      setErrorMsg({
         show: true,
         text: err?.response?.data?.message || "Failed to save course",
       });
@@ -689,6 +695,12 @@ export default function CourseInfoEdit() {
           message={successMsg.text}
           onClose={() => setSuccessMsg({ show: false, text: "" })}
         />
+        <Toast
+          message={errorMsg.show ? errorMsg.text : ""}
+          type="error"
+          onClose={() => setErrorMsg({ show: false, text: "" })}
+        />
+
 
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
@@ -890,21 +902,43 @@ export default function CourseInfoEdit() {
 
         {/* Access Groups */}
         
-         <div className="access-groups-section-cie">
+        {/* Access Groups */}
+<div className="access-groups-section-cie">
   <h2 className="section-header-cie">Student Access Groups</h2>
-  <Select
-    isMulti
-    options={groups.map((g) => ({ value: g._id, label: g.name }))}
-    value={groups
+
+  {/* Tags + Search Bar inline */}
+  <div className="groups-tags-container-cie">
+    {groups
       .filter((g) => selectedGroups.includes(g._id))
-      .map((g) => ({ value: g._id, label: g.name }))}
-    onChange={(selected) => {
-      setSelectedGroups(selected.map((s) => s.value));
-    }}
-    placeholder="Select student groups..."
-    classNamePrefix="custom-select"
-  />
+      .map((g) => (
+        <div
+          key={g._id}
+          className="group-tag-cie selected"
+          onClick={() => handleGroupClick(g._id)} // deselect
+        >
+          {g.name}
+        </div>
+      ))}
+
+    {/* Search bar placed inline with tags */}
+    <div className="group-search-cie">
+      <Select
+        options={groups
+          .filter((g) => !selectedGroups.includes(g._id))
+          .map((g) => ({ value: g._id, label: g.name }))}
+        onChange={(selected) => {
+          if (selected && !selectedGroups.includes(selected.value)) {
+            setSelectedGroups([...selectedGroups, selected.value]);
+          }
+        }}
+        placeholder="Search..."
+        classNamePrefix="custom-select"
+        isClearable
+      />
+    </div>
+  </div>
 </div>
+
 
    
 

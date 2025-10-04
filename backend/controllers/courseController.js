@@ -112,13 +112,34 @@ exports.createCourse = async (req, res) => {
 
 
 // ---- Update course ----
-// ---- Update course ----
 exports.updateCourse = async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = {};
 
-    if (req.body.title) updateData.title = req.body.title;
+    if (req.body.title) {
+      const newTitle = req.body.title.trim();
+
+      // 🔍 Prevent empty title
+      if (!newTitle) {
+        return res.status(400).json({ message: "Course title cannot be empty." });
+      }
+
+      // 🔍 Check if another course already has this title
+      const existing = await Course.findOne({
+        _id: { $ne: id }, // exclude the current course
+        title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" }
+      }).lean();
+
+      if (existing) {
+        return res
+          .status(400)
+          .json({ message: "A course with this title already exists." });
+      }
+
+      updateData.title = newTitle;
+    }
+
     if (req.body.description) updateData.description = req.body.description;
     if (req.body.shortTitle) updateData.shortTitle = req.body.shortTitle;
     if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups;
