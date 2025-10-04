@@ -1,4 +1,3 @@
-// src/pages/mediaLibrary.js
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import MediaLibraryTable from "../components/mediaLibraryTable";
