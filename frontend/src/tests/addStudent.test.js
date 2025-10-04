@@ -9,7 +9,7 @@
  *  4) Dropdown empty states + blur/timeout behavior
  *  5) Edge branches (fallbacks on GET/POST; optional onSaved)
  *
- * Conventions & Guidelines (team standard):
+ * Conventions & Guidelines:
  *  - Prefer Testing Library queries users rely on (getByRole/getByLabelText/findBy*)
  *  - Follow AAA (Arrange-Act-Assert) and keep each “Act” small/linear
  *  - Await async updates before interacting/ asserting (waitFor/findBy*)
