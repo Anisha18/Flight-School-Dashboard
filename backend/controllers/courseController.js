@@ -3,6 +3,7 @@ const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const Enrolment = require("../models/enrolmentModel"); 
 const User = require("../models/userModel");           
+const { version } = require("mongoose");
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---- Utility: hydrate course with modules + lessons ----
@@ -42,12 +43,28 @@ exports.getCourseById = async (req, res) => {
 };
 
 // ---- Create a new course (optionally with module + lesson) ----
+// ---- Create a new course (optionally with module + lesson) ----
 exports.createCourse = async (req, res) => {
   try {
     const { title, moduleTitle, lessonTitle, accessGroups } = req.body;
 
+    if (!title || !title.trim()) {
+      return res.status(400).json({ message: "Course title is required." });
+    }
+
+    // 🔍 Check if course with same title already exists (case-insensitive)
+    const existing = await Course.findOne({
+      title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
+    }).lean();
+
+    if (existing) {
+      return res
+        .status(400)
+        .json({ message: "A course with this title already exists." });
+    }
+
     const newCourse = new Course({
-      title,
+      title: title.trim(),
       modules: [],
       accessGroups: accessGroups || [] // default empty array
     });
@@ -56,19 +73,18 @@ exports.createCourse = async (req, res) => {
     // Optional module
     if (moduleTitle) {
       const newModule = new Module({
-        title: moduleTitle,
+        title: moduleTitle.trim(),
         courseId: newCourse._id,
         lessons: [],
-        order: 0 // default order for first module
+        order: 0
       });
       await newModule.save();
 
-      // Optional lesson
       if (lessonTitle) {
         const newLesson = new Lesson({
-          title: lessonTitle,
+          title: lessonTitle.trim(),
           moduleId: newModule._id,
-          order: 0, // default order for first lesson
+          order: 0,
           completed: false,
           tags: []
         });
@@ -94,16 +110,40 @@ exports.createCourse = async (req, res) => {
 };
 
 
+
 // ---- Update course ----
 exports.updateCourse = async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = {};
 
-    if (req.body.title) updateData.title = req.body.title;
+    if (req.body.title) {
+      const newTitle = req.body.title.trim();
+
+      // 🔍 Prevent empty title
+      if (!newTitle) {
+        return res.status(400).json({ message: "Course title cannot be empty." });
+      }
+
+      // 🔍 Check if another course already has this title
+      const existing = await Course.findOne({
+        _id: { $ne: id }, // exclude the current course
+        title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" }
+      }).lean();
+
+      if (existing) {
+        return res
+          .status(400)
+          .json({ message: "A course with this title already exists." });
+      }
+
+      updateData.title = newTitle;
+    }
+
     if (req.body.description) updateData.description = req.body.description;
     if (req.body.shortTitle) updateData.shortTitle = req.body.shortTitle;
-    if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups; // 
+    if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups;
+    updateData.$inc = { version: 1 };
 
     const updated = await Course.findByIdAndUpdate(id, updateData, { new: true });
     if (!updated) return res.status(404).json({ message: "Course not found" });
@@ -115,6 +155,7 @@ exports.updateCourse = async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
+
 
 // ---- Delete course (cascade modules + lessons) ----
 exports.deleteCourse = async (req, res) => {
@@ -369,7 +410,7 @@ exports.listForLibraryLite = async (req, res) => {
     const counts = new Map(agg.map(a => [String(a._id), a.studentsEnrolled]));
 
     const courses = await Course.find({})
-      .select({ title: 1, published: 1, __v: 1, updatedAt: 1 })
+      .select({ title: 1, published: 1, version: 1, updatedAt: 1 })
       .lean();
 
     const rows = courses.map(c => ({
@@ -377,7 +418,7 @@ exports.listForLibraryLite = async (req, res) => {
       name: c.title,
       studentsEnrolled: counts.get(String(c._id)) ?? 0,
       status: c.published ? "Active" : "Inactive",
-      version: c.__v,
+      version: c.version,
       updatedAt: c.updatedAt
     }));
 
