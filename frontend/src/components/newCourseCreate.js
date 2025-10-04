@@ -62,32 +62,46 @@ export default function NewCourseCreate() {
   };
 
   // 🔵 Create Course
-  const handleCreateCourse = async () => {
-    try {
-      const res = await axios.post(`${API_BASE}/api/course`, {
-        title: courseTitle,
-        moduleTitle,
-        lessonTitle,
-        accessGroups: selectedGroups, // ✅ send selected group IDs
+  // 🔵 Create Course
+const handleCreateCourse = async () => {
+  try {
+    const res = await axios.post(`${API_BASE}/api/course`, {
+      title: courseTitle,
+      moduleTitle,
+      lessonTitle,
+      accessGroups: selectedGroups,
+    });
+
+    console.log("Course created:", res.data);
+    setSuccessMsg({ show: true, text: "Course created successfully!" });
+
+    // reset form
+    setCourseTitle("");
+    setModuleTitle("");
+    setLessonTitle("");
+    setSelectedGroups([]);
+
+    setTimeout(() => {
+      navigate("/media");
+    }, 1500);
+  } catch (error) {
+    console.error("Error creating course:", error);
+
+   
+    if (error.response && error.response.status === 400) {
+      setSuccessMsg({
+        show: true,
+        text: error.response.data.message || "Course already exists",
       });
-
-      console.log("Course created:", res.data);
-      setSuccessMsg({ show: true, text: "Course created successfully!" });
-      // reset form
-      setCourseTitle("");
-      setModuleTitle("");
-      setLessonTitle("");
-      setSelectedGroups([]);
-
-      // Navigate after a short delay to show the success message
-      setTimeout(() => {
-        navigate("/media");
-      }, 1500);
-    } catch (error) {
-      console.error("Error creating course:", error);
-      setSuccessMsg({ show: true, text: "Error creating course" });
+    } else {
+      setSuccessMsg({
+        show: true,
+        text: "Unexpected error while creating course",
+      });
     }
-  };
+  }
+};
+
 
   return (
     <div className="dashboard-fsl">
