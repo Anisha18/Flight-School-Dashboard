@@ -5,7 +5,7 @@ import "../css/courseInfoEdit.css";
 import SuccessMessage from "./successMessage.js";
 import AddModule from "./addModule";
 import AddLesson from "./addLesson";
-import Select from "react-select";
+import Select, { components } from "react-select";
 import Toast from "./toast.js";
 
 
@@ -640,6 +640,13 @@ export default function CourseInfoEdit() {
       lessonTitlesChanged
     );
   };
+  const NoSingleValue = (props) => {
+  return (
+    <components.Placeholder {...props}>
+      {props.selectProps.placeholder}
+    </components.Placeholder>
+  );
+};
 
   // Update hasChanges whenever relevant data changes
   React.useEffect(() => {
@@ -923,18 +930,21 @@ export default function CourseInfoEdit() {
     {/* Search bar placed inline with tags */}
     <div className="group-search-cie">
       <Select
-        options={groups
-          .filter((g) => !selectedGroups.includes(g._id))
-          .map((g) => ({ value: g._id, label: g.name }))}
-        onChange={(selected) => {
-          if (selected && !selectedGroups.includes(selected.value)) {
-            setSelectedGroups([...selectedGroups, selected.value]);
-          }
-        }}
-        placeholder="Search..."
-        classNamePrefix="custom-select"
-        isClearable
-      />
+  options={groups
+    .filter((g) => !selectedGroups.includes(g._id))
+    .map((g) => ({ value: g._id, label: g.name }))}
+  onChange={(selected) => {
+    if (selected && !selectedGroups.includes(selected.value)) {
+      setSelectedGroups([...selectedGroups, selected.value]);
+    }
+  }}
+  placeholder="Search here…"   
+  classNamePrefix="custom-select"
+  
+  components={{
+    SingleValue: NoSingleValue,  
+  }}
+/>
     </div>
   </div>
 </div>

@@ -4,7 +4,7 @@ import axios from "axios";
 import "../css/newCourseCreate.css";
 import SuccessMessage from "./successMessage.js";
 import Toast from "../components/toast.js";   // ⬅️ import Toast
-import Select from "react-select";
+import Select, { components } from "react-select"
 
 
 const IconBack = () => (
@@ -90,6 +90,13 @@ export default function NewCourseCreate() {
       }
     }
   };
+  const NoSingleValue = (props) => {
+  return (
+    <components.Placeholder {...props}>
+      {props.selectProps.placeholder}
+    </components.Placeholder>
+  );
+};
 
   return (
     <div className="dashboard-fsl">
@@ -172,18 +179,21 @@ export default function NewCourseCreate() {
     {/* Inline search dropdown */}
     <div className="group-search-ncc">
       <Select
-        options={groups
-          .filter((g) => !selectedGroups.includes(g._id))
-          .map((g) => ({ value: g._id, label: g.name }))}
-        onChange={(selected) => {
-          if (selected && !selectedGroups.includes(selected.value)) {
-            setSelectedGroups([...selectedGroups, selected.value]);
-          }
-        }}
-        placeholder="Search..."
-        classNamePrefix="custom-select"
-        isClearable
-      />
+  options={groups
+    .filter((g) => !selectedGroups.includes(g._id))
+    .map((g) => ({ value: g._id, label: g.name }))}
+  onChange={(selected) => {
+    if (selected && !selectedGroups.includes(selected.value)) {
+      setSelectedGroups([...selectedGroups, selected.value]);
+    }
+  }}
+  placeholder="Search here…"   
+  classNamePrefix="custom-select"
+  
+  components={{
+    SingleValue: NoSingleValue,  
+  }}
+/>
     </div>
   </div>
 </div>

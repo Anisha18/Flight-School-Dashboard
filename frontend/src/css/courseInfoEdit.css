@@ -476,8 +476,18 @@
 }
 
 .custom-select__menu {
-  width: 300px;          /* match control width */
+  width: 100%;                  /* follow the control width dynamically */
+  margin-top: 0;                /* attach menu directly to control */
+  border: 1px solid #1271ff;    /* same border */
+  border-top: none;             /* remove top border so it merges */
+  border-radius: 0 0 8px 8px;   /* round only bottom corners */
+  box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+  overflow: hidden;             /* avoid spilling content */
+  z-index: 10;   
+  max-height: 120px;   /* about 3 rows (3 * ~40px each) */
+  overflow-y: auto;               /* keep above other UI */
 }
+
 
 .custom-select__option {
   font-family: "Montserrat", sans-serif;
