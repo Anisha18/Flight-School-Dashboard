@@ -10,7 +10,7 @@ import AddStudentToGroup from "../components/addStudentToGroup";
 import SuccessMessage from "../components/successMessage.js";
 
 const IconBack = () => (
-  <span className="material-symbols-outlined">arrow_back_ios_new</span>
+  <span className="material-symbols-outlined">arrow_back</span>
 );
 
 const API_BASE = process.env.REACT_APP_API_BASE;
@@ -139,10 +139,13 @@ export default function StudentGroup() {
 
       const counts = {};
 
-      const unassignedRes = await axios.get(`${API_BASE}/api/groups/unassigned-users`, {
-        signal: controller?.signal,
-        timeout: 10000,
-      });
+      const unassignedRes = await axios.get(
+        `${API_BASE}/api/groups/unassigned-users`,
+        {
+          signal: controller?.signal,
+          timeout: 10000,
+        }
+      );
 
       counts.unassigned = Array.isArray(unassignedRes.data)
         ? unassignedRes.data.length
@@ -250,20 +253,30 @@ export default function StudentGroup() {
       />
       <div className="mainContent">
         {/* Header */}
-        <div className="header-with-back">
-          <button className="back-button" onClick={handleBackClick}>
-            <IconBack />
-          </button>
-          <h3
-            className="text-xl font-semibold"
-            style={{
-              fontFamily: "Montserrat, sans-serif",
-              fontWeight: 700,
-              fontSize: "24px",
-            }}
-          >
-            Student Group
-          </h3>
+        <div
+          className="header-with-back"
+          style={{ display: "flex", alignItems: "center", gap: "20px" }}
+        >
+          <>
+            <button className="back-button" onClick={handleBackClick}>
+              <IconBack />
+            </button>
+          </>
+
+          <>
+            <h3
+              className="text-xl font-semibold"
+              style={{
+                fontFamily: "Montserrat, sans-serif",
+                fontWeight: 700,
+                fontSize: "24px",
+                marginTop: "42px",
+                marginBottom: "3px",
+              }}
+            >
+              Student Group
+            </h3>
+          </>
         </div>
 
         {/* Group list */}
@@ -292,7 +305,9 @@ export default function StudentGroup() {
               {/* All students */}
               <div
                 className={`group-box ${
-                  selectedGroupId === null && selectedGroupName === null? "selected" : ""
+                  selectedGroupId === null && selectedGroupName === null
+                    ? "selected"
+                    : ""
                 }`}
                 onClick={handleShowAllStudents}
               >
@@ -310,17 +325,24 @@ export default function StudentGroup() {
                 onClick={async () => {
                   try {
                     setLoading(true);
-                    setSelectedGroupId(null); 
+                    setSelectedGroupId(null);
                     setSelectedGroupName("Unassigned");
 
-                    const response = await axios.get(`${API_BASE}/api/groups/unassigned-users`, {
-                      timeout: 10000,
-                    });
+                    const response = await axios.get(
+                      `${API_BASE}/api/groups/unassigned-users`,
+                      {
+                        timeout: 10000,
+                      }
+                    );
 
-                    const studentsList = Array.isArray(response.data) ? response.data : [];
+                    const studentsList = Array.isArray(response.data)
+                      ? response.data
+                      : [];
                     const mappedStudents = studentsList.map((s) => ({
                       id: s._id,
-                      name: `${s.firstName || ""} ${s.lastName || ""}`.trim() || "Unknown",
+                      name:
+                        `${s.firstName || ""} ${s.lastName || ""}`.trim() ||
+                        "Unknown",
                       groups: "", // explicitly no groups
                     }));
 
@@ -341,179 +363,181 @@ export default function StudentGroup() {
               >
                 <div className="group-content">
                   <span className="group-label">Unassigned</span>
-                  <span className="group-value">{groupCounts.unassigned || 0}</span>
+                  <span className="group-value">
+                    {groupCounts.unassigned || 0}
+                  </span>
                 </div>
               </div>
 
               {/* Existing groups */}
-              {groups.length > 0 ? (
-                groups.map((group) => (
-                  <div
-                    key={group._id}
-                    className={`group-box ${
-                      selectedGroupId === group._id ? "selected" : ""
-                    }`}
-                    onClick={() => handleGroupClick(group)}
-                  >
-                    <div className="group-content">
-                      {editingGroupId === group._id ? (
-                        <input
-                          type="text"
-                          className="group-edit-input"
-                          value={editedGroupName}
-                          onChange={(e) => setEditedGroupName(e.target.value)}
-                          onClick={(e) => e.stopPropagation()}
-                          autoFocus
-                        />
-                      ) : (
-                        <span className="group-label">{group.name}</span>
-                      )}
-                      <span className="group-value">
-                        {groupCounts[group.name] || 0}
-                      </span>
-                    </div>
+              {groups.length > 0
+                ? groups.map((group) => (
+                    <div
+                      key={group._id}
+                      className={`group-box ${
+                        selectedGroupId === group._id ? "selected" : ""
+                      }`}
+                      onClick={() => handleGroupClick(group)}
+                    >
+                      <div className="group-content">
+                        {editingGroupId === group._id ? (
+                          <input
+                            type="text"
+                            className="group-edit-input"
+                            value={editedGroupName}
+                            onChange={(e) => setEditedGroupName(e.target.value)}
+                            onClick={(e) => e.stopPropagation()}
+                            autoFocus
+                          />
+                        ) : (
+                          <span className="group-label">{group.name}</span>
+                        )}
+                        <span className="group-value">
+                          {groupCounts[group.name] || 0}
+                        </span>
+                      </div>
 
-                    <div className="group-actions">
-                      {editingGroupId === group._id ? (
-                        <>
-                          <button
-                            className="group-action-btn save-btn"
-                            onClick={async (e) => {
-                              e.stopPropagation();
-                              const newName = editedGroupName.trim();
-                              if (!newName) {
-                                setToast({
-                                  message: "Group name cannot be empty.",
-                                  type: "error",
-                                });
-                                return;
-                              }
-                              const nameExists = groups.some(
-                                (g) =>
-                                  g._id !== group._id &&
-                                  g.name.toLowerCase() ===
-                                    newName.toLowerCase()
-                              );
-                              if (nameExists) {
-                                setToast({
-                                  message:
-                                    "Group name already exists. Please choose a different name.",
-                                  type: "error",
-                                });
-                                return;
-                              }
-
-                              // If the name didn't actually change, just exit edit mode.
-                              if (
-                                newName.toLowerCase() ===
-                                group.name.toLowerCase()
-                              ) {
-                                setEditingGroupId(null);
-                                setEditedGroupName("");
-                                return;
-                              }
-
-                              try {
-                                // Update name in backend
-                                await axios.put(
-                                  `${API_BASE}/api/groups/${group._id}`,
-                                  { name: newName }
-                                );
-
-                                // Update local groups list
-                                setGroups((prev) =>
-                                  prev.map((g) =>
-                                    g._id === group._id
-                                      ? { ...g, name: newName }
-                                      : g
-                                  )
-                                );
-
-                                // Update counts with the new name (move value only when needed)
-                                setGroupCounts((prev) => {
-                                  const copy = { ...prev };
-                                  if (group.name in prev) {
-                                    copy[newName] = prev[group.name];
-                                    delete copy[group.name];
-                                  }
-                                  return copy;
-                                });
-
-                                // If this group is currently selected, update name and refresh only its students
-                                if (selectedGroupId === group._id) {
-                                  setSelectedGroupName(newName);
-                                  await handleGroupClick({
-                                    _id: group._id,
-                                    name: newName,
+                      <div className="group-actions">
+                        {editingGroupId === group._id ? (
+                          <>
+                            <button
+                              className="group-action-btn save-btn"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                const newName = editedGroupName.trim();
+                                if (!newName) {
+                                  setToast({
+                                    message: "Group name cannot be empty.",
+                                    type: "error",
                                   });
+                                  return;
+                                }
+                                const nameExists = groups.some(
+                                  (g) =>
+                                    g._id !== group._id &&
+                                    g.name.toLowerCase() ===
+                                      newName.toLowerCase()
+                                );
+                                if (nameExists) {
+                                  setToast({
+                                    message:
+                                      "Group name already exists. Please choose a different name.",
+                                    type: "error",
+                                  });
+                                  return;
                                 }
 
+                                // If the name didn't actually change, just exit edit mode.
+                                if (
+                                  newName.toLowerCase() ===
+                                  group.name.toLowerCase()
+                                ) {
+                                  setEditingGroupId(null);
+                                  setEditedGroupName("");
+                                  return;
+                                }
+
+                                try {
+                                  // Update name in backend
+                                  await axios.put(
+                                    `${API_BASE}/api/groups/${group._id}`,
+                                    { name: newName }
+                                  );
+
+                                  // Update local groups list
+                                  setGroups((prev) =>
+                                    prev.map((g) =>
+                                      g._id === group._id
+                                        ? { ...g, name: newName }
+                                        : g
+                                    )
+                                  );
+
+                                  // Update counts with the new name (move value only when needed)
+                                  setGroupCounts((prev) => {
+                                    const copy = { ...prev };
+                                    if (group.name in prev) {
+                                      copy[newName] = prev[group.name];
+                                      delete copy[group.name];
+                                    }
+                                    return copy;
+                                  });
+
+                                  // If this group is currently selected, update name and refresh only its students
+                                  if (selectedGroupId === group._id) {
+                                    setSelectedGroupName(newName);
+                                    await handleGroupClick({
+                                      _id: group._id,
+                                      name: newName,
+                                    });
+                                  }
+
+                                  setEditingGroupId(null);
+                                  setEditedGroupName("");
+                                  setSuccessMsg({
+                                    show: true,
+                                    text: "Group name updated successfully",
+                                  });
+                                } catch (err) {
+                                  console.error("Failed to update group:", err);
+                                  alert("Failed to update group name");
+                                }
+                              }}
+                              title="Save Group Name"
+                            >
+                              <span className="material-symbols-outlined">
+                                check
+                              </span>
+                            </button>
+                            <button
+                              className="group-action-btn cancel-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 setEditingGroupId(null);
                                 setEditedGroupName("");
-                                setSuccessMsg({
-                                  show: true,
-                                  text: "Group name updated successfully",
-                                });
-                              } catch (err) {
-                                console.error("Failed to update group:", err);
-                                alert("Failed to update group name");
-                              }
-                            }}
-                            title="Save Group Name"
-                          >
-                            <span className="material-symbols-outlined">
-                              check
-                            </span>
-                          </button>
-                          <button
-                            className="group-action-btn cancel-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingGroupId(null);
-                              setEditedGroupName("");
-                            }}
-                            title="Cancel Edit"
-                          >
-                            <span className="material-symbols-outlined">
-                              close
-                            </span>
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            className="group-action-btn edit-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingGroupId(group._id);
-                              setEditedGroupName(group.name);
-                            }}
-                            title="Edit Group"
-                          >
-                            <span className="material-symbols-outlined">
-                              edit
-                            </span>
-                          </button>
-                          <button
-                            className="group-action-btn delete-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openDeleteConfirm(group);
-                            }}
-                            title="Delete Group"
-                          >
-                            <span className="material-symbols-outlined">
-                              delete
-                            </span>
-                          </button>
-                        </>
-                      )}
+                              }}
+                              title="Cancel Edit"
+                            >
+                              <span className="material-symbols-outlined">
+                                close
+                              </span>
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              className="group-action-btn edit-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingGroupId(group._id);
+                                setEditedGroupName(group.name);
+                              }}
+                              title="Edit Group"
+                            >
+                              <span className="material-symbols-outlined">
+                                edit
+                              </span>
+                            </button>
+                            <button
+                              className="group-action-btn delete-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDeleteConfirm(group);
+                              }}
+                              title="Delete Group"
+                            >
+                              <span className="material-symbols-outlined">
+                                delete
+                              </span>
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))
-              ) : (
-                !loading && <div className="no-groups-message">No groups found</div>
-              )}
+                  ))
+                : !loading && (
+                    <div className="no-groups-message">No groups found</div>
+                  )}
             </div>
 
             <button
@@ -559,8 +583,13 @@ export default function StudentGroup() {
 
             // Always refresh Unassigned tile data in the background
             try {
-              const res = await axios.get(`${API_BASE}/api/groups/unassigned-users`, { timeout: 10000 });
-              const unassignedList = Array.isArray(res.data) ? res.data.map(mapApiStudent) : [];
+              const res = await axios.get(
+                `${API_BASE}/api/groups/unassigned-users`,
+                { timeout: 10000 }
+              );
+              const unassignedList = Array.isArray(res.data)
+                ? res.data.map(mapApiStudent)
+                : [];
               setGroupCounts((prev) => ({
                 ...prev,
                 unassigned: unassignedList.length,
@@ -575,7 +604,11 @@ export default function StudentGroup() {
             }
 
             // Refresh visible group if needed
-            if (selectedGroupName && selectedGroupName !== "Unassigned" && selectedGroupName !== "All Students") {
+            if (
+              selectedGroupName &&
+              selectedGroupName !== "Unassigned" &&
+              selectedGroupName !== "All Students"
+            ) {
               const group = groups.find((g) => g.name === selectedGroupName);
               if (group) await handleGroupClick(group);
             }
@@ -609,10 +642,7 @@ export default function StudentGroup() {
           className="success-modal-backdrop"
           onClick={() => setSuccessOpen(false)}
         >
-          <div
-            className="success-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="success-modal" onClick={(e) => e.stopPropagation()}>
             <h2>Success!</h2>
             <p>Group successfully created.</p>
             <button className="btn" onClick={() => setSuccessOpen(false)}>
@@ -712,8 +742,13 @@ export default function StudentGroup() {
 
           // Refresh unassigned list count always
           try {
-            const res = await axios.get(`${API_BASE}/api/groups/unassigned-users`, { timeout: 10000 });
-            const unassignedList = Array.isArray(res.data) ? res.data.map(mapApiStudent) : [];
+            const res = await axios.get(
+              `${API_BASE}/api/groups/unassigned-users`,
+              { timeout: 10000 }
+            );
+            const unassignedList = Array.isArray(res.data)
+              ? res.data.map(mapApiStudent)
+              : [];
             setGroupCounts((prev) => ({
               ...prev,
               unassigned: unassignedList.length,
@@ -723,8 +758,15 @@ export default function StudentGroup() {
           }
 
           // Refresh the visible group table
-          if (selectedGroupId && selectedGroupName && selectedGroupName !== "All Students") {
-            await handleGroupClick({ _id: selectedGroupId, name: selectedGroupName });
+          if (
+            selectedGroupId &&
+            selectedGroupName &&
+            selectedGroupName !== "All Students"
+          ) {
+            await handleGroupClick({
+              _id: selectedGroupId,
+              name: selectedGroupName,
+            });
           } else if (selectedGroupName === "All Students") {
             await handleShowAllStudents();
           } else {
@@ -732,8 +774,13 @@ export default function StudentGroup() {
           }
 
           // Show success message
-          const pretty = `${newUser.firstName || ""} ${newUser.lastName || ""}`.trim() || "Student";
-          setSuccessMsg({ show: true, text: `Added ${pretty} to “${selectedGroupName}”` });
+          const pretty =
+            `${newUser.firstName || ""} ${newUser.lastName || ""}`.trim() ||
+            "Student";
+          setSuccessMsg({
+            show: true,
+            text: `Added ${pretty} to “${selectedGroupName}”`,
+          });
 
           // Close modal
           setShowAddToGroup(false);

@@ -7,25 +7,26 @@
   border: 1.5px solid #1271ff;
   border-radius: 12px;
   /* margin-top: 0px; */
+  margin-top: 0px;
   position: relative;
 }
 .cancel-course-btn-cie {
-  background-color: white;
-  border: 1px solid #334155;
-  border-radius: 8px;
-  padding: 12px 15px;
-  font-size: 12px;
+  background-color: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-size: 14px;
   cursor: pointer;
-  font-weight: 500;
+  font-weight: 400;
+  font-family: "Montserrat", sans-serif;
   transition: all 0.2s ease;
-  color: #334155;
+  color: black;
   white-space: nowrap;
   box-sizing: border-box;
 }
 
 .cancel-course-btn-cie:hover {
   background-color: #f8fafc;
-  color: #334155;
 }
 
 .section-header-cie {
@@ -72,12 +73,12 @@
 }
 
 .save-course-btn-cie {
-  background-color: #1271ff;
-  color: white;
+  background-color: white;
+  color: #1271ff;
   border: 1px solid #1271ff;
   border-radius: 10px;
   padding: 10px 20px;
-  color: white;
+  color: #1271ff;
   font-family: "Montserrat", sans-serif;
   font-weight: 500;
   font-size: 14px;
@@ -85,11 +86,31 @@
   transition: all 0.3s ease;
 }
 
+.save-course-btn-cie:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.save-course-btn-cie.disabled,
+.save-course-btn-cie:disabled {
+  background-color: #f5f5f5;
+  color: #9aa4b2;
+  border: 1px solid #e0e0e0;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.save-course-btn-cie.disabled:hover,
+.save-course-btn-cie:disabled:hover {
+  background-color: #f5f5f5;
+  color: #9aa4b2;
+}
+
 .title-input-container-cie {
   display: flex;
-  gap: 15px;
   align-items: center;
-  max-width: 400px;
+  width: 326px;
+  flex-shrink: 0;
 }
 
 .input-with-edit-cie {
@@ -97,6 +118,8 @@
   flex: 1;
   display: flex;
   align-items: center;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .course-title-input-cie {
@@ -112,6 +135,11 @@
   min-width: 0;
   background-color: #f7f7f7;
   width: 100%;
+  cursor: pointer;
+}
+
+.course-title-input-cie:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .edit-btn-cie {
@@ -145,12 +173,16 @@
   border-color: #1271ff;
 }
 
+.course-title-input-cie:not([readonly]) {
+  cursor: text;
+}
+
 .delete-course-btn-cie {
   background-color: white;
-  border: 1.5px solid #ff4d4f;
+  border: 1px solid #ff4d4f;
   border-radius: 8px;
-  padding: 12px 15px;
-  font-size: 12px;
+  padding: 10px 15px;
+  font-size: 14px;
   cursor: pointer;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -234,8 +266,8 @@
 }
 
 .add-module-btn-cie {
-  background-color: #1271ff;
-  color: white;
+  background-color: white;
+  color: #1271ff;
   border: 1px solid #1271ff;
   border-radius: 10px;
   padding: 10px 20px;
@@ -244,6 +276,11 @@
   font-size: 14px;
   cursor: pointer;
   transition: all 0.3s ease;
+}
+
+.add-module-btn-cie:hover {
+  background-color: #1271ff;
+  color: white;
 }
 
 /* Module Detail View Styles */
@@ -358,6 +395,7 @@
   }
 }
 
+/* in editing for cancel*/
 .cancel-module-btn-cie {
   position: absolute;
   right: 12px;
@@ -391,4 +429,32 @@
   padding: 2px 6px;
   border: 1px dashed #9aa4b2;
   border-radius: 6px;
+}
+
+/*flight school library styles*/
+.dashboard-fsl {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-height: auto;
+  overflow-x: auto;
+}
+
+.dashboard-container-fsl {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.dashboard-header-fsl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dashboard-header-fsl h3 {
+  margin: 0;
+  line-height: 1;
 }
