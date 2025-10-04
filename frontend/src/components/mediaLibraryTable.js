@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";   
+import React, { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/mediaLibraryTable.css";
 import "../css/studentListTable.css";
+import SuccessMessage from "../components/successMessage.js";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -10,8 +11,10 @@ export default function MediaLibraryTable() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [editingStatusId, setEditingStatusId] = useState(null);
-  const [visibleCount, setVisibleCount] = useState(7); // <-- visible rows
+  const [visibleCount, setVisibleCount] = useState(7);
+  const dropdownRef = useRef(null); // <-- add ref
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -29,13 +32,31 @@ export default function MediaLibraryTable() {
     return () => { alive = false; };
   }, []);
 
-  // Utility function to format last accessed
+  // 🔹 Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setEditingStatusId(null);
+      }
+    }
+
+    if (editingStatusId !== null) {
+      document.addEventListener("mousedown", handleClickOutside);
+    } else {
+      document.removeEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [editingStatusId]);
+
   function formatLastAccessed(dateStr) {
     if (!dateStr) return "—";
     const updated = new Date(dateStr);
     const now = new Date();
 
-    const diffMs = now - updated; // milliseconds difference
+    const diffMs = now - updated;
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) return "Today";
@@ -50,10 +71,14 @@ export default function MediaLibraryTable() {
     try {
       await axios.put(`${API_BASE}/api/course/${course.id}/status`, { status: newStatus });
       setRows((prev) => prev.map((r) => (r.id === course.id ? { ...r, status: newStatus } : r)));
+      setSuccessMsg({
+        show: true,
+        text: `“${course.name}” status updated to ${newStatus}.`,
+      });
       setEditingStatusId(null);
     } catch (e) {
       console.error("Failed to update status:", e);
-      alert("Failed to update status. Please try again.");
+      setErr("Failed to update status. Please try again.");
     }
   };
 
@@ -66,6 +91,11 @@ export default function MediaLibraryTable() {
 
   return (
     <div className="media-library-table-wrapper">
+      <SuccessMessage
+        show={successMsg.show}
+        message={successMsg.text}
+        onClose={() => setSuccessMsg({ show: false, text: "" })}
+      />
       <div className="student-table-container">
         <div className="student-table-scroll">
           <table className="student-table">
@@ -103,7 +133,7 @@ export default function MediaLibraryTable() {
                   </td>
                   <td className="center-col">{r.studentsEnrolled}</td>
                   <td className="center-col">
-                    <div className="status-wrapper">
+                    <div className="status-wrapper" ref={editingStatusId === r.id ? dropdownRef : null}>
                       <span className="status-text">{r.status}</span>
                       <button
                         className="status-edit-btn"
