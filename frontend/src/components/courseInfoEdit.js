@@ -5,6 +5,8 @@ import "../css/courseInfoEdit.css";
 import SuccessMessage from "./successMessage.js";
 import AddModule from "./addModule";
 import AddLesson from "./addLesson";
+import Select from "react-select";
+
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -49,6 +51,8 @@ export default function CourseInfoEdit() {
   // remember original titles to support true "Cancel"
   const editOriginalTitleRef = useRef({});
   const lessonEditOriginalTitleRef = useRef({}); // per-lesson original titles
+  const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
+
 
   useEffect(() => {
     if (id) {
@@ -498,9 +502,8 @@ export default function CourseInfoEdit() {
   };
 
   const handleCancelInline = () => {
-    setCourseTitle(course?.title || "");
+    
     setSelectedModule(null);
-    setSelectedGroups((course?.accessGroups || []).map((g) => g._id));
     setShowCourseTitleDelete(false);
     setCourseTitleInEdit(false);
   };
@@ -831,11 +834,12 @@ export default function CourseInfoEdit() {
             {showCourseTitleDelete && !courseTitleInEdit && (
               <>
                 <button
-                  onClick={handleDeleteCourse}
+                  onClick={() => setShowDeleteCourseConfirm(true)}
                   className="delete-course-btn-cie"
                 >
                   Delete Course
                 </button>
+
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -849,24 +853,60 @@ export default function CourseInfoEdit() {
             )}
           </div>
         </div>
+        {showDeleteCourseConfirm && (
+  <div className="confirm-overlay">
+    <div className="confirm-modal">
+      <h3 className="confirm-title">
+        <span className="confirm-icon" aria-hidden>
+          <span className="material-symbols-outlined">warning</span>
+        </span>
+        Confirm Course Deletion?
+      </h3>
+      <p>
+        Are you sure you want to delete course{" "}
+        <strong>{course?.title}</strong> and all its modules and lessons?
+      </p>
+      <div className="confirm-buttons">
+        <button
+          className="btn cancel-btn"
+          onClick={() => setShowDeleteCourseConfirm(false)}
+        >
+          Cancel
+        </button>
+        <button
+          className="btn confirm-btn"
+          onClick={async () => {
+            await handleDeleteCourse();
+            setShowDeleteCourseConfirm(false);
+          }}
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
 
         {/* Access Groups */}
-        <div className="access-groups-section-cie">
-          <h2 className="section-header-cie">Student Access Groups</h2>
-          <div className="groups-tags-container-cie">
-            {groups.map((group) => (
-              <span
-                key={group._id}
-                className={`group-tag-cie ${
-                  selectedGroups.includes(group._id) ? "selected" : ""
-                }`}
-                onClick={() => handleGroupClick(group._id)}
-              >
-                {group.name}
-              </span>
-            ))}
-          </div>
-        </div>
+        
+         <div className="access-groups-section-cie">
+  <h2 className="section-header-cie">Student Access Groups</h2>
+  <Select
+    isMulti
+    options={groups.map((g) => ({ value: g._id, label: g.name }))}
+    value={groups
+      .filter((g) => selectedGroups.includes(g._id))
+      .map((g) => ({ value: g._id, label: g.name }))}
+    onChange={(selected) => {
+      setSelectedGroups(selected.map((s) => s.value));
+    }}
+    placeholder="Select student groups..."
+    classNamePrefix="custom-select"
+  />
+</div>
+
+   
 
         {/* Modules */}
         <div className="modules-section-cie">

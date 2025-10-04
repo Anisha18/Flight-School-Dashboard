@@ -123,7 +123,7 @@ export default function MediaLibraryTable() {
                     </div>
                   </td>
                   <td className="center-col">{r.updatedAt ? formatLastAccessed(r.updatedAt) : "—"}</td>
-                  <td className="version-col">{r.version != null ? `${r.version + 1}.0` : "—"}</td>
+                  <td className="version-col">{r.version != null ? `${r.version}.0` : "—"}</td>
                 </tr>
               ))}
 
