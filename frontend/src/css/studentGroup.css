@@ -258,6 +258,10 @@
   font-size: 18px;
 }
 
+.group-action-btn.cancel-btn:hover {
+  color: #ff4d4f !important; /* red on hover */
+}
+
 .group-action-btn.edit-btn:hover {
   transform: scale(1.2);
 }

@@ -112,13 +112,34 @@ exports.createCourse = async (req, res) => {
 
 
 // ---- Update course ----
-// ---- Update course ----
 exports.updateCourse = async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = {};
 
-    if (req.body.title) updateData.title = req.body.title;
+    if (req.body.title) {
+      const newTitle = req.body.title.trim();
+
+      // 🔍 Prevent empty title
+      if (!newTitle) {
+        return res.status(400).json({ message: "Course title cannot be empty." });
+      }
+
+      // 🔍 Check if another course already has this title
+      const existing = await Course.findOne({
+        _id: { $ne: id }, // exclude the current course
+        title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" }
+      }).lean();
+
+      if (existing) {
+        return res
+          .status(400)
+          .json({ message: "A course with this title already exists." });
+      }
+
+      updateData.title = newTitle;
+    }
+
     if (req.body.description) updateData.description = req.body.description;
     if (req.body.shortTitle) updateData.shortTitle = req.body.shortTitle;
     if (req.body.accessGroups) updateData.accessGroups = req.body.accessGroups;
@@ -258,7 +279,6 @@ exports.updateModuleTitle = async (req, res) => {
 };
 
 // ---- Add a lesson ----
-// Add Lesson
 exports.addLesson = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
@@ -341,67 +361,74 @@ exports.getAllCourses = async (req, res) => {
   }
 };
 
-// === Media Library: DISTINCT active users per course + status ===
+// === Media Library: DISTINCT enabled users per course via accessGroups (simple) ===
 exports.listForLibraryLite = async (req, res) => {
   try {
-    // 1) Get all enabled users
-    const enabledUsers = await User.find({ enabled: true })
-      .select({ _id: 1 })
-      .lean();
-    const enabledIds = enabledUsers.map(u => u._id);
-
-    // 2) Aggregate enrolments → normalize both course and user
-    const agg = await Enrolment.aggregate([
-      // must have some course and user reference
-      { $match: { course: { $ne: null }, user: { $ne: null } } },
-
-      // normalize courseId and userId: handle ObjectId OR DBRef {$id: ObjectId}
+    const rows = await Course.aggregate([
+      {
+        $project: {
+          title: 1,
+          published: 1,
+          version: 1,
+          updatedAt: 1,
+          accessGroups: { $ifNull: ["$accessGroups", []] }, // ObjectId[]
+        },
+      },
+      {
+        $lookup: {
+          from: "user",                         
+          let: { ag: "$accessGroups" },
+          pipeline: [
+            { $match: { enabled: true } },      // count only enabled users
+            {
+              $match: {
+                $expr: {
+                  $gt: [
+                    {
+                      $size: {
+                        $setIntersection: [
+                          { $ifNull: ["$groups", []] }, // ObjectId[] on user
+                          { $ifNull: ["$$ag", []] },    // ObjectId[] from course
+                        ],
+                      },
+                    },
+                    0,
+                  ],
+                },
+              },
+            },
+            { $count: "n" },
+          ],
+          as: "userCounts",
+        },
+      },
       {
         $addFields: {
-          courseId: {
-            $cond: [
-              { $eq: [{ $type: "$course" }, "objectId"] },
-              "$course",
-              "$course.$id"
-            ]
-          },
-          userId: {
-            $cond: [
-              { $eq: [{ $type: "$user" }, "objectId"] },
-              "$user",
-              "$user.$id"
-            ]
-          }
-        }
+          studentsEnrolled: { $ifNull: [{ $arrayElemAt: ["$userCounts.n", 0] }, 0] },
+        },
       },
-
-      // ensure types are ObjectId and user is enabled
-      { $match: { courseId: { $type: "objectId" } } },
-      { $match: { userId: { $type: "objectId", $in: enabledIds } } },
-
-      // DISTINCT (course,user)
-      { $group: { _id: { course: "$courseId", user: "$userId" } } },
-
-      // count users per course
-      { $group: { _id: "$_id.course", studentsEnrolled: { $sum: 1 } } }
+      {
+        $project: {
+          _id: 1,
+          title: 1,
+          published: 1,
+          version: 1,
+          updatedAt: 1,
+          studentsEnrolled: 1,
+        },
+      },
     ]);
 
-    const counts = new Map(agg.map(a => [String(a._id), a.studentsEnrolled]));
-
-    const courses = await Course.find({})
-      .select({ title: 1, published: 1, version: 1, updatedAt: 1 })
-      .lean();
-
-    const rows = courses.map(c => ({
+    const payload = rows.map((c) => ({
       id: String(c._id),
       name: c.title,
-      studentsEnrolled: counts.get(String(c._id)) ?? 0,
+      studentsEnrolled: c.studentsEnrolled,
       status: c.published ? "Active" : "Inactive",
       version: c.version,
-      updatedAt: c.updatedAt
+      updatedAt: c.updatedAt,
     }));
 
-    res.status(200).json(rows);
+    res.status(200).json(payload);
   } catch (err) {
     console.error("listForLibraryLite error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
