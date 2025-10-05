@@ -43,6 +43,7 @@ exports.getCourseById = async (req, res) => {
 };
 
 // ---- Create a new course (optionally with module + lesson) ----
+// ---- Create a new course (optionally with module + lesson) ----
 exports.createCourse = async (req, res) => {
   try {
     const { title, moduleTitle, lessonTitle, accessGroups } = req.body;
