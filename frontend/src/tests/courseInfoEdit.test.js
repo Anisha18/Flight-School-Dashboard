@@ -16,6 +16,11 @@ import userEvent from "@testing-library/user-event";
 import CourseInfoEdit from "../components/courseInfoEdit";
 import axios from "axios";
 
+// Ensure React is available globally for compatibility
+if (typeof global.React === 'undefined') {
+  global.React = React;
+}
+
 // We mock axios for all tests in this file
 jest.mock("axios");
 
