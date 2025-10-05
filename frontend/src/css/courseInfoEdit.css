@@ -458,3 +458,48 @@
   margin: 0;
   line-height: 1;
 }
+/* React Select custom styles */
+.custom-select__control {
+  width: 300px;          /* make it smaller */
+  min-width: 200px;      /* optional */
+  max-width: 100%;       /* responsive */
+  border-radius: 8px;
+  border: 1px solid #1271ff;
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+.custom-select__control--is-focused {
+  border-color: #1271ff;
+  box-shadow: 0 0 0 2px rgba(18, 113, 255, 0.2);
+}
+
+.custom-select__menu {
+  width: 100%;                  /* follow the control width dynamically */
+  margin-top: 0;                /* attach menu directly to control */
+  border: 1px solid #1271ff;    /* same border */
+  border-top: none;             /* remove top border so it merges */
+  border-radius: 0 0 8px 8px;   /* round only bottom corners */
+  box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+  overflow: hidden;             /* avoid spilling content */
+  z-index: 10;   
+  max-height: 120px;   /* about 3 rows (3 * ~40px each) */
+  overflow-y: auto;               /* keep above other UI */
+}
+
+
+.custom-select__option {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.custom-select__option--is-selected {
+  background-color: #1271ff;
+  color: white;
+}
+
+.custom-select__option--is-focused {
+  background-color: #f0f6ff;
+}

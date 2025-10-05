@@ -14,7 +14,8 @@ const courseSchema = new Schema({
   price: { type: Number, default: 0 },
   priceId: { type: String, default: "" },
   modules: [{ type: Schema.Types.ObjectId, ref: "Module" }],
-  accessGroups: [{ type: Schema.Types.ObjectId, ref: "Group" }]
+  accessGroups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
+  version: { type: Number, default: 1 }
 }, {
   collection: "course",
   timestamps: true
