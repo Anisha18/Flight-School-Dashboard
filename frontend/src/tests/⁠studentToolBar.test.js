@@ -22,9 +22,10 @@ const MockStudentToolBar = ({
   onExport = () => {},
   onImport = () => {},
   studentCount = 0,
-  isLoading = false
+  isLoading = false,
 }) => {
-  const [internalSearchTerm, setInternalSearchTerm] = React.useState(searchTerm);
+  const [internalSearchTerm, setInternalSearchTerm] =
+    React.useState(searchTerm);
 
   const handleSearchChange = (e) => {
     const newValue = e.target.value;
@@ -139,7 +140,9 @@ describe("StudentToolBar component (.js)", () => {
     expect(screen.getByPlaceholderText(/Search students/i)).toBeInTheDocument();
 
     // Action buttons
-    expect(screen.getByRole("button", { name: /Add Student/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Add Student/i })
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Export/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Import/i })).toBeInTheDocument();
 
@@ -372,9 +375,10 @@ describe("StudentToolBar component (.js)", () => {
     renderStudentToolBar({ isLoading: true });
 
     // Look for loading spinner or text
-    const loadingIndicator = screen.queryByText(/Loading/i) ||
-                            screen.queryByRole("progressbar") ||
-                            screen.queryByTestId("loading-spinner");
+    const loadingIndicator =
+      screen.queryByText(/Loading/i) ||
+      screen.queryByRole("progressbar") ||
+      screen.queryByTestId("loading-spinner");
 
     if (loadingIndicator) {
       expect(loadingIndicator).toBeInTheDocument();

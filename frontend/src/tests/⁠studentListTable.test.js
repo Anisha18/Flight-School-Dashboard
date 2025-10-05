@@ -10,7 +10,8 @@
  * - Use Testing Library queries that reflect user behavior.
  */
 
-import React from "react";
+import React, { useEffect } from "react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrowserRouter } from "react-router-dom";
@@ -20,28 +21,37 @@ import StudentListTable from "../components/studentListTable";
 const renderStudentListTable = (opts = {}) => {
   const {
     students = [
-      { id: "s1", name: "John Doe", email: "john@example.com", groups: "Alpha, Beta" },
-      { id: "s2", name: "Jane Smith", email: "jane@example.com", groups: "Beta" },
-      { id: "s3", name: "Bob Johnson", email: "bob@example.com", groups: "Gamma" },
+      {
+        id: "s1",
+        name: "John Doe",
+        email: "john@example.com",
+        groups: "Alpha, Beta",
+      },
+      {
+        id: "s2",
+        name: "Jane Smith",
+        email: "jane@example.com",
+        groups: "Beta",
+      },
+      {
+        id: "s3",
+        name: "Bob Johnson",
+        email: "bob@example.com",
+        groups: "Gamma",
+      },
       { id: "s4", name: "Alice Brown", email: "alice@example.com", groups: "" },
     ],
     loading = false,
     error = "",
-    onStudentClick = jest.fn(),
   } = opts;
 
   const utils = render(
     <BrowserRouter>
-      <StudentListTable
-        students={students}
-        loading={loading}
-        error={error}
-        onStudentClick={onStudentClick}
-      />
+      <StudentListTable students={students} loading={loading} error={error} />
     </BrowserRouter>
   );
 
-  return { onStudentClick, ...utils };
+  return utils;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -60,9 +70,13 @@ describe("StudentListTable component (.js)", () => {
   test("renders table headers correctly", () => {
     renderStudentListTable();
 
-    expect(screen.getByText("Name")).toBeInTheDocument();
-    expect(screen.getByText("Email")).toBeInTheDocument();
-    expect(screen.getByText("Groups")).toBeInTheDocument();
+    expect(screen.getByText("Student")).toBeInTheDocument();
+    expect(screen.getByText("Most Recent Enrollment")).toBeInTheDocument();
+    expect(screen.getByText("Group")).toBeInTheDocument();
+    expect(screen.getByText("Overall Theory Completed")).toBeInTheDocument();
+    expect(screen.getByText("Weakest Area")).toBeInTheDocument();
+    expect(screen.getByText("Exam Readiness")).toBeInTheDocument();
+    expect(screen.getByText("Most Recent Exam Results")).toBeInTheDocument();
   });
 
   /**
@@ -77,17 +91,37 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("Jane Smith")).toBeInTheDocument();
     expect(screen.getByText("Bob Johnson")).toBeInTheDocument();
     expect(screen.getByText("Alice Brown")).toBeInTheDocument();
+  });
 
-    // Check emails
-    expect(screen.getByText("john@example.com")).toBeInTheDocument();
-    expect(screen.getByText("jane@example.com")).toBeInTheDocument();
-    expect(screen.getByText("bob@example.com")).toBeInTheDocument();
-    expect(screen.getByText("alice@example.com")).toBeInTheDocument();
+  /**
+   * Test: Renders initials avatars for students.
+   * Expectation: Avatars show correct initials based on student names.
+   */
+  test("renders initials avatars for students", () => {
+    renderStudentListTable();
 
-    // Check groups
-    expect(screen.getByText("Alpha, Beta")).toBeInTheDocument();
-    expect(screen.getByText("Beta")).toBeInTheDocument();
-    expect(screen.getByText("Gamma")).toBeInTheDocument();
+    // Check initials avatars
+    expect(screen.getByText("JD")).toBeInTheDocument();
+    expect(screen.getByText("JS")).toBeInTheDocument();
+    expect(screen.getByText("BJ")).toBeInTheDocument();
+    expect(screen.getByText("AB")).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Clicking student name navigates to the student detail page.
+   * Expectation: Memory router updates to the expected route.
+   */
+  test("clicking student name navigates to detail page", async () => {
+    const students = [
+      { id: "s1", name: "John Doe", email: "john@example.com" },
+      { id: "s2", name: "Jane Smith", email: "jane@example.com" },
+    ];
+
+    render(<StudentListTable students={students} />);
+
+    await userEvent.click(screen.getByText("John Doe"));
+
+    expect(mockNavigate).toHaveBeenCalledWith("/students/s1");
   });
 
   /**
@@ -107,7 +141,7 @@ describe("StudentListTable component (.js)", () => {
   test("shows error message", () => {
     renderStudentListTable({
       error: "Failed to load students",
-      students: []
+      students: [],
     });
 
     expect(screen.getByText("Failed to load students")).toBeInTheDocument();
@@ -124,103 +158,82 @@ describe("StudentListTable component (.js)", () => {
   });
 
   /**
-   * Test: Search functionality filters students correctly.
-   * Expectation: Only matching students are displayed when search term is entered.
+   * Test: Limits initial visible students when many records are provided.
+   * Expectation: Only the first six students are shown before expanding.
    */
-  test("filters students based on search input", async () => {
-    renderStudentListTable();
+  test("limits visible students to default page size", () => {
+    const manyStudents = Array.from({ length: 8 }, (_, index) => ({
+      id: `s${index + 1}`,
+      name: `Student ${index + 1}`,
+      email: `student${index + 1}@example.com`,
+      group: `Group ${index + 1}`,
+      mostRecentEnrollment: "2024-01-01",
+      overallTheoryCompleted: "50%",
+      weakestArea: "Navigation",
+      examReadiness: "Moderate",
+      mostRecentExamResults: "Pass",
+    }));
 
-    // Find search input
-    const searchInput = screen.getByPlaceholderText(/Search students/i);
-    expect(searchInput).toBeInTheDocument();
+    renderStudentListTable({ students: manyStudents });
 
-    // Search for "Jane"
-    await userEvent.type(searchInput, "Jane");
-
-    // Only Jane Smith should be visible
-    expect(screen.getByText("Jane Smith")).toBeInTheDocument();
-    expect(screen.queryByText("John Doe")).not.toBeInTheDocument();
-    expect(screen.queryByText("Bob Johnson")).not.toBeInTheDocument();
-    expect(screen.queryByText("Alice Brown")).not.toBeInTheDocument();
+    expect(screen.getByText("Student 1")).toBeInTheDocument();
+    expect(screen.getByText("Student 6")).toBeInTheDocument();
+    expect(screen.queryByText("Student 7")).not.toBeInTheDocument();
   });
 
   /**
-   * Test: Search works across multiple fields (name, email, groups).
-   * Expectation: Students matching any field are displayed.
+   * Test: "View More" button becomes visible when additional students exist.
+   * Expectation: The control appears and reveals more rows on click.
    */
-  test("searches across name, email, and groups", async () => {
-    renderStudentListTable();
+  test("view more button reveals additional students", async () => {
+    const manyStudents = Array.from({ length: 8 }, (_, index) => ({
+      id: `s${index + 1}`,
+      name: `Student ${index + 1}`,
+      email: `student${index + 1}@example.com`,
+      group: `Group ${index + 1}`,
+      mostRecentEnrollment: "2024-01-01",
+      overallTheoryCompleted: "60%",
+      weakestArea: "Meteorology",
+      examReadiness: "Moderate",
+      mostRecentExamResults: "Pass",
+    }));
 
-    const searchInput = screen.getByPlaceholderText(/Search students/i);
+    renderStudentListTable({ students: manyStudents });
 
-    // Search by email domain
-    await userEvent.clear(searchInput);
-    await userEvent.type(searchInput, "@example.com");
+    const viewMoreButton = screen.getByRole("button", {
+      name: /view more students/i,
+    });
+    await userEvent.click(viewMoreButton);
 
-    // All students should be visible (they all have @example.com)
-    expect(screen.getByText("John Doe")).toBeInTheDocument();
-    expect(screen.getByText("Jane Smith")).toBeInTheDocument();
-    expect(screen.getByText("Bob Johnson")).toBeInTheDocument();
-    expect(screen.getByText("Alice Brown")).toBeInTheDocument();
-
-    // Search by group
-    await userEvent.clear(searchInput);
-    await userEvent.type(searchInput, "Beta");
-
-    // John and Jane should be visible (both in Beta group)
-    expect(screen.getByText("John Doe")).toBeInTheDocument();
-    expect(screen.getByText("Jane Smith")).toBeInTheDocument();
-    expect(screen.queryByText("Bob Johnson")).not.toBeInTheDocument();
-    expect(screen.queryByText("Alice Brown")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Student 7")).toBeInTheDocument();
+      expect(screen.getByText("Student 8")).toBeInTheDocument();
+    });
   });
 
   /**
-   * Test: Clicking on a student row calls onStudentClick callback.
-   * Expectation: Callback is called with the correct student data.
+   * Test: "View More" button is hidden when all students fit on the first page.
+   * Expectation: No pagination control is rendered for small datasets.
    */
-  test("clicking student row calls onStudentClick", async () => {
-    const { onStudentClick } = renderStudentListTable();
+  test("hides view more button when not needed", () => {
+    renderStudentListTable();
 
-    // Click on John Doe's row
-    const johnRow = screen.getByText("John Doe").closest("tr");
-    await userEvent.click(johnRow);
-
-    // Check callback was called with correct student
-    expect(onStudentClick).toHaveBeenCalledTimes(1);
-    expect(onStudentClick).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "s1",
-        name: "John Doe",
-        email: "john@example.com"
-      })
-    );
+    expect(
+      screen.queryByRole("button", { name: /view more students/i })
+    ).not.toBeInTheDocument();
   });
 
   /**
-   * Test: Sorting functionality works correctly.
-   * Expectation: Clicking column headers sorts the data.
+   * Test: Table headers render as static labels without sort affordances.
+   * Expectation: No interactive controls are present in the header row.
    */
-  test("sorts students by column headers", async () => {
+  test("renders static table headers", () => {
     renderStudentListTable();
 
-    // Click on Name header to sort
-    const nameHeader = screen.getByText("Name");
-    await userEvent.click(nameHeader);
-
-    // Get all name cells and check order
-    const nameElements = screen.getAllByText(/^(Alice Brown|Bob Johnson|Jane Smith|John Doe)$/);
-    expect(nameElements[0]).toHaveTextContent("Alice Brown");
-    expect(nameElements[1]).toHaveTextContent("Bob Johnson");
-    expect(nameElements[2]).toHaveTextContent("Jane Smith");
-    expect(nameElements[3]).toHaveTextContent("John Doe");
-
-    // Click again to reverse sort
-    await userEvent.click(nameHeader);
-    const reversedNameElements = screen.getAllByText(/^(Alice Brown|Bob Johnson|Jane Smith|John Doe)$/);
-    expect(reversedNameElements[0]).toHaveTextContent("John Doe");
-    expect(reversedNameElements[1]).toHaveTextContent("Jane Smith");
-    expect(reversedNameElements[2]).toHaveTextContent("Bob Johnson");
-    expect(reversedNameElements[3]).toHaveTextContent("Alice Brown");
+    const headerButtons = screen.queryAllByRole("button", {
+      name: /student|name/i,
+    });
+    expect(headerButtons.length).toBe(0);
   });
 
   /**
@@ -229,16 +242,33 @@ describe("StudentListTable component (.js)", () => {
    */
   test("handles students with no groups", () => {
     const studentsNoGroups = [
-      { id: "s1", name: "Unassigned Student", email: "unassigned@example.com", groups: "" },
-      { id: "s2", name: "Another Student", email: "another@example.com", groups: null },
+      {
+        id: "s1",
+        name: "Unassigned Student",
+        email: "unassigned@example.com",
+        groups: "",
+      },
+      {
+        id: "s2",
+        name: "Another Student",
+        email: "another@example.com",
+        groups: null,
+      },
     ];
 
     renderStudentListTable({ students: studentsNoGroups });
 
-    expect(screen.getByText("Unassigned Student")).toBeInTheDocument();
-    expect(screen.getByText("Another Student")).toBeInTheDocument();
-    // Check for empty group cells or placeholder text
-    expect(screen.getByText(/No groups/i) || screen.getByText("-")).toBeInTheDocument();
+    const row1 = screen.getByText("Unassigned Student").closest("tr");
+    const row2 = screen.getByText("Another Student").closest("tr");
+
+    const groupCell1 = row1.querySelectorAll("td")[2];
+    const groupCell2 = row2.querySelectorAll("td")[2];
+
+    expect(groupCell1).toBeTruthy();
+    expect(groupCell2).toBeTruthy();
+
+    expect(groupCell1.textContent.trim()).toBe("");
+    expect(groupCell2.textContent.trim()).toBe("");
   });
 
   /**
@@ -253,17 +283,17 @@ describe("StudentListTable component (.js)", () => {
 
     // Update with new students
     const newStudents = [
-      { id: "s5", name: "New Student", email: "new@example.com", groups: "Delta" },
+      {
+        id: "s5",
+        name: "New Student",
+        email: "new@example.com",
+        groups: "Delta",
+      },
     ];
 
     rerender(
       <BrowserRouter>
-        <StudentListTable
-          students={newStudents}
-          loading={false}
-          error=""
-          onStudentClick={jest.fn()}
-        />
+        <StudentListTable students={newStudents} loading={false} error="" />
       </BrowserRouter>
     );
 
@@ -273,42 +303,29 @@ describe("StudentListTable component (.js)", () => {
   });
 
   /**
-   * Test: Search is case insensitive.
-   * Expectation: Search works regardless of case.
-   */
-  test("search is case insensitive", async () => {
-    renderStudentListTable();
-
-    const searchInput = screen.getByPlaceholderText(/Search students/i);
-
-    // Search with lowercase
-    await userEvent.type(searchInput, "john");
-
-    expect(screen.getByText("John Doe")).toBeInTheDocument();
-    expect(screen.queryByText("Jane Smith")).not.toBeInTheDocument();
-
-    // Clear and search with uppercase
-    await userEvent.clear(searchInput);
-    await userEvent.type(searchInput, "JANE");
-
-    expect(screen.getByText("Jane Smith")).toBeInTheDocument();
-    expect(screen.queryByText("John Doe")).not.toBeInTheDocument();
-  });
-
-  /**
    * Test: Handles special characters in student data.
    * Expectation: Special characters are displayed correctly.
    */
   test("handles special characters in student data", () => {
     const studentsWithSpecialChars = [
-      { id: "s1", name: "José María García", email: "jose@example.com", groups: "Alpha" },
+      {
+        id: "s1",
+        name: "Josï¿½ Marï¿½a Garcï¿½a",
+        email: "jose@example.com",
+        groups: "Alpha",
+      },
       { id: "s2", name: "N", email: "li@example.com", groups: "Beta" },
-      { id: "s3", name: "O'Connor, Patrick", email: "patrick@example.com", groups: "Gamma" },
+      {
+        id: "s3",
+        name: "O'Connor, Patrick",
+        email: "patrick@example.com",
+        groups: "Gamma",
+      },
     ];
 
     renderStudentListTable({ students: studentsWithSpecialChars });
 
-    expect(screen.getByText("José María García")).toBeInTheDocument();
+    expect(screen.getByText("Josï¿½ Marï¿½a Garcï¿½a")).toBeInTheDocument();
     expect(screen.getByText("N")).toBeInTheDocument();
     expect(screen.getByText("O'Connor, Patrick")).toBeInTheDocument();
   });
@@ -321,7 +338,8 @@ describe("StudentListTable component (.js)", () => {
     renderStudentListTable();
 
     // Check if total count is displayed somewhere
-    const totalText = screen.queryByText(/4 students/i) || screen.queryByText(/Total: 4/i);
+    const totalText =
+      screen.queryByText(/4 students/i) || screen.queryByText(/Total: 4/i);
     if (totalText) {
       expect(totalText).toBeInTheDocument();
     }
@@ -330,5 +348,35 @@ describe("StudentListTable component (.js)", () => {
     const dataRows = screen.getAllByRole("row");
     // Should have header row + 4 data rows
     expect(dataRows.length).toBeGreaterThan(4);
+  });
+
+  /**
+   * Test: Renders progress bars and exam badges correctly.
+   * Expectation: Progress bars and badges are present in the DOM.
+   */
+  test("renders progress bars and exam badges", () => {
+    renderStudentListTable();
+    expect(
+      document.querySelectorAll(".progress-container").length
+    ).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".progress-fill").length).toBeGreaterThan(
+      0
+    );
+    expect(
+      document.querySelectorAll(".exam-results-badge").length
+    ).toBeGreaterThan(0);
+  });
+
+  /**
+   * Test: Handles students with empty or whitespace-only names.
+   * Expectation: Renders without crashing, avatars may be empty or default.
+   */
+  test("student name has title tooltip", () => {
+    renderStudentListTable();
+    const nameEl = screen.getByText("John Doe");
+    expect(nameEl).toHaveAttribute(
+      "title",
+      expect.stringMatching(/view student details/i)
+    );
   });
 });
