@@ -8,8 +8,6 @@ import AddLesson from "./addLesson";
 import Select, { components } from "react-select";
 import Toast from "./toast.js";
 
-
-
 const API_BASE = process.env.REACT_APP_API_BASE;
 
 const IconBack = () => (
@@ -26,9 +24,6 @@ export default function CourseInfoEdit() {
   const [groups, setGroups] = useState([]);
   const [selectedGroups, setSelectedGroups] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
-  
-
-
 
   // inline edit state
   const [modulesInEdit, setModulesInEdit] = useState({});
@@ -58,7 +53,6 @@ export default function CourseInfoEdit() {
   const editOriginalTitleRef = useRef({});
   const lessonEditOriginalTitleRef = useRef({}); // per-lesson original titles
   const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
-
 
   useEffect(() => {
     if (id) {
@@ -164,10 +158,28 @@ export default function CourseInfoEdit() {
       }
 
       // 4) Update course metadata
-      await axios.put(`${API_BASE}/api/course/${id}`, {
-        title: courseTitle,
-        accessGroups: selectedGroups,
-      });
+      try {
+        await axios.put(`${API_BASE}/api/course/${id}`, {
+          title: courseTitle,
+          accessGroups: selectedGroups,
+        });
+      } catch (e) {
+        // If server says duplicate/invalid, revert the title immediately
+        if (e?.response?.status === 400) {
+          const revertTitle =
+            originalCourse?.title ??
+            originalCourseTitle ??
+            course?.title ??
+            "";
+
+          // Revert title in both display state and course object
+          setCourseTitle(revertTitle);
+          setCourse((prev) => (prev ? { ...prev, title: revertTitle } : prev));
+          setCourseTitleInEdit(false);
+          setShowCourseTitleDelete(false);
+        }
+        throw e;
+      }
 
       // 5) Persist draft modules and their lessons
       for (const d of draftsEffective || draftModules) {
@@ -298,6 +310,29 @@ export default function CourseInfoEdit() {
       return;
     }
 
+    // DUPLICATE CHECK for both persisted + draft modules (client-side)
+    const norm = newTitle.toLowerCase();
+    const allModulesForCheck = [
+      ...(course?.modules || []).filter(
+        (m) => !pendingDeleteModules.includes(m._id)
+      ),
+      ...draftModules,
+    ];
+    const conflict = allModulesForCheck.find(
+      (m) =>
+        String(m._id) !== String(moduleId) &&
+        String(m.title || "").trim().toLowerCase() === norm
+    );
+    if (conflict) {
+      setErrorMsg({
+        show: true,
+        text: `A module with "${conflict.title}" already exists in this course.`,
+      });
+      // Revert to previous title
+      cancelModuleEdit(moduleId, isDraft);
+      return;
+    }
+
     if (isDraft) {
       setDraftModules((prev) =>
         prev.map((m) => (m._id === moduleId ? { ...m, title: newTitle } : m))
@@ -321,22 +356,6 @@ export default function CourseInfoEdit() {
   };
 
   const cancelModuleEdit = (moduleId, isDraft) => {
-    // const original = isDraft
-    //   ? draftModules.find((m) => m._id === moduleId)?.title
-    //   : editOriginalTitleRef.current[moduleId] ||
-    //     course?.modules.find((m) => m._id === moduleId)?.title;
-
-    // if (isDraft) {
-    //   setDraftModules((prev) =>
-    //     prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
-    //   );
-    // }
-
-    // setModulesInEdit((prev) => {
-    //   const next = { ...prev };
-    //   delete next[moduleId];
-    //   return next;
-    // });
     const original = editOriginalTitleRef.current[moduleId];
 
     if (isDraft) {
@@ -402,6 +421,24 @@ export default function CourseInfoEdit() {
   const commitLessonTitle = (lessonId, isDraft) => {
     const newTitle = (lessonsInEdit[lessonId] || "").trim();
     if (!newTitle) {
+      cancelLessonEdit(lessonId, isDraft);
+      return;
+    }
+
+    // DUPLICATE CHECK within current module (client-side) for both persisted + draft
+    const norm = newTitle.toLowerCase();
+    const inModule = (selectedModule?.lessons || []);
+    const conflict = inModule.find(
+      (l) =>
+        String(l._id) !== String(lessonId) &&
+        String(l.title || "").trim().toLowerCase() === norm
+    );
+    if (conflict) {
+      setErrorMsg({
+        show: true,
+        text: `A lesson with "${conflict.title}" already exists in this module.`,
+      });
+      // Revert to previous lesson title
       cancelLessonEdit(lessonId, isDraft);
       return;
     }
@@ -510,7 +547,6 @@ export default function CourseInfoEdit() {
   };
 
   const handleCancelInline = () => {
-    
     setSelectedModule(null);
     setShowCourseTitleDelete(false);
     setCourseTitleInEdit(false);
@@ -643,12 +679,12 @@ export default function CourseInfoEdit() {
     );
   };
   const NoSingleValue = (props) => {
-  return (
-    <components.Placeholder {...props}>
-      {props.selectProps.placeholder}
-    </components.Placeholder>
-  );
-};
+    return (
+      <components.Placeholder {...props}>
+        {props.selectProps.placeholder}
+      </components.Placeholder>
+    );
+  };
 
   // Update hasChanges whenever relevant data changes
   React.useEffect(() => {
@@ -683,7 +719,6 @@ export default function CourseInfoEdit() {
         <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
           <button
             className="back-button"
-            // style={{ marginTop: "39px", marginBottom: "19px" }}
             onClick={handleBackClick}
           >
             <IconBack />
@@ -709,7 +744,6 @@ export default function CourseInfoEdit() {
           type="error"
           onClose={() => setErrorMsg({ show: false, text: "" })}
         />
-
 
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
@@ -875,84 +909,81 @@ export default function CourseInfoEdit() {
           </div>
         </div>
         {showDeleteCourseConfirm && (
-  <div className="confirm-overlay">
-    <div className="confirm-modal">
-      <h3 className="confirm-title">
-        <span className="confirm-icon" aria-hidden>
-          <span className="material-symbols-outlined">warning</span>
-        </span>
-        Confirm Course Deletion?
-      </h3>
-      <p>
-        Are you sure you want to delete course{" "}
-        <strong>{course?.title}</strong> and all its modules and lessons?
-      </p>
-      <div className="confirm-buttons">
-        <button
-          className="btn cancel-btn"
-          onClick={() => setShowDeleteCourseConfirm(false)}
-        >
-          Cancel
-        </button>
-        <button
-          className="btn confirm-btn"
-          onClick={async () => {
-            await handleDeleteCourse();
-            setShowDeleteCourseConfirm(false);
-          }}
-        >
-          Delete
-        </button>
-      </div>
-    </div>
-  </div>
-)}
-
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden>
+                  <span className="material-symbols-outlined">warning</span>
+                </span>
+                Confirm Course Deletion?
+              </h3>
+              <p>
+                Are you sure you want to delete course{" "}
+                <strong>{course?.title}</strong> and all its modules and lessons?
+              </p>
+              <div className="confirm-buttons">
+                <button
+                  className="btn cancel-btn"
+                  onClick={() => setShowDeleteCourseConfirm(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn confirm-btn"
+                  onClick={async () => {
+                    await handleDeleteCourse();
+                    setShowDeleteCourseConfirm(false);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Access Groups */}
-        
-        {/* Access Groups */}
-<div className="access-groups-section-cie">
-  <h2 className="section-header-cie">Student Access Groups</h2>
+        <div className="access-groups-section-cie">
+          <h2 className="section-header-cie">Student Access Groups</h2>
 
-  {/* Tags + Search Bar inline */}
-  <div className="groups-tags-container-cie">
-    {groups
-      .filter((g) => selectedGroups.includes(g._id))
-      .map((g) => (
-        <div
-          key={g._id}
-          className="group-tag-cie selected"
-          onClick={() => handleGroupClick(g._id)} // deselect
-        >
-          {g.name}
+          {/* Tags + Search Bar inline */}
+          <div className="groups-tags-container-cie">
+            {groups
+              .filter((g) => selectedGroups.includes(g._id))
+              .map((g) => (
+                <div
+                  key={g._id}
+                  className="group-tag-cie selected"
+                  onClick={() => handleGroupClick(g._id)} // deselect
+                >
+                  {g.name}
+                </div>
+              ))}
+
+            {/* Search bar placed inline with tags */}
+            <div className="group-search-cie">
+              <Select
+                options={groups
+                  .filter((g) => !selectedGroups.includes(g._id))
+                  .map((g) => ({ value: g._id, label: g.name }))}
+                onChange={(selected) => {
+                  if (selected && !selectedGroups.includes(selected.value)) {
+                    setSelectedGroups([...selectedGroups, selected.value]);
+                  }
+                }}
+                placeholder="Search here…"
+                classNamePrefix="custom-select"
+                components={{
+                  SingleValue: (props) => (
+                    <components.Placeholder {...props}>
+                      {props.selectProps.placeholder}
+                    </components.Placeholder>
+                  ),
+                }}
+              />
+            </div>
+          </div>
         </div>
-      ))}
-
-    {/* Search bar placed inline with tags */}
-    <div className="group-search-cie">
-      <Select
-  options={groups
-    .filter((g) => !selectedGroups.includes(g._id))
-    .map((g) => ({ value: g._id, label: g.name }))}
-  onChange={(selected) => {
-    if (selected && !selectedGroups.includes(selected.value)) {
-      setSelectedGroups([...selectedGroups, selected.value]);
-    }
-  }}
-  placeholder="Search here…"   
-  classNamePrefix="custom-select"
-  
-  components={{
-    SingleValue: NoSingleValue,  
-  }}
-/>
-    </div>
-  </div>
-</div>
-
-
-   
 
         {/* Modules */}
         <div className="modules-section-cie">
@@ -1152,10 +1183,6 @@ export default function CourseInfoEdit() {
                             className="edit-btn-cie"
                             onClick={(e) => {
                               e.stopPropagation(); // <-- prevent module click
-                              // setModulesInEdit((prev) => ({
-                              //   ...prev,
-                              //   [module._id]: module.title,
-                              // }));
 
                               // Save original title before editing
                               editOriginalTitleRef.current = {
