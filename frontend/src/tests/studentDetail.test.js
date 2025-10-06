@@ -2,11 +2,12 @@
  * @file studentDetail.test.js
  *
  * End-to-end style unit tests for the StudentDetail component.
- * Focus: student information display, editing functionality, and navigation.
+ * Focus: student information display, notes editing, group assignment, and removal functionality.
  *
  * Key patterns:
- * - Mock axios for API calls (GET, PUT, DELETE).
- * - Test student data display, form editing, and save/cancel actions.
+ * - Mock axios for API calls (GET, POST, PATCH).
+ * - Mock react-router-dom for navigation.
+ * - Test student data display, notes functionality, and user interactions.
  * - Use Testing Library queries that reflect user behavior.
  */
 
@@ -14,236 +15,174 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
+import StudentDetail from "../pages/studentDetail";
 
-// We mock axios for all tests in this file
+// Mock react-router-dom
+jest.mock("react-router-dom", () => ({
+  useParams: () => ({ id: "student123" }),
+  useNavigate: () => jest.fn(),
+}));
+
+// Mock axios for all tests in this file
 jest.mock("axios");
 
-// Mock StudentDetail component to avoid router dependencies
-const MockStudentDetail = () => {
-  const [student, setStudent] = React.useState(null);
-  const [originalStudent, setOriginalStudent] = React.useState(null);
-  const [instructors, setInstructors] = React.useState([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState(null);
-  const [isEditing, setIsEditing] = React.useState(false);
-  const [formErrors, setFormErrors] = React.useState({});
+// Mock the chart components to avoid rendering issues in tests
+jest.mock("recharts", () => ({
+  LineChart: ({ children }) => <div data-testid="line-chart">{children}</div>,
+  Line: () => <div data-testid="line" />,
+  XAxis: () => <div data-testid="x-axis" />,
+  YAxis: () => <div data-testid="y-axis" />,
+  CartesianGrid: () => <div data-testid="cartesian-grid" />,
+  Tooltip: () => <div data-testid="tooltip" />,
+  ResponsiveContainer: ({ children }) => (
+    <div data-testid="responsive-container">{children}</div>
+  ),
+  BarChart: ({ children }) => <div data-testid="bar-chart">{children}</div>,
+  Bar: () => <div data-testid="bar" />,
+}));
 
-  React.useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [studentResponse, instructorsResponse] = await Promise.all([
-          axios.get(`${process.env.REACT_APP_API_BASE}/api/user/student123`),
-          axios.get(`${process.env.REACT_APP_API_BASE}/api/instructors`)
-        ]);
-        setStudent(studentResponse.data);
-        setOriginalStudent(studentResponse.data);
-        setInstructors(instructorsResponse.data);
-        setLoading(false);
-      } catch (err) {
-        setError("Failed to load student");
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+// Mock child components
+jest.mock(
+  "../components/successMessage",
+  () =>
+    ({ show, message, onClose }) =>
+      show ? (
+        <div data-testid="success-message" onClick={onClose}>
+          {message}
+        </div>
+      ) : null
+);
 
-  const validateForm = (data) => {
-    const errors = {};
-    if (!data.firstName) errors.firstName = "First name is required";
-    if (!data.email) errors.email = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(data.email)) errors.email = "Invalid email format";
-    if (data.dob && new Date(data.dob) > new Date()) {
-      errors.dob = "Date of birth cannot be in the future";
-    }
-    return errors;
-  };
-
-  const handleSave = async () => {
-    const errors = validateForm(student);
-    setFormErrors(errors);
-
-    if (Object.keys(errors).length === 0) {
-      try {
-        await axios.put(`${process.env.REACT_APP_API_BASE}/api/user/${student._id}`, student);
-        setIsEditing(false);
-      } catch (err) {
-        setError("Failed to save student");
-      }
-    }
-  };
-
-  const handleDelete = async () => {
-    try {
-      await axios.delete(`${process.env.REACT_APP_API_BASE}/api/user/${student._id}`);
-    } catch (err) {
-      setError("Failed to delete student");
-    }
-  };
-
-  if (loading) return <div>Loading student details...</div>;
-  if (error) return <div>{error}</div>;
-  if (!student) return <div>Student not found</div>;
-
-  return (
-    <div data-testid="student-detail">
-      <button type="button">Back</button>
-
-      <div className="student-info">
-        <h1>Student Details</h1>
-
-        <div className="form-section">
-          <label>First Name:</label>
-          <input
-            type="text"
-            value={student.firstName || ""}
-            onChange={(e) => setStudent({...student, firstName: e.target.value})}
-            readOnly={!isEditing}
+jest.mock(
+  "../components/notesEditor",
+  () =>
+    ({ initialNotes, onSave, placeholder }) =>
+      (
+        <div data-testid="notes-editor">
+          <textarea
+            defaultValue={initialNotes}
+            placeholder={placeholder}
+            data-testid="notes-textarea"
           />
-          {formErrors.firstName && <span className="error">{formErrors.firstName}</span>}
+          <button
+            onClick={() => onSave("Updated note content")}
+            data-testid="save-note-button"
+          >
+            Save Note
+          </button>
         </div>
+      )
+);
 
-        <div className="form-section">
-          <label>Last Name:</label>
-          <input
-            type="text"
-            value={student.lastName || ""}
-            onChange={(e) => setStudent({...student, lastName: e.target.value})}
-            readOnly={!isEditing}
-          />
+jest.mock(
+  "../components/assignGroupForStudent",
+  () =>
+    ({ visible, onClose, onSaved, studentId, studentName, currentGroups }) =>
+      visible ? (
+        <div data-testid="assign-group-modal">
+          <h3>Assign Group for {studentName}</h3>
+          <p>Student ID: {studentId}</p>
+          <p>Current Groups: {currentGroups.map((g) => g.name).join(", ")}</p>
+          <button onClick={onSaved} data-testid="assign-group-save">
+            Save
+          </button>
+          <button onClick={onClose} data-testid="assign-group-close">
+            Close
+          </button>
         </div>
+      ) : null
+);
 
-        <div className="form-section">
-          <label>Email:</label>
-          <input
-            type="email"
-            value={student.email || ""}
-            onChange={(e) => setStudent({...student, email: e.target.value})}
-            readOnly={!isEditing}
-          />
-          {formErrors.email && <span className="error">{formErrors.email}</span>}
-        </div>
-
-        <div className="form-section">
-          <label>Date of Birth:</label>
-          <input
-            type="date"
-            value={student.dob || ""}
-            onChange={(e) => setStudent({...student, dob: e.target.value})}
-            readOnly={!isEditing}
-          />
-          {formErrors.dob && <span className="error">{formErrors.dob}</span>}
-        </div>
-
-        {isEditing && (
-          <div className="form-section">
-            <label>Instructor:</label>
-            <select
-              value={student.instructor?._id || ""}
-              onChange={(e) => {
-                const selectedInstructor = instructors.find(i => i._id === e.target.value);
-                setStudent({...student, instructor: selectedInstructor});
-              }}
-            >
-              {instructors.map(instructor => (
-                <option key={instructor._id} value={instructor._id}>
-                  {instructor.firstName} {instructor.lastName}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {!isEditing && student.instructor && (
-          <div className="instructor-info">
-            <strong>Instructor:</strong> {student.instructor.firstName} {student.instructor.lastName}
-          </div>
-        )}
-
-        <div className="groups-section">
-          <h3>Groups:</h3>
-          {student.groups?.map(group => (
-            <span key={group._id} className="group-tag">{group.name}</span>
-          ))}
-        </div>
-
-        <div className="actions">
-          {!isEditing ? (
-            <>
-              <button type="button" onClick={() => setIsEditing(true)}>Edit</button>
-              <button type="button" onClick={handleDelete}>Delete</button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={handleSave}>Save</button>
-              <button type="button" onClick={() => {
-                setStudent({...originalStudent});
-                setIsEditing(false);
-                setFormErrors({});
-              }}>Cancel</button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const StudentDetail = MockStudentDetail;
-
-// Helper: render the component
+// Helper: render the component with common defaults
 const renderStudentDetail = (opts = {}) => {
   const {
     student = {
-      _id: "student123",
+      id: "student123",
       firstName: "John",
       lastName: "Doe",
-      email: "john.doe@example.com",
-      dob: "1995-05-15",
-      groups: [
-        { _id: "g1", name: "Alpha Group" },
-        { _id: "g2", name: "Beta Group" }
+      enrolledDate: "2023-01-15",
+      enabled: true,
+      groups: "Alpha, Beta",
+      theoryProgress: [
+        {
+          enrollmentId: "enroll1",
+          course: "PPL",
+          subjects: ["Navigation", "Meteorology", "Air Law"],
+          modules: [
+            { subject: "Navigation", percentage: 75 },
+            { subject: "Meteorology", percentage: 60 },
+            { subject: "Air Law", percentage: 85 },
+          ],
+          overall: "73%",
+        },
       ],
-      instructor: {
-        _id: "i1",
-        firstName: "Jane",
-        lastName: "Smith"
-      }
+      courseExamResults: {
+        PPL: {
+          examHistoryTrend: [65, 72, 78, 85],
+          mostRecentExamResult: 85,
+        },
+      },
+      subjectBreakdowns: [
+        {
+          course: "PPL",
+          breakdown: [
+            { subject: "Navigation", percentage: 75 },
+            { subject: "Meteorology", percentage: 60 },
+            { subject: "Air Law", percentage: 85 },
+          ],
+        },
+      ],
     },
-    instructors = [
-      { _id: "i1", firstName: "Jane", lastName: "Smith" },
-      { _id: "i2", firstName: "Bob", lastName: "Johnson" }
+    notes = { content: "Initial notes content" },
+    groups = [
+      { _id: "g1", name: "Alpha" },
+      { _id: "g2", name: "Beta" },
+      { _id: "g3", name: "Gamma" },
     ],
     shouldFailLoad = false,
     shouldFailSave = false,
+    shouldFailRemove = false,
   } = opts;
 
   // Ensure component sees an API base
   process.env.REACT_APP_API_BASE = "http://api";
 
-  // Mock GET for student data
+  // Mock axios methods that the component uses
+  axios.get = jest.fn();
+  axios.post = jest.fn();
+  axios.patch = jest.fn();
+
+  // Mock GET requests
   if (shouldFailLoad) {
-    axios.get.mockRejectedValue(new Error("Failed to load student"));
+    axios.get.mockRejectedValue(new Error("Failed to load"));
   } else {
     axios.get.mockImplementation((url) => {
-      if (url.includes("/api/user/")) {
+      if (url.includes("/api/students/")) {
         return Promise.resolve({ data: student });
       }
-      if (url.includes("/api/instructors")) {
-        return Promise.resolve({ data: instructors });
+      if (url.includes("/api/notes/")) {
+        return Promise.resolve({ data: notes });
+      }
+      if (url.includes("/api/groups")) {
+        return Promise.resolve({ data: groups });
       }
       return Promise.resolve({ data: {} });
     });
   }
 
-  // Mock PUT for saving student data
+  // Mock POST for saving notes
   if (shouldFailSave) {
-    axios.put.mockRejectedValue(new Error("Failed to save student"));
+    axios.post.mockRejectedValue(new Error("Failed to save note"));
   } else {
-    axios.put.mockResolvedValue({ data: { ...student, firstName: "Updated" } });
+    axios.post.mockResolvedValue({ data: { content: "Updated note content" } });
   }
 
-  // Mock DELETE for deleting student
-  axios.delete.mockResolvedValue({ data: { success: true } });
+  // Mock PATCH for removing student
+  if (shouldFailRemove) {
+    axios.patch.mockRejectedValue(new Error("Failed to remove student"));
+  } else {
+    axios.patch.mockResolvedValue({ data: { success: true } });
+  }
 
   const utils = render(<StudentDetail />);
 
@@ -257,6 +196,16 @@ const renderStudentDetail = (opts = {}) => {
 describe("StudentDetail component (.js)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // Ensure axios methods are available as jest functions
+    if (!axios.get || !axios.get.mockImplementation) {
+      axios.get = jest.fn();
+    }
+    if (!axios.post || !axios.post.mockImplementation) {
+      axios.post = jest.fn();
+    }
+    if (!axios.patch || !axios.patch.mockImplementation) {
+      axios.patch = jest.fn();
+    }
   });
 
   /**
@@ -266,14 +215,21 @@ describe("StudentDetail component (.js)", () => {
   test("loads and displays student information", async () => {
     renderStudentDetail();
 
-    // Wait for API calls
-    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+    // Wait for API calls to complete
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledWith(
+        "http://api/api/students/student123"
+      );
+      expect(axios.get).toHaveBeenCalledWith("http://api/api/notes/student123");
+      expect(axios.get).toHaveBeenCalledWith("http://api/api/groups");
+    });
 
     // Check student information is displayed
-    expect(await screen.findByDisplayValue("John")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Doe")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("john.doe@example.com")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("1995-05-15")).toBeInTheDocument();
+    expect(await screen.findByText(/Name: John Doe/)).toBeInTheDocument();
+    expect(screen.getByText(/License Type: PPL/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Most Recent Aviation Academy Enrolled:/)
+    ).toBeInTheDocument();
   });
 
   /**
@@ -282,19 +238,23 @@ describe("StudentDetail component (.js)", () => {
    */
   test("shows loading state", async () => {
     // Mock delayed response
-    axios.get.mockImplementation(() =>
-      new Promise(resolve =>
-        setTimeout(() => resolve({ data: {} }), 100)
-      )
+    axios.get.mockImplementation(
+      () =>
+        new Promise((resolve) => setTimeout(() => resolve({ data: {} }), 100))
     );
 
     renderStudentDetail();
 
     // Should show loading indicator
-    expect(screen.getByText(/Loading/i)).toBeInTheDocument();
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
 
     // Wait for loading to complete
-    await waitFor(() => expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument());
+    await waitFor(
+      () => expect(screen.queryByText("Loading...")).not.toBeInTheDocument(),
+      {
+        timeout: 2000,
+      }
+    );
   });
 
   /**
@@ -305,305 +265,491 @@ describe("StudentDetail component (.js)", () => {
     renderStudentDetail({ shouldFailLoad: true });
 
     // Wait for error to appear
-    expect(await screen.findByText(/Failed to load student/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Failed to load student details/)
+    ).toBeInTheDocument();
   });
 
   /**
-   * Test: Edit mode can be toggled on and off.
-   * Expectation: Form fields become editable/readonly when edit is toggled.
+   * Test: Displays student status correctly.
+   * Expectation: Active/Inactive status is shown based on enabled field.
    */
-  test("toggles edit mode correctly", async () => {
+  test("displays student status correctly", async () => {
     renderStudentDetail();
 
-    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
-
-    // Initially fields should be readonly
-    const firstNameInput = await screen.findByDisplayValue("John");
-    expect(firstNameInput).toHaveAttribute("readonly");
-
-    // Click edit button
-    const editButton = screen.getByRole("button", { name: /edit/i });
-    await userEvent.click(editButton);
-
-    // Fields should now be editable
-    expect(firstNameInput).not.toHaveAttribute("readonly");
-
-    // Save and Cancel buttons should appear
-    expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /cancel/i })).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Form validation works correctly.
-   * Expectation: Required field validation prevents saving invalid data.
-   */
-  test("validates required fields", async () => {
-    renderStudentDetail();
-
-    // Wait for loading to complete
     await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
+      expect(axios.get).toHaveBeenCalledTimes(3);
     });
 
-    // Enter edit mode
-    const editButton = screen.getByText("Edit");
+    // Check active student status
+    expect(await screen.findByText("Active")).toBeInTheDocument();
+
+    // Check theory enrollment
+    expect(
+      screen.getByText(/Navigation, Meteorology, Air Law/)
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Shows inactive status for disabled students.
+   * Expectation: Inactive status is displayed when student is disabled.
+   */
+  test("shows inactive status for disabled students", async () => {
+    renderStudentDetail({
+      student: {
+        id: "student123",
+        firstName: "John",
+        lastName: "Doe",
+        enabled: false,
+        theoryProgress: [],
+      },
+    });
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    expect(await screen.findByText("Inactive")).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Displays access groups correctly.
+   * Expectation: Student groups are shown in the access groups section.
+   */
+  test("displays access groups", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Check access groups section
+    expect(await screen.findByText("Access Groups")).toBeInTheDocument();
+    expect(screen.getByText("Alpha, Beta")).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Edit access groups button opens modal.
+   * Expectation: Clicking edit button opens the assign group modal.
+   */
+  test("opens assign group modal when edit button clicked", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Find and click edit button
+    const editButton = await screen.findByTitle("Edit Access Groups");
     await userEvent.click(editButton);
 
-    // Clear required field
-    const firstNameInput = await screen.findByDisplayValue("John");
-    await userEvent.clear(firstNameInput);
+    // Modal should be visible
+    expect(screen.getByTestId("assign-group-modal")).toBeInTheDocument();
+    expect(screen.getByText("Assign Group for John Doe")).toBeInTheDocument();
+  });
 
-    // Try to save
-    const saveButton = screen.getByText("Save");
+  /**
+   * Test: Notes editor functionality works correctly.
+   * Expectation: Notes can be displayed and saved.
+   */
+  test("displays and saves notes correctly", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Check notes editor is present
+    expect(await screen.findByTestId("notes-editor")).toBeInTheDocument();
+    expect(screen.getByTestId("notes-textarea")).toHaveValue(
+      "Initial notes content"
+    );
+
+    // Save a note
+    const saveButton = screen.getByTestId("save-note-button");
     await userEvent.click(saveButton);
 
-    // Should show validation error
-    expect(await screen.findByText(/First name is required/i)).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Email validation works correctly.
-   * Expectation: Invalid email format shows validation error.
-   */
-  test("validates email format", async () => {
-    renderStudentDetail();
-
-    // Wait for loading to complete
-    await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
-    });
-
-    // Enter edit mode
-    const editButton = screen.getByText("Edit");
-    await userEvent.click(editButton);
-
-    // Enter invalid email
-    const emailInput = screen.getByDisplayValue("john.doe@example.com");
-    await userEvent.clear(emailInput);
-    await userEvent.type(emailInput, "invalid-email");
-
-    // Try to save
-    const saveButton = screen.getByText("Save");
-    await userEvent.click(saveButton);
-
-    // Should show validation error
-    expect(await screen.findByText(/Invalid email format/i)).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Date of birth validation prevents future dates.
-   * Expectation: Future dates show validation error.
-   */
-  test("validates date of birth", async () => {
-    renderStudentDetail();
-
-    // Wait for loading to complete
-    await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
-    });
-
-    // Enter edit mode
-    const editButton = screen.getByText("Edit");
-    await userEvent.click(editButton);
-
-    // Enter future date
-    const dobInput = screen.getByDisplayValue("1995-05-15");
-    await userEvent.clear(dobInput);
-    await userEvent.type(dobInput, "2030-01-01");
-
-    // Try to save
-    const saveButton = screen.getByText("Save");
-    await userEvent.click(saveButton);
-
-    // Should show validation error
-    expect(await screen.findByText(/Date of birth cannot be in the future/i)).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Successful save updates student information.
-   * Expectation: Valid changes are saved via API and form exits edit mode.
-   */
-  test("saves valid changes successfully", async () => {
-    renderStudentDetail();
-
-    // Wait for loading to complete
-    await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
-    });
-
-    // Enter edit mode
-    const editButton = screen.getByText("Edit");
-    await userEvent.click(editButton);
-
-    // Make valid changes
-    const firstNameInput = await screen.findByDisplayValue("John");
-    await userEvent.clear(firstNameInput);
-    await userEvent.type(firstNameInput, "Jonathan");
-
-    // Save changes
-    const saveButton = screen.getByText("Save");
-    await userEvent.click(saveButton);
-
-    // Should call PUT API and exit edit mode
-    await waitFor(() => {
-      expect(screen.queryByText("Save")).not.toBeInTheDocument();
-      expect(screen.getByText("Edit")).toBeInTheDocument();
+    // Should call API to save note
+    expect(axios.post).toHaveBeenCalledWith("http://api/api/notes/student123", {
+      content: "Updated note content",
     });
   });
 
   /**
-   * Test: Cancel button discards changes and exits edit mode.
-   * Expectation: Changes are reverted when cancel is clicked.
+   * Test: Learning progress is displayed correctly.
+   * Expectation: Course progress and modules are shown.
    */
-  test("cancels changes and reverts to original values", async () => {
+  test("displays learning progress correctly", async () => {
     renderStudentDetail();
 
-    // Wait for loading to complete
     await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
+      expect(axios.get).toHaveBeenCalledTimes(3);
     });
 
-    // Enter edit mode
-    const editButton = screen.getByText("Edit");
-    await userEvent.click(editButton);
+    // Check learning progress section
+    expect(await screen.findByText("Learning Progress")).toBeInTheDocument();
+    expect(screen.getByText("PPL")).toBeInTheDocument();
+    expect(screen.getByText("Navigation")).toBeInTheDocument();
+    expect(screen.getByText("75%")).toBeInTheDocument();
+    expect(screen.getByText("Overall Theory Completed")).toBeInTheDocument();
+  });
 
-    // Make changes
-    const firstNameInput = await screen.findByDisplayValue("John");
-    await userEvent.clear(firstNameInput);
-    await userEvent.type(firstNameInput, "Changed");
+  /**
+   * Test: Course switching functionality works.
+   * Expectation: Clicking course buttons switches active course.
+   */
+  test("switches active course when course button clicked", async () => {
+    const studentWithMultipleCourses = {
+      id: "student123",
+      firstName: "John",
+      lastName: "Doe",
+      theoryProgress: [
+        {
+          enrollmentId: "enroll1",
+          course: "PPL",
+          subjects: ["Navigation"], // Add subjects array
+          modules: [{ subject: "Navigation", percentage: 75 }],
+          overall: "75%",
+        },
+        {
+          enrollmentId: "enroll2",
+          course: "CPL",
+          subjects: ["Advanced Navigation"], // Add subjects array
+          modules: [{ subject: "Advanced Navigation", percentage: 60 }],
+          overall: "60%",
+        },
+      ],
+    };
 
-    // Cancel changes
+    renderStudentDetail({ student: studentWithMultipleCourses });
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Should show both course buttons
+    expect(await screen.findByText("PPL")).toBeInTheDocument();
+    expect(screen.getByText("CPL")).toBeInTheDocument();
+
+    // Click CPL button
+    const cplButton = screen.getByText("CPL");
+    await userEvent.click(cplButton);
+
+    // Should switch to CPL course data - wait for the course switch to take effect
+    await waitFor(() => {
+      const learningProgressSection = screen
+        .getByText("Learning Progress")
+        .closest(".bar-section");
+      expect(learningProgressSection).toHaveTextContent("Advanced Navigation");
+    });
+  });
+
+  /**
+   * Test: Exam results are displayed correctly.
+   * Expectation: Most recent exam result and chart are shown.
+   */
+  test("displays exam results correctly", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Check exam results section
+    expect(
+      await screen.findByText("Most Recent Exam Result")
+    ).toBeInTheDocument();
+    const examResultCard = screen
+      .getByText("Most Recent Exam Result")
+      .closest(".exam-result-card");
+    expect(examResultCard).toHaveTextContent("85%");
+    expect(screen.getByText("Exam History Trend")).toBeInTheDocument();
+
+    // Check charts are rendered
+    expect(screen.getByTestId("line-chart")).toBeInTheDocument();
+    expect(screen.getByTestId("bar-chart")).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Suggested study areas are displayed correctly.
+   * Expectation: Subjects with low scores are shown as suggested study areas.
+   */
+  test("displays suggested study areas", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Check alerts section
+    expect(await screen.findByText("Alerts")).toBeInTheDocument();
+    expect(screen.getByText("Suggested Study Areas:")).toBeInTheDocument();
+    const alertsSection = screen
+      .getByText("Suggested Study Areas:")
+      .closest(".bar-section");
+    expect(alertsSection).toHaveTextContent("Meteorology");
+  });
+
+  /**
+   * Test: Remove student functionality works correctly.
+   * Expectation: Remove button shows confirmation and calls API.
+   */
+  test("removes student after confirmation", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Find remove button
+    const removeButton = await screen.findByText("Remove");
+    await userEvent.click(removeButton);
+
+    // Should show confirmation dialog
+    expect(screen.getByText("Confirm Removal?")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Are you sure you want to deactivate/)
+    ).toBeInTheDocument();
+    expect(screen.getByText("John Doe")).toBeInTheDocument();
+
+    // Confirm removal - remove the ambiguous getByRole call
+    // Get the confirm button specifically (the one in the modal)
+    const modalConfirmButton = document.querySelector(
+      ".confirm-modal .confirm-btn"
+    );
+    await userEvent.click(modalConfirmButton);
+
+    // Should call API to remove student
+    await waitFor(() => {
+      expect(axios.patch).toHaveBeenCalledWith(
+        "http://api/api/student123/status",
+        { enabled: false }
+      );
+    });
+  });
+
+  /**
+   * Test: Cancel removal confirmation works.
+   * Expectation: Clicking cancel closes confirmation without removing.
+   */
+  test("cancels student removal", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Open confirmation dialog
+    const removeButton = await screen.findByText("Remove");
+    await userEvent.click(removeButton);
+
+    // Cancel removal
     const cancelButton = screen.getByText("Cancel");
     await userEvent.click(cancelButton);
 
-    // Should revert to original value and exit edit mode
-    await waitFor(() => {
-      expect(screen.getByDisplayValue("John")).toBeInTheDocument();
-      expect(screen.queryByDisplayValue("Changed")).not.toBeInTheDocument();
-      expect(screen.queryByText("Save")).not.toBeInTheDocument();
-      expect(screen.getByText("Edit")).toBeInTheDocument();
-    });
+    // Dialog should be closed
+    expect(screen.queryByText("Confirm Removal?")).not.toBeInTheDocument();
+    expect(axios.patch).not.toHaveBeenCalled();
   });
 
   /**
-   * Test: Shows error message when save fails.
-   * Expectation: Error is displayed if save operation fails.
+   * Test: Back button navigation works.
+   * Expectation: Back button is present and clickable.
    */
-  test("shows error on save failure", async () => {
-    renderStudentDetail({ shouldFailSave: true });
-
-    // Wait for loading to complete
-    await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
-    });
-
-    // Enter edit mode and make changes
-    const editButton = screen.getByText("Edit");
-    await userEvent.click(editButton);
-
-    const firstNameInput = await screen.findByDisplayValue("John");
-    await userEvent.clear(firstNameInput);
-    await userEvent.type(firstNameInput, "Jonathan");
-
-    // Try to save
-    const saveButton = screen.getByText("Save");
-    await userEvent.click(saveButton);
-
-    // Should show error message
-    expect(await screen.findByText(/Failed to save/i)).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Displays student groups correctly.
-   * Expectation: All assigned groups are shown.
-   */
-  test("displays student groups", async () => {
+  test("back button is present and functional", async () => {
     renderStudentDetail();
 
-    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
-
-    // Check groups are displayed
-    expect(await screen.findByText("Alpha Group")).toBeInTheDocument();
-    expect(screen.getByText("Beta Group")).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Displays instructor information correctly.
-   * Expectation: Assigned instructor name is shown.
-   */
-  test("displays instructor information", async () => {
-    renderStudentDetail();
-
-    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
-
-    // Check instructor is displayed
-    expect(await screen.findByText(/Jane Smith/i)).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Instructor can be changed in edit mode.
-   * Expectation: Instructor dropdown works in edit mode.
-   */
-  test("allows changing instructor in edit mode", async () => {
-    renderStudentDetail();
-
-    // Wait for loading to complete
     await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
+      expect(axios.get).toHaveBeenCalledTimes(3);
     });
 
-    // Enter edit mode
-    const editButton = screen.getByText("Edit");
-    await userEvent.click(editButton);
-
-    // Find instructor dropdown
-    const instructorSelect = screen.getByDisplayValue(/Jane Smith/i);
-    expect(instructorSelect).toBeInTheDocument();
-
-    // Change instructor
-    await userEvent.selectOptions(instructorSelect, "i2");
-
-    // Check new instructor is selected
-    expect(screen.getByDisplayValue(/Bob Johnson/i)).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Navigation back button works correctly.
-   * Expectation: Back button navigates to previous page.
-   */
-  test("back button navigates correctly", async () => {
-    renderStudentDetail();
-
-    // Wait for loading to complete
-    await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
+    // Find back button
+    const backButton = await screen.findByRole("button", {
+      name: /arrow_back/,
     });
+    expect(backButton).toBeInTheDocument();
 
-    // Find and click back button
-    const backButton = screen.getByText("Back");
+    // Click back button
     await userEvent.click(backButton);
 
-    // Navigation should occur (this depends on implementation)
-    // You might need to mock useNavigate to test this properly
+    // Button should be clickable (navigation testing would require router mocking)
+    expect(backButton).toBeInTheDocument();
   });
 
   /**
-   * Test: Delete student functionality works.
-   * Expectation: Delete button removes student after confirmation.
+   * Test: Success messages are displayed and can be closed.
+   * Expectation: Success messages appear after operations and can be dismissed.
    */
-  test("deletes student after confirmation", async () => {
+  test("shows and closes success messages", async () => {
     renderStudentDetail();
 
-    // Wait for loading to complete
     await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument();
+      expect(axios.get).toHaveBeenCalledTimes(3);
     });
 
-    // Find delete button
-    const deleteButton = screen.getByText("Delete");
-    await userEvent.click(deleteButton);
+    // Save a note to trigger success message
+    const saveButton = await screen.findByTestId("save-note-button");
+    await userEvent.click(saveButton);
 
-    // In the mock component, this test mainly verifies button functionality
-    expect(deleteButton).toBeInTheDocument();
+    // Should show success message
+    await waitFor(() => {
+      expect(screen.getByTestId("success-message")).toBeInTheDocument();
+      expect(screen.getByText("Note saved successfully!")).toBeInTheDocument();
+    });
+
+    // Close success message
+    const successMessage = screen.getByTestId("success-message");
+    await userEvent.click(successMessage);
+
+    // Message should be closed
+    await waitFor(() => {
+      expect(screen.queryByTestId("success-message")).not.toBeInTheDocument();
+    });
+  });
+
+  /**
+   * Test: Handles students with no progress data.
+   * Expectation: Appropriate message is shown when no enrollment data exists.
+   */
+  test("handles students with no progress data", async () => {
+    renderStudentDetail({
+      student: {
+        id: "student123",
+        firstName: "John",
+        lastName: "Doe",
+        theoryProgress: [],
+      },
+    });
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    expect(
+      await screen.findByText("No enrollment data available.")
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Handles insufficient exam data for trends.
+   * Expectation: Appropriate message is shown when not enough exam data exists.
+   */
+  test("handles insufficient exam data", async () => {
+    renderStudentDetail({
+      student: {
+        id: "student123",
+        firstName: "John",
+        lastName: "Doe",
+        theoryProgress: [
+          {
+            course: "PPL",
+            subjects: ["Navigation"], // Ensure subjects array exists
+          },
+        ],
+        courseExamResults: {
+          PPL: {
+            examHistoryTrend: [75], // Only one exam
+            mostRecentExamResult: 75,
+          },
+        },
+      },
+    });
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    expect(
+      await screen.findByText("Not enough data to show a trend.")
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Error handling for save operations.
+   * Expectation: Error messages are displayed when save operations fail.
+   */
+  test("handles save errors correctly", async () => {
+    renderStudentDetail({ shouldFailSave: true });
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Try to save a note
+    const saveButton = await screen.findByTestId("save-note-button");
+    await userEvent.click(saveButton);
+
+    // Should show error (this would depend on actual error handling in component)
+    await waitFor(() => {
+      expect(axios.post).toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * Test: Modal interactions work correctly.
+   * Expectation: Assign group modal can be opened, used, and closed.
+   */
+  test("assign group modal interactions work", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Open modal
+    const editButton = await screen.findByTitle("Edit Access Groups");
+    await userEvent.click(editButton);
+
+    // Modal should show current groups
+    expect(screen.getByText("Current Groups: Alpha, Beta")).toBeInTheDocument();
+
+    // Close modal
+    const closeButton = screen.getByTestId("assign-group-close");
+    await userEvent.click(closeButton);
+
+    // Modal should be closed
+    expect(screen.queryByTestId("assign-group-modal")).not.toBeInTheDocument();
+  });
+
+  /**
+   * Test: Date formatting works correctly.
+   * Expectation: Enrollment date is formatted properly.
+   */
+  test("formats enrollment date correctly", async () => {
+    renderStudentDetail();
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Check date formatting (DD/MM/YYYY format)
+    expect(await screen.findByText(/15\/01\/2023/)).toBeInTheDocument();
+  });
+
+  /**
+   * Test: Component handles missing or null data gracefully.
+   * Expectation: Component doesn't crash with incomplete data.
+   */
+  test("handles missing data gracefully", async () => {
+    renderStudentDetail({
+      student: {
+        id: "student123",
+        firstName: null,
+        lastName: null,
+        groups: null,
+        theoryProgress: null,
+      },
+    });
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+    });
+
+    // Should still render without crashing
+    expect(screen.getByText("Learning Progress")).toBeInTheDocument();
+    // Check for specific fallback text instead of generic "-"
+    expect(
+      screen.getByText("No enrollment data available.")
+    ).toBeInTheDocument();
   });
 });
