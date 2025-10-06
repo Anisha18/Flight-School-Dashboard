@@ -196,13 +196,17 @@ exports.addModule = async (req, res) => {
     if (!course) return res.status(404).json({ message: "Course not found" });
 
     // Prevent duplicate titles (case-insensitive) within the same course
+    // Prevent duplicate titles (case-insensitive) within the same course
+    const attempted = (title || "").trim();
     const dup = await Module.findOne({
       courseId: id,
-      title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
+      title: { $regex: `^${escapeRx(attempted)}$`, $options: "i" },
     }).lean();
 
     if (dup) {
-      return res.status(400).json({ message: "A module with this name already exists in this course." });
+      return res
+        .status(400)
+        .json({ message: `A module with "${dup.title}" already exists in this course.` });
     }
 
     // Append at the end: order = current max + 1
@@ -256,9 +260,30 @@ exports.deleteModule = async (req, res) => {
 exports.updateModuleTitle = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
-    const { title } = req.body;
+    let { title } = req.body;
 
-    if (!title) return res.status(400).json({ message: "Title is required" });
+    if (!title || !title.trim()) {
+      return res.status(400).json({ message: "Title is required" });
+    }
+    title = title.trim();
+
+    // Find module first to get its courseId
+    const mod = await Module.findById(id).lean();
+    if (!mod) return res.status(404).json({ message: "Module not found" });
+
+    // Prevent duplicate titles in the same course (case-insensitive)
+    const attempted = (title || "").trim();
+    const dup = await Module.findOne({
+      _id: { $ne: id },
+      courseId: mod.courseId,
+      title: { $regex: `^${escapeRx(attempted)}$`, $options: "i" },
+    }).lean();
+
+    if (dup) {
+      return res
+        .status(400)
+        .json({ message: `A module with "${dup.title}" already exists in this course.` });
+    }
 
     const updatedModule = await Module.findByIdAndUpdate(
       id,
@@ -266,16 +291,15 @@ exports.updateModuleTitle = async (req, res) => {
       { new: true }
     );
 
-    if (!updatedModule) return res.status(404).json({ message: "Module not found" });
-
-    // Return hydrated course so UI refreshes
-    const hydrated = await hydrateCourse(updatedModule.courseId);
+    // Hydrate the parent course so UI refreshes
+    const hydrated = await hydrateCourse(mod.courseId);
     res.status(200).json({ message: "Module updated", course: hydrated });
   } catch (error) {
     console.error("Error updating module:", error);
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
+
 
 // ---- Add a lesson ----
 exports.addLesson = async (req, res) => {
