@@ -184,25 +184,27 @@ export default function CourseInfoEdit() {
             d.title.trim().toLowerCase()
         );
         if (created) {
-          // optional first lesson from module popup
-          if (d.lessons?.length) {
-            const first = d.lessons[0];
-            if (first?.title?.trim()) {
-              await axios.post(
-                `${API_BASE}/api/course/modules/${created._id}/lessons`,
-                { title: first.title.trim() }
-              );
-            }
-          }
-          // extra draft lessons staged via AddLesson (keyed by draft module id)
-          const extraDrafts = draftLessonsByModule[d._id] || [];
-          for (const l of extraDrafts) {
-            if (l.title?.trim()) {
-              await axios.post(
-                `${API_BASE}/api/course/modules/${created._id}/lessons`,
-                { title: l.title.trim() }
-              );
-            }
+          // Merge all lessons (from module popup + AddLesson)
+          const allDraftLessons = [
+            ...(d.lessons || []),
+            ...(draftLessonsByModule[d._id] || []),
+          ];
+
+          // Deduplicate by title (trimmed + lowercase)
+          const uniqueLessons = allDraftLessons.filter(
+            (l, idx, arr) =>
+              l.title?.trim() &&
+              arr.findIndex(
+                (x) => x.title.trim().toLowerCase() === l.title.trim().toLowerCase()
+              ) === idx
+          );
+
+          // Persist each unique lesson once
+          for (const l of uniqueLessons) {
+            await axios.post(
+              `${API_BASE}/api/course/modules/${created._id}/lessons`,
+              { title: l.title.trim() }
+            );
           }
         }
       }
