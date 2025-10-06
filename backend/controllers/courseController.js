@@ -43,7 +43,6 @@ exports.getCourseById = async (req, res) => {
 };
 
 // ---- Create a new course (optionally with module + lesson) ----
-// ---- Create a new course (optionally with module + lesson) ----
 exports.createCourse = async (req, res) => {
   try {
     const { title, moduleTitle, lessonTitle, accessGroups } = req.body;
@@ -52,7 +51,7 @@ exports.createCourse = async (req, res) => {
       return res.status(400).json({ message: "Course title is required." });
     }
 
-    // 🔍 Check if course with same title already exists (case-insensitive)
+    // Check if course with same title already exists (case-insensitive)
     const existing = await Course.findOne({
       title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
     }).lean();
@@ -120,12 +119,12 @@ exports.updateCourse = async (req, res) => {
     if (req.body.title) {
       const newTitle = req.body.title.trim();
 
-      // 🔍 Prevent empty title
+      // Prevent empty title
       if (!newTitle) {
         return res.status(400).json({ message: "Course title cannot be empty." });
       }
 
-      // 🔍 Check if another course already has this title
+      // Check if another course already has this title
       const existing = await Course.findOne({
         _id: { $ne: id }, // exclude the current course
         title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" }
@@ -197,13 +196,17 @@ exports.addModule = async (req, res) => {
     if (!course) return res.status(404).json({ message: "Course not found" });
 
     // Prevent duplicate titles (case-insensitive) within the same course
+    // Prevent duplicate titles (case-insensitive) within the same course
+    const attempted = (title || "").trim();
     const dup = await Module.findOne({
       courseId: id,
-      title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
+      title: { $regex: `^${escapeRx(attempted)}$`, $options: "i" },
     }).lean();
 
     if (dup) {
-      return res.status(400).json({ message: "A module with this name already exists in this course." });
+      return res
+        .status(400)
+        .json({ message: `A module with "${dup.title}" already exists in this course.` });
     }
 
     // Append at the end: order = current max + 1
@@ -257,9 +260,30 @@ exports.deleteModule = async (req, res) => {
 exports.updateModuleTitle = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
-    const { title } = req.body;
+    let { title } = req.body;
 
-    if (!title) return res.status(400).json({ message: "Title is required" });
+    if (!title || !title.trim()) {
+      return res.status(400).json({ message: "Title is required" });
+    }
+    title = title.trim();
+
+    // Find module first to get its courseId
+    const mod = await Module.findById(id).lean();
+    if (!mod) return res.status(404).json({ message: "Module not found" });
+
+    // Prevent duplicate titles in the same course (case-insensitive)
+    const attempted = (title || "").trim();
+    const dup = await Module.findOne({
+      _id: { $ne: id },
+      courseId: mod.courseId,
+      title: { $regex: `^${escapeRx(attempted)}$`, $options: "i" },
+    }).lean();
+
+    if (dup) {
+      return res
+        .status(400)
+        .json({ message: `A module with "${dup.title}" already exists in this course.` });
+    }
 
     const updatedModule = await Module.findByIdAndUpdate(
       id,
@@ -267,10 +291,8 @@ exports.updateModuleTitle = async (req, res) => {
       { new: true }
     );
 
-    if (!updatedModule) return res.status(404).json({ message: "Module not found" });
-
-    // Return hydrated course so UI refreshes
-    const hydrated = await hydrateCourse(updatedModule.courseId);
+    // Hydrate the parent course so UI refreshes
+    const hydrated = await hydrateCourse(mod.courseId);
     res.status(200).json({ message: "Module updated", course: hydrated });
   } catch (error) {
     console.error("Error updating module:", error);
@@ -278,22 +300,41 @@ exports.updateModuleTitle = async (req, res) => {
   }
 };
 
+
 // ---- Add a lesson ----
 exports.addLesson = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
     const { title } = req.body;
 
-    const module = await Module.findById(id).populate("lessons");
+    const module = await Module.findById(id); // keep the real doc (not .lean yet)
     if (!module) return res.status(404).json({ message: "Module not found" });
 
-    const order = module.lessons.length; // next index
+    const trimmed = (title || "").trim();
+    if (!trimmed) {
+      return res.status(400).json({ message: "Lesson title is required." });
+    }
 
-    const newLesson = new Lesson({ title, moduleId: id, order });
-    await newLesson.save();
+    // Duplicate check (case-insensitive) within this module
+    const dup = await Lesson.findOne({
+      moduleId: id,
+      title: { $regex: `^${escapeRx(trimmed)}$`, $options: "i" },
+    }).lean();
 
-    module.lessons.push(newLesson._id);
-    await module.save();
+    if (dup) {
+      const modTitle = module.title || "this module";
+      return res.status(400).json({
+        message: `A lesson titled "${dup.title}" already exists in module "${modTitle}".`,
+        moduleTitle: modTitle,
+        duplicateTitle: dup.title,
+        code: "DUPLICATE_LESSON_TITLE",
+      });
+    }
+
+    const order = await Lesson.countDocuments({ moduleId: id });
+    const newLesson = await Lesson.create({ title: trimmed, moduleId: id, order });
+
+    await Module.updateOne({ _id: id }, { $push: { lessons: newLesson._id } });
 
     const hydrated = await hydrateCourse(module.courseId);
     res.status(201).json({ message: "Lesson added", course: hydrated });
@@ -328,18 +369,37 @@ exports.updateLessonTitle = async (req, res) => {
     const { id } = req.params; // lessonId
     const { title } = req.body;
 
-    if (!title) return res.status(400).json({ message: "Title is required" });
+    if (!title || !title.trim()) {
+      return res.status(400).json({ message: "Lesson title is required." });
+    }
 
-    const updatedLesson = await Lesson.findByIdAndUpdate(
-      id,
-      { title },
-      { new: true }
-    );
+    const lesson = await Lesson.findById(id);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    if (!updatedLesson) return res.status(404).json({ message: "Lesson not found" });
+    const trimmedTitle = title.trim();
 
-    // Return hydrated course so UI refreshes
-    const hydrated = await hydrateCourse(updatedLesson.moduleId?.courseId);
+    // Grab the module title for nicer error text
+    const moduleDoc = await Module.findById(lesson.moduleId).select("title courseId").lean();
+
+    const duplicate = await Lesson.findOne({
+      _id: { $ne: id },
+      moduleId: lesson.moduleId,
+      title: { $regex: `^${escapeRx(trimmedTitle)}$`, $options: "i" },
+    }).lean();
+
+    if (duplicate) {
+      const modTitle = moduleDoc?.title || "this module";
+      return res.status(400).json({
+        message: `A lesson titled "${duplicate.title}" already exists in module "${modTitle}".`,
+        moduleTitle: modTitle,
+        duplicateTitle: duplicate.title,
+        code: "DUPLICATE_LESSON_TITLE",
+      });
+    }
+
+    await Lesson.findByIdAndUpdate(id, { title: trimmedTitle }, { new: true });
+
+    const hydrated = await hydrateCourse(moduleDoc?.courseId || lesson.moduleId?.courseId);
     res.status(200).json({ message: "Lesson updated", course: hydrated });
   } catch (error) {
     console.error("Error updating lesson:", error);
