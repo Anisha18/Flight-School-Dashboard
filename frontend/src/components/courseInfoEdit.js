@@ -708,6 +708,89 @@ export default function CourseInfoEdit() {
     course,
   ]);
 
+  // Add beforeunload event listener to warn about unsaved changes
+  React.useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (hasChanges) {
+        e.preventDefault();
+        e.returnValue = "";
+        return "";
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [hasChanges]);
+
+  // Handle navigation interception
+  const navigationConfirmedRef = useRef(false);
+  const isNavigatingRef = useRef(false);
+
+  React.useEffect(() => {
+    // Intercept all navigation attempts
+    const originalPushState = window.history.pushState;
+    const originalReplaceState = window.history.replaceState;
+
+    const interceptNavigation = (originalMethod, methodName) => {
+      return function (...args) {
+        if (
+          hasChanges &&
+          !navigationConfirmedRef.current &&
+          !isNavigatingRef.current
+        ) {
+          isNavigatingRef.current = true;
+          setShowExitConfirm(true);
+          return;
+        }
+
+        navigationConfirmedRef.current = false;
+        isNavigatingRef.current = false;
+        return originalMethod.apply(this, args);
+      };
+    };
+
+    window.history.pushState = interceptNavigation(
+      originalPushState,
+      "pushState"
+    );
+    window.history.replaceState = interceptNavigation(
+      originalReplaceState,
+      "replaceState"
+    );
+
+    // Also handle popstate for browser back/forward buttons
+    const handlePopState = (event) => {
+      if (
+        hasChanges &&
+        !navigationConfirmedRef.current &&
+        !isNavigatingRef.current
+      ) {
+        isNavigatingRef.current = true;
+
+        // Prevent the navigation by pushing the state back
+        const currentState = { ...window.history.state, courseEdit: true };
+        window.history.pushState(currentState, "", window.location.href);
+
+        setShowExitConfirm(true);
+      } else {
+        navigationConfirmedRef.current = false;
+        isNavigatingRef.current = false;
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+
+    return () => {
+      // Restore original methods
+      window.history.pushState = originalPushState;
+      window.history.replaceState = originalReplaceState;
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [hasChanges]);
+
   // Persisted first, drafts at the end
   const allModules = [...(course?.modules || []), ...draftModules];
 
@@ -749,6 +832,7 @@ export default function CourseInfoEdit() {
           onClose={() => setErrorMsg({ show: false, text: "" })}
         />
 
+        {/* exit without saving confirmation */}
         {showExitConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -762,7 +846,10 @@ export default function CourseInfoEdit() {
               <div className="confirm-buttons">
                 <button
                   className="btn cancel-btn"
-                  onClick={() => setShowExitConfirm(false)}
+                  onClick={() => {
+                    setShowExitConfirm(false);
+                    isNavigatingRef.current = false;
+                  }}
                 >
                   Cancel
                 </button>
@@ -770,6 +857,10 @@ export default function CourseInfoEdit() {
                   className="btn confirm-btn"
                   onClick={() => {
                     setShowExitConfirm(false);
+                    navigationConfirmedRef.current = true;
+                    isNavigatingRef.current = false;
+
+                    // Always navigate to media page for back button
                     navigate("/media");
                   }}
                 >
@@ -780,6 +871,7 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
+        {/* Confirm Course Deletion */}
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
