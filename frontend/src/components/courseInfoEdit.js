@@ -53,6 +53,7 @@ export default function CourseInfoEdit() {
   const editOriginalTitleRef = useRef({});
   const lessonEditOriginalTitleRef = useRef({}); // per-lesson original titles
   const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -63,7 +64,11 @@ export default function CourseInfoEdit() {
 
   // Handle back button click to navigate to media library
   const handleBackClick = () => {
-    navigate("/media");
+    if (hasChanges) {
+      setShowExitConfirm(true);
+    } else {
+      navigate("/media");
+    }
   };
 
   const fetchCourse = async () => {
@@ -167,10 +172,7 @@ export default function CourseInfoEdit() {
         // If server says duplicate/invalid, revert the title immediately
         if (e?.response?.status === 400) {
           const revertTitle =
-            originalCourse?.title ??
-            originalCourseTitle ??
-            course?.title ??
-            "";
+            originalCourse?.title ?? originalCourseTitle ?? course?.title ?? "";
 
           // Revert title in both display state and course object
           setCourseTitle(revertTitle);
@@ -207,7 +209,8 @@ export default function CourseInfoEdit() {
             (l, idx, arr) =>
               l.title?.trim() &&
               arr.findIndex(
-                (x) => x.title.trim().toLowerCase() === l.title.trim().toLowerCase()
+                (x) =>
+                  x.title.trim().toLowerCase() === l.title.trim().toLowerCase()
               ) === idx
           );
 
@@ -321,7 +324,9 @@ export default function CourseInfoEdit() {
     const conflict = allModulesForCheck.find(
       (m) =>
         String(m._id) !== String(moduleId) &&
-        String(m.title || "").trim().toLowerCase() === norm
+        String(m.title || "")
+          .trim()
+          .toLowerCase() === norm
     );
     if (conflict) {
       setErrorMsg({
@@ -427,11 +432,13 @@ export default function CourseInfoEdit() {
 
     // DUPLICATE CHECK within current module (client-side) for both persisted + draft
     const norm = newTitle.toLowerCase();
-    const inModule = (selectedModule?.lessons || []);
+    const inModule = selectedModule?.lessons || [];
     const conflict = inModule.find(
       (l) =>
         String(l._id) !== String(lessonId) &&
-        String(l.title || "").trim().toLowerCase() === norm
+        String(l.title || "")
+          .trim()
+          .toLowerCase() === norm
     );
     if (conflict) {
       setErrorMsg({
@@ -717,10 +724,7 @@ export default function CourseInfoEdit() {
     >
       <div className="dashboard-header">
         <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
-          <button
-            className="back-button"
-            onClick={handleBackClick}
-          >
+          <button className="back-button" onClick={handleBackClick}>
             <IconBack />
           </button>
 
@@ -744,6 +748,37 @@ export default function CourseInfoEdit() {
           type="error"
           onClose={() => setErrorMsg({ show: false, text: "" })}
         />
+
+        {showExitConfirm && (
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden>
+                  <span className="material-symbols-outlined">warning</span>
+                </span>
+                Unsaved Changes
+              </h3>
+              <p>Are you sure you want to leave without saving?</p>
+              <div className="confirm-buttons">
+                <button
+                  className="btn cancel-btn"
+                  onClick={() => setShowExitConfirm(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn confirm-btn"
+                  onClick={() => {
+                    setShowExitConfirm(false);
+                    navigate("/media");
+                  }}
+                >
+                  Leave
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
@@ -919,7 +954,8 @@ export default function CourseInfoEdit() {
               </h3>
               <p>
                 Are you sure you want to delete course{" "}
-                <strong>{course?.title}</strong> and all its modules and lessons?
+                <strong>{course?.title}</strong> and all its modules and
+                lessons?
               </p>
               <div className="confirm-buttons">
                 <button
