@@ -5,6 +5,11 @@
 //   1) createGroup
 //   2) getAllGroups
 //   3) getUsersWithGroups
+//   4) updateGroup
+//   5) addUserToGroup
+//   6) removeUserFromGroup
+//   7) deleteGroupAndCleanup
+//   8) getUnassignedUsers
 //
 // Notes on mocking Mongoose:
 // - Mongoose query methods are chainable (e.g., find().select().lean()).
