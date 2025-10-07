@@ -832,7 +832,7 @@ export default function CourseInfoEdit() {
           onClose={() => setErrorMsg({ show: false, text: "" })}
         />
 
-        {/* exit without saving confirmation */}
+        {/* Exit without Saving Confirmation */}
         {showExitConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
