@@ -460,9 +460,9 @@
 }
 /* React Select custom styles */
 .custom-select__control {
-  width: 300px;          /* make it smaller */
-  min-width: 200px;      /* optional */
-  max-width: 100%;       /* responsive */
+  width: 300px; /* make it smaller */
+  min-width: 200px; /* optional */
+  max-width: 100%; /* responsive */
   border-radius: 8px;
   border: 1px solid #1271ff;
   font-family: "Montserrat", sans-serif;
@@ -476,18 +476,17 @@
 }
 
 .custom-select__menu {
-  width: 100%;                  /* follow the control width dynamically */
-  margin-top: 0;                /* attach menu directly to control */
-  border: 1px solid #1271ff;    /* same border */
-  border-top: none;             /* remove top border so it merges */
-  border-radius: 0 0 8px 8px;   /* round only bottom corners */
-  box-shadow: 0 4px 8px rgba(0,0,0,0.08);
-  overflow: hidden;             /* avoid spilling content */
-  z-index: 10;   
-  max-height: 120px;   /* about 3 rows (3 * ~40px each) */
-  overflow-y: auto;               /* keep above other UI */
+  width: 100%; /* follow the control width dynamically */
+  margin-top: 0; /* attach menu directly to control */
+  border: 1px solid #1271ff; /* same border */
+  border-top: none; /* remove top border so it merges */
+  border-radius: 0 0 8px 8px; /* round only bottom corners */
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+  overflow: hidden; /* avoid spilling content */
+  z-index: 10;
+  max-height: 120px; /* about 3 rows (3 * ~40px each) */
+  overflow-y: auto; /* keep above other UI */
 }
-
 
 .custom-select__option {
   font-family: "Montserrat", sans-serif;
@@ -502,4 +501,31 @@
 
 .custom-select__option--is-focused {
   background-color: #f0f6ff;
+}
+
+/* Upload Lesson Section Styles */
+.upload-lesson-section {
+  margin-top: 0px;
+  padding: 20px 0px 0px 0px;
+  border: none;
+  background-color: transparent;
+  width: 100%;
+}
+
+.upload-lesson-title {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 400;
+  font-size: 18px;
+  margin-bottom: 20px;
+  color: #333;
+}
+
+.upload-lesson-title .lesson-name {
+  color: #1271ff;
+  font-weight: 700;
+}
+
+/* Lesson Detail View Styles */
+.lesson-detail-view-cie {
+  width: 100%;
 }

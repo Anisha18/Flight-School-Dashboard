@@ -48,7 +48,9 @@
   min-height: 100vh;
   gap: 20px;
   /* padding: 20px; */
+  margin-bottom: 20px;
   background-color: #f5f6fa;
+  box-sizing: border-box;
 }
 
 .main-content {

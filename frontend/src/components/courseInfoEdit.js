@@ -5,6 +5,7 @@ import "../css/courseInfoEdit.css";
 import SuccessMessage from "./successMessage.js";
 import AddModule from "./addModule";
 import AddLesson from "./addLesson";
+import UploadLessonInText from "./uploadLessonInText";
 import Select, { components } from "react-select";
 import Toast from "./toast.js";
 
@@ -54,6 +55,11 @@ export default function CourseInfoEdit() {
   const lessonEditOriginalTitleRef = useRef({}); // per-lesson original titles
   const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
+  const [showImageUploadModal, setShowImageUploadModal] = useState(false);
+  const [showTextInput, setShowTextInput] = useState(false);
+  const [textInputValue, setTextInputValue] = useState("");
+  const [savedItems, setSavedItems] = useState([]);
 
   useEffect(() => {
     if (id) {
@@ -620,6 +626,9 @@ export default function CourseInfoEdit() {
       Object.keys(modulesInEdit).length > 0 ||
       Object.keys(lessonsInEdit).length > 0;
 
+    // Check for uploaded lesson content changes
+    const hasUploadedContent = savedItems.length > 0;
+
     // Check for draft modules or lessons
     const hasDrafts =
       draftModules.length > 0 || Object.keys(draftLessonsByModule).length > 0;
@@ -682,7 +691,8 @@ export default function CourseInfoEdit() {
       hasDrafts ||
       hasPendingDeletes ||
       moduleTitlesChanged ||
-      lessonTitlesChanged
+      lessonTitlesChanged ||
+      hasUploadedContent
     );
   };
   const NoSingleValue = (props) => {
@@ -706,6 +716,7 @@ export default function CourseInfoEdit() {
     pendingDeleteModules,
     originalCourse,
     course,
+    savedItems,
   ]);
 
   // Add beforeunload event listener to warn about unsaved changes
@@ -1154,93 +1165,190 @@ export default function CourseInfoEdit() {
 
               <div className="lesson-section-cie">
                 <h2 className="section-header-cie">Lessons</h2>
-                <div className="lessons-list-cie">
-                  {selectedModule.lessons?.map((lesson) => (
-                    <div key={lesson._id} className="lesson-item-cie">
-                      <div className="input-with-edit-cie">
+
+                {selectedLessonForUpload ? (
+                  // Lesson Detail View - show only selected lesson with buttons
+                  <div className="lesson-detail-view-cie">
+                    <div
+                      style={{ display: "flex", gap: "15px", alignItems: "center" }}
+                    >
+                      <div className="title-input-container-cie">
+                        <input
+                          type="text"
+                          value={selectedLessonForUpload.lesson.title}
+                          readOnly
+                          className="course-title-input-cie"
+                        />
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          // Handle delete lesson logic
+                          console.log("Delete lesson:", selectedLessonForUpload.lesson.title);
+                          // Add delete confirmation modal here
+                        }}
+                        className="delete-course-btn-cie"
+                      >
+                        Delete Lesson
+                      </button>
+                      <button
+                        className="cancel-course-btn-cie"
+                        onClick={() => setSelectedLessonForUpload(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+
+                    {/* Upload Lesson Section */}
+                    <div className="upload-lesson-section">
+                      <h3 className="upload-lesson-title">
+                        Upload Content for{" "}
+                        <span className="lesson-name">
+                          {selectedLessonForUpload.lesson.title}
+                        </span>
+                      </h3>
+                      <UploadLessonInText
+                        onUploadImage={() => {
+                          console.log("Upload image for lesson:", selectedLessonForUpload.lesson.title);
+                          const imageCount = savedItems.filter(item => item.type === 'image').length + 1;
+                          const imageLabel = `Fake Image ${imageCount}`;
+                          setSavedItems(prev => [...prev, { type: 'image', content: imageLabel }]);
+                        }}
+                        onAddContext={() => {
+                          console.log("Add context for lesson:", selectedLessonForUpload.lesson.title);
+                          setShowTextInput(true);
+                        }}
+                        showTextInput={showTextInput}
+                        textValue={textInputValue}
+                        onTextChange={setTextInputValue}
+                        savedItems={savedItems}
+                        onDeleteSavedItem={(index) => {
+                          console.log("Delete saved item at index:", index);
+                          setSavedItems(prev => prev.filter((_, i) => i !== index));
+                        }}
+                        onReorderSavedItems={(dragIndex, dropIndex) => {
+                          console.log("Reorder items from", dragIndex, "to", dropIndex);
+                          setSavedItems(prev => {
+                            const newItems = [...prev];
+                            const draggedItem = newItems[dragIndex];
+                            newItems.splice(dragIndex, 1);
+                            newItems.splice(dropIndex, 0, draggedItem);
+                            return newItems;
+                          });
+                        }}
+                        onTextSave={() => {
+                          console.log("Save text:", textInputValue);
+                          setSavedItems(prev => [...prev, { type: 'text', content: textInputValue }]);
+                          setShowTextInput(false);
+                          setTextInputValue("");
+                        }}
+                        onTextCancel={() => {
+                          setShowTextInput(false);
+                          setTextInputValue("");
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  // Lessons List View - show all lessons
+                  <div className="lessons-list-cie">
+                    {selectedModule.lessons?.map((lesson) => (
+                      <div key={lesson._id} className="lesson-item-cie">
                         <div className="input-with-edit-cie">
-                          {lessonsInEdit[lesson._id] !== undefined ? (
-                            <>
-                              <input
-                                type="text"
-                                value={lessonsInEdit[lesson._id]}
-                                onChange={(e) =>
-                                  setLessonsInEdit((prev) => ({
-                                    ...prev,
-                                    [lesson._id]: e.target.value,
-                                  }))
-                                }
-                                className="course-title-input-cie"
-                                onBlur={() =>
-                                  commitLessonTitle(lesson._id, lesson.isDraft)
-                                }
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    commitLessonTitle(
-                                      lesson._id,
-                                      lesson.isDraft
-                                    );
+                          <div className="input-with-edit-cie">
+                            {lessonsInEdit[lesson._id] !== undefined ? (
+                              <>
+                                <input
+                                  type="text"
+                                  value={lessonsInEdit[lesson._id]}
+                                  onChange={(e) =>
+                                    setLessonsInEdit((prev) => ({
+                                      ...prev,
+                                      [lesson._id]: e.target.value,
+                                    }))
                                   }
-                                  if (e.key === "Escape") {
-                                    e.preventDefault();
-                                    cancelLessonEdit(
-                                      lesson._id,
-                                      lesson.isDraft
-                                    );
+                                  className="course-title-input-cie"
+                                  onBlur={() =>
+                                    commitLessonTitle(lesson._id, lesson.isDraft)
                                   }
-                                }}
-                              />
-                              <button
-                                className="cancel-module-btn-cie"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  cancelLessonEdit(lesson._id, lesson.isDraft);
-                                }}
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                }}
-                              >
-                                <span className="material-symbols-outlined">
-                                  close
-                                </span>
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <div className="lesson-content-cie">
-                                <h3 className="lesson-title-cie">
-                                  {lesson.title}
-                                  {lesson.isDraft && (
-                                    <span className="module-draft-badge">
-                                      Draft
-                                    </span>
-                                  )}
-                                </h3>
-                              </div>
-                              <button
-                                className="edit-btn-cie"
-                                onClick={(e) =>
-                                  handleLessonEditClick(e, lesson)
-                                }
-                              >
-                                <span className="material-symbols-outlined">
-                                  edit
-                                </span>
-                              </button>
-                            </>
-                          )}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      commitLessonTitle(
+                                        lesson._id,
+                                        lesson.isDraft
+                                      );
+                                    }
+                                    if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      cancelLessonEdit(
+                                        lesson._id,
+                                        lesson.isDraft
+                                      );
+                                    }
+                                  }}
+                                />
+                                <button
+                                  className="cancel-module-btn-cie"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    cancelLessonEdit(lesson._id, lesson.isDraft);
+                                  }}
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                  }}
+                                >
+                                  <span className="material-symbols-outlined">
+                                    close
+                                  </span>
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <div
+                                  className="lesson-content-cie"
+                                  onClick={() => {
+                                    setSelectedLessonForUpload({
+                                      lesson: lesson,
+                                      moduleId: selectedModule._id,
+                                    });
+                                  }}
+                                  style={{ cursor: "pointer" }}
+                                >
+                                  <h3 className="lesson-title-cie">
+                                    {lesson.title}
+                                    {lesson.isDraft && (
+                                      <span className="module-draft-badge">
+                                        Draft
+                                      </span>
+                                    )}
+                                  </h3>
+                                </div>
+                                <button
+                                  className="edit-btn-cie"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleLessonEditClick(e, lesson);
+                                  }}
+                                >
+                                  <span className="material-symbols-outlined">
+                                    edit
+                                  </span>
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                  <button
-                    onClick={handleAddLesson}
-                    className="add-lesson-item-btn-cie"
-                  >
-                    Add New Lesson
-                  </button>
-                </div>
+                    ))}
+                    <button
+                      onClick={handleAddLesson}
+                      className="add-lesson-item-btn-cie"
+                    >
+                      Add New Lesson
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
