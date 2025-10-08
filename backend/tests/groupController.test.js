@@ -49,7 +49,7 @@ const mockRes = () => {
   return res;
 };
 
-describe("groupController - first 3 functions", () => {
+describe("groupController - functions", () => {
   let req;
   let res;
 
