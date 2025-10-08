@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/newCourseCreate.css";
 import SuccessMessage from "./successMessage.js";
-import Toast from "../components/toast.js";   // ⬅️ import Toast
-import Select, { components } from "react-select"
-
+import Toast from "../components/toast.js";
+import Select, { components } from "react-select";
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
@@ -17,15 +16,18 @@ export default function NewCourseCreate() {
   const [courseTitle, setCourseTitle] = useState("");
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
+  const [file, setFile] = useState(null); // New state for file
   const navigate = useNavigate();
 
-  const [groups, setGroups] = useState([]); 
-  const [selectedGroups, setSelectedGroups] = useState([]); 
+  const [groups, setGroups] = useState([]);
+  const [selectedGroups, setSelectedGroups] = useState([]);
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
-  const [errorMsg, setErrorMsg] = useState({ show: false, text: "" }); // 🔴 error state
+  const [errorMsg, setErrorMsg] = useState({ show: false, text: "" });
   const [canSubmit, setCanSubmit] = useState(false);
 
-  // 🔵 Fetch groups
+  const fileInputRef = useRef(null); // Use ref for file input
+
+  // Fetch groups
   useEffect(() => {
     axios
       .get(`${API_BASE}/api/groups`)
@@ -47,20 +49,55 @@ export default function NewCourseCreate() {
 
   // Validation
   useEffect(() => {
-    setCanSubmit(courseTitle.trim().length > 0);
-  }, [courseTitle]);
+    setCanSubmit(courseTitle.trim().length > 0 && file !== null); // Validate file
+  }, [courseTitle, file]);
 
   // Navigate back
   const handleBackClick = () => navigate("/media");
 
+  // Handle file upload
+  const handleFileSelect = (e) => {
+    const selectedFile = e.target.files[0];
+    if (selectedFile) {
+      setFile(selectedFile);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    const selectedFile = e.dataTransfer.files[0];
+    if (selectedFile) {
+      setFile(selectedFile);
+    }
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+  };
+
+  // Programmatically trigger the file input click when the button is clicked
+  const handleUploadClick = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.click(); // Trigger file input click
+    }
+  };
+
   // Create course
   const handleCreateCourse = async () => {
     try {
-      await axios.post(`${API_BASE}/api/course`, {
-        title: courseTitle,
-        moduleTitle,
-        lessonTitle,
-        accessGroups: selectedGroups,
+      const formData = new FormData();
+      formData.append("title", courseTitle);
+      formData.append("moduleTitle", moduleTitle);
+      formData.append("lessonTitle", lessonTitle);
+      formData.append("accessGroups", selectedGroups);
+      if (file) {
+        formData.append("file", file);
+      }
+
+      await axios.post(`${API_BASE}/api/course`, formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
       });
 
       setSuccessMsg({ show: true, text: "Course created successfully!" });
@@ -70,6 +107,7 @@ export default function NewCourseCreate() {
       setCourseTitle("");
       setModuleTitle("");
       setLessonTitle("");
+      setFile(null); // Reset file
       setSelectedGroups([]);
 
       setTimeout(() => navigate("/media"), 1500);
@@ -90,13 +128,14 @@ export default function NewCourseCreate() {
       }
     }
   };
+
   const NoSingleValue = (props) => {
-  return (
-    <components.Placeholder {...props}>
-      {props.selectProps.placeholder}
-    </components.Placeholder>
-  );
-};
+    return (
+      <components.Placeholder {...props}>
+        {props.selectProps.placeholder}
+      </components.Placeholder>
+    );
+  };
 
   return (
     <div className="dashboard-fsl">
@@ -159,60 +198,67 @@ export default function NewCourseCreate() {
         </div>
 
         {/* Student Access Groups */}
-<div className="access-groups-section-ncc">
-  <h2 className="section-header-ncc">Student Access Groups</h2>
+        <div className="access-groups-section-ncc">
+          <h2 className="section-header-ncc">Student Access Groups</h2>
 
-  <div className="groups-tags-container-ncc">
-    {/* Selected groups as tags */}
-    {groups
-      .filter((g) => selectedGroups.includes(g._id))
-      .map((g) => (
-        <div
-          key={g._id}
-          className="group-tag-ncc selected"
-          onClick={() => handleGroupClick(g._id)} // deselect
-        >
-          {g.name}
+          <div className="groups-tags-container-ncc">
+            {/* Selected groups as tags */}
+            {groups
+              .filter((g) => selectedGroups.includes(g._id))
+              .map((g) => (
+                <div
+                  key={g._id}
+                  className="group-tag-ncc selected"
+                  onClick={() => handleGroupClick(g._id)} // deselect
+                >
+                  {g.name}
+                </div>
+              ))}
+
+            {/* Inline search dropdown */}
+            <div className="group-search-ncc">
+              <Select
+                options={groups
+                  .filter((g) => !selectedGroups.includes(g._id))
+                  .map((g) => ({ value: g._id, label: g.name }))}
+                onChange={(selected) => {
+                  if (selected && !selectedGroups.includes(selected.value)) {
+                    setSelectedGroups([...selectedGroups, selected.value]);
+                  }
+                }}
+                placeholder="Search here…"
+                classNamePrefix="custom-select"
+                components={{
+                  SingleValue: NoSingleValue,
+                }}
+              />
+            </div>
+          </div>
         </div>
-      ))}
-
-    {/* Inline search dropdown */}
-    <div className="group-search-ncc">
-      <Select
-  options={groups
-    .filter((g) => !selectedGroups.includes(g._id))
-    .map((g) => ({ value: g._id, label: g.name }))}
-  onChange={(selected) => {
-    if (selected && !selectedGroups.includes(selected.value)) {
-      setSelectedGroups([...selectedGroups, selected.value]);
-    }
-  }}
-  placeholder="Search here…"   
-  classNamePrefix="custom-select"
-  
-  components={{
-    SingleValue: NoSingleValue,  
-  }}
-/>
-    </div>
-  </div>
-</div>
-
 
         {/* Upload */}
         <div className="modules-section-ncc">
           <h2 className="section-header-ncc">Upload</h2>
-          <div className="modules-list-ncc">
-            <div className="upload-button-container-ncc">
-              <button className="upload-button-ncc">
-                <div className="upload-text-main-ncc">
-                  Drag and Drop or Click to upload
-                </div>
-                <div className="upload-text-sub-ncc">
-                  Accepted File Type: mp4, pdf, pptx
-                </div>
-              </button>
-            </div>
+          <div
+            className="upload-button-container-ncc"
+            onDrop={handleDrop}
+            onDragOver={handleDragOver}
+            onClick={handleUploadClick} // Trigger file input click
+          >
+            <button className="upload-button-ncc">
+              <div className="upload-text-main-ncc">
+                Drag and Drop or Click to upload
+              </div>
+              <div className="upload-text-sub-ncc">
+                Accepted File Type: mp4, pdf, pptx
+              </div>
+            </button>
+            <input
+              type="file"
+              ref={fileInputRef} // Use ref to trigger the click
+              style={{ display: "none" }} // Hide the file input
+              onChange={handleFileSelect}
+            />
           </div>
         </div>
 
