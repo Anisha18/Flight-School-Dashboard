@@ -74,10 +74,20 @@ export default function UploadLessonInText({
               </div>
             ) : (
               <div className="saved-image-area">
-                <div className="saved-image-content">
-                  <span className="material-symbols-outlined">image</span>
-                  <span className="saved-image-label">{item.content}</span>
-                </div>
+                {item.imageUrl ? (
+                  <div className="saved-image-preview">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.content}
+                      className="saved-image-display"
+                    />
+                  </div>
+                ) : (
+                  <div className="saved-image-content">
+                    <span className="material-symbols-outlined">image</span>
+                    <span className="saved-image-label">{item.content}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

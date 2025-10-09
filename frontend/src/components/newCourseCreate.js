@@ -3,9 +3,8 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/newCourseCreate.css";
 import SuccessMessage from "./successMessage.js";
-import Toast from "../components/toast.js";   // ⬅️ import Toast
-import Select, { components } from "react-select"
-
+import Toast from "../components/toast.js"; // ⬅️ import Toast
+import Select, { components } from "react-select";
 
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
@@ -19,8 +18,8 @@ export default function NewCourseCreate() {
   const [lessonTitle, setLessonTitle] = useState("");
   const navigate = useNavigate();
 
-  const [groups, setGroups] = useState([]); 
-  const [selectedGroups, setSelectedGroups] = useState([]); 
+  const [groups, setGroups] = useState([]);
+  const [selectedGroups, setSelectedGroups] = useState([]);
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [errorMsg, setErrorMsg] = useState({ show: false, text: "" }); // 🔴 error state
   const [canSubmit, setCanSubmit] = useState(false);
@@ -91,12 +90,12 @@ export default function NewCourseCreate() {
     }
   };
   const NoSingleValue = (props) => {
-  return (
-    <components.Placeholder {...props}>
-      {props.selectProps.placeholder}
-    </components.Placeholder>
-  );
-};
+    return (
+      <components.Placeholder {...props}>
+        {props.selectProps.placeholder}
+      </components.Placeholder>
+    );
+  };
 
   return (
     <div className="dashboard-fsl">
@@ -107,8 +106,8 @@ export default function NewCourseCreate() {
           </button>
 
           <h3
-            className="page-heading"
-            style={{ marginTop: "42px", marginBottom: "3px" }}
+            className="page-heading-fsl"
+            style={{ marginTop: "38px", marginBottom: "3px" }}
           >
             Flight School Library
           </h3>
@@ -159,45 +158,43 @@ export default function NewCourseCreate() {
         </div>
 
         {/* Student Access Groups */}
-<div className="access-groups-section-ncc">
-  <h2 className="section-header-ncc">Student Access Groups</h2>
+        <div className="access-groups-section-ncc">
+          <h2 className="section-header-ncc">Student Access Groups</h2>
 
-  <div className="groups-tags-container-ncc">
-    {/* Selected groups as tags */}
-    {groups
-      .filter((g) => selectedGroups.includes(g._id))
-      .map((g) => (
-        <div
-          key={g._id}
-          className="group-tag-ncc selected"
-          onClick={() => handleGroupClick(g._id)} // deselect
-        >
-          {g.name}
+          <div className="groups-tags-container-ncc">
+            {/* Selected groups as tags */}
+            {groups
+              .filter((g) => selectedGroups.includes(g._id))
+              .map((g) => (
+                <div
+                  key={g._id}
+                  className="group-tag-ncc selected"
+                  onClick={() => handleGroupClick(g._id)} // deselect
+                >
+                  {g.name}
+                </div>
+              ))}
+
+            {/* Inline search dropdown */}
+            <div className="group-search-ncc">
+              <Select
+                options={groups
+                  .filter((g) => !selectedGroups.includes(g._id))
+                  .map((g) => ({ value: g._id, label: g.name }))}
+                onChange={(selected) => {
+                  if (selected && !selectedGroups.includes(selected.value)) {
+                    setSelectedGroups([...selectedGroups, selected.value]);
+                  }
+                }}
+                placeholder="Search here…"
+                classNamePrefix="custom-select"
+                components={{
+                  SingleValue: NoSingleValue,
+                }}
+              />
+            </div>
+          </div>
         </div>
-      ))}
-
-    {/* Inline search dropdown */}
-    <div className="group-search-ncc">
-      <Select
-  options={groups
-    .filter((g) => !selectedGroups.includes(g._id))
-    .map((g) => ({ value: g._id, label: g.name }))}
-  onChange={(selected) => {
-    if (selected && !selectedGroups.includes(selected.value)) {
-      setSelectedGroups([...selectedGroups, selected.value]);
-    }
-  }}
-  placeholder="Search here…"   
-  classNamePrefix="custom-select"
-  
-  components={{
-    SingleValue: NoSingleValue,  
-  }}
-/>
-    </div>
-  </div>
-</div>
-
 
         {/* Upload */}
         <div className="modules-section-ncc">

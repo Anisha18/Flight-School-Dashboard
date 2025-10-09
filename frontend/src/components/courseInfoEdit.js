@@ -6,6 +6,7 @@ import SuccessMessage from "./successMessage.js";
 import AddModule from "./addModule";
 import AddLesson from "./addLesson";
 import UploadLessonInText from "./uploadLessonInText";
+import UploadLessonInPDF from "./uploadLessonInPDF";
 import Select, { components } from "react-select";
 import Toast from "./toast.js";
 
@@ -60,6 +61,7 @@ export default function CourseInfoEdit() {
   const [showTextInput, setShowTextInput] = useState(false);
   const [textInputValue, setTextInputValue] = useState("");
   const [savedItems, setSavedItems] = useState([]);
+  const [pdfPages, setPdfPages] = useState([]);
 
   useEffect(() => {
     if (id) {
@@ -627,7 +629,7 @@ export default function CourseInfoEdit() {
       Object.keys(lessonsInEdit).length > 0;
 
     // Check for uploaded lesson content changes
-    const hasUploadedContent = savedItems.length > 0;
+    const hasUploadedContent = savedItems.length > 0 || pdfPages.length > 0;
 
     // Check for draft modules or lessons
     const hasDrafts =
@@ -717,6 +719,7 @@ export default function CourseInfoEdit() {
     originalCourse,
     course,
     savedItems,
+    pdfPages,
   ]);
 
   // Add beforeunload event listener to warn about unsaved changes
@@ -823,8 +826,8 @@ export default function CourseInfoEdit() {
           </button>
 
           <h3
-            className="page-heading"
-            style={{ marginTop: "42px", marginBottom: "3px" }}
+            className="page-heading-fsl"
+            style={{ marginTop: "38px", marginBottom: "3px" }}
           >
             Flight School Library
           </h3>
@@ -1170,7 +1173,11 @@ export default function CourseInfoEdit() {
                   // Lesson Detail View - show only selected lesson with buttons
                   <div className="lesson-detail-view-cie">
                     <div
-                      style={{ display: "flex", gap: "15px", alignItems: "center" }}
+                      style={{
+                        display: "flex",
+                        gap: "15px",
+                        alignItems: "center",
+                      }}
                     >
                       <div className="title-input-container-cie">
                         <input
@@ -1184,7 +1191,10 @@ export default function CourseInfoEdit() {
                       <button
                         onClick={() => {
                           // Handle delete lesson logic
-                          console.log("Delete lesson:", selectedLessonForUpload.lesson.title);
+                          console.log(
+                            "Delete lesson:",
+                            selectedLessonForUpload.lesson.title
+                          );
                           // Add delete confirmation modal here
                         }}
                         className="delete-course-btn-cie"
@@ -1209,13 +1219,29 @@ export default function CourseInfoEdit() {
                       </h3>
                       <UploadLessonInText
                         onUploadImage={() => {
-                          console.log("Upload image for lesson:", selectedLessonForUpload.lesson.title);
-                          const imageCount = savedItems.filter(item => item.type === 'image').length + 1;
-                          const imageLabel = `Fake Image ${imageCount}`;
-                          setSavedItems(prev => [...prev, { type: 'image', content: imageLabel }]);
+                          console.log(
+                            "Upload image for lesson:",
+                            selectedLessonForUpload.lesson.title
+                          );
+                          const imageCount =
+                            savedItems.filter((item) => item.type === "image")
+                              .length + 1;
+                          const imageLabel = `Image ${imageCount}`;
+                          setSavedItems((prev) => [
+                            ...prev,
+                            {
+                              type: "image",
+                              content: imageLabel,
+                              imageUrl:
+                                "https://plus.unsplash.com/premium_photo-1678727128629-72543d1c2268?q=80&w=3049&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+                            },
+                          ]);
                         }}
                         onAddContext={() => {
-                          console.log("Add context for lesson:", selectedLessonForUpload.lesson.title);
+                          console.log(
+                            "Add context for lesson:",
+                            selectedLessonForUpload.lesson.title
+                          );
                           setShowTextInput(true);
                         }}
                         showTextInput={showTextInput}
@@ -1224,11 +1250,18 @@ export default function CourseInfoEdit() {
                         savedItems={savedItems}
                         onDeleteSavedItem={(index) => {
                           console.log("Delete saved item at index:", index);
-                          setSavedItems(prev => prev.filter((_, i) => i !== index));
+                          setSavedItems((prev) =>
+                            prev.filter((_, i) => i !== index)
+                          );
                         }}
                         onReorderSavedItems={(dragIndex, dropIndex) => {
-                          console.log("Reorder items from", dragIndex, "to", dropIndex);
-                          setSavedItems(prev => {
+                          console.log(
+                            "Reorder items from",
+                            dragIndex,
+                            "to",
+                            dropIndex
+                          );
+                          setSavedItems((prev) => {
                             const newItems = [...prev];
                             const draggedItem = newItems[dragIndex];
                             newItems.splice(dragIndex, 1);
@@ -1238,13 +1271,97 @@ export default function CourseInfoEdit() {
                         }}
                         onTextSave={() => {
                           console.log("Save text:", textInputValue);
-                          setSavedItems(prev => [...prev, { type: 'text', content: textInputValue }]);
+                          setSavedItems((prev) => [
+                            ...prev,
+                            { type: "text", content: textInputValue },
+                          ]);
                           setShowTextInput(false);
                           setTextInputValue("");
                         }}
                         onTextCancel={() => {
                           setShowTextInput(false);
                           setTextInputValue("");
+                        }}
+                      />
+
+                      {/* Upload PDF Section */}
+                      <h3
+                        className="upload-lesson-title"
+                        style={{ marginTop: "40px" }}
+                      >
+                        Upload PDF for{" "}
+                        <span className="lesson-name">
+                          {selectedLessonForUpload.lesson.title}
+                        </span>
+                      </h3>
+                      <UploadLessonInPDF
+                        pdfPages={pdfPages}
+                        onPageTitleChange={(pageId, newTitle) => {
+                          console.log("Change page title:", pageId, newTitle);
+                          setPdfPages((prev) =>
+                            prev.map((page) =>
+                              page.id === pageId
+                                ? { ...page, title: newTitle }
+                                : page
+                            )
+                          );
+                        }}
+                        onPageVisibilityChange={(pageId, isVisible) => {
+                          console.log(
+                            "Toggle page visibility:",
+                            pageId,
+                            isVisible
+                          );
+                          setPdfPages((prev) =>
+                            prev.map((page) =>
+                              page.id === pageId ? { ...page, isVisible } : page
+                            )
+                          );
+                        }}
+                        onDeletePage={(pageId) => {
+                          console.log("Delete page:", pageId);
+                          setPdfPages((prev) =>
+                            prev.filter((page) => page.id !== pageId)
+                          );
+                        }}
+                        onReorderPages={(dragIndex, dropIndex) => {
+                          console.log(
+                            "Reorder PDF pages from",
+                            dragIndex,
+                            "to",
+                            dropIndex
+                          );
+                          setPdfPages((prev) => {
+                            const newPages = [...prev];
+                            const draggedPage = newPages[dragIndex];
+                            newPages.splice(dragIndex, 1);
+                            newPages.splice(dropIndex, 0, draggedPage);
+                            return newPages;
+                          });
+                        }}
+                        onUploadPDF={() => {
+                          console.log(
+                            "Upload PDF for lesson:",
+                            selectedLessonForUpload.lesson.title
+                          );
+                          // Simulate PDF upload by adding some sample pages
+                          const newPages = [
+                            {
+                              id: "pdf-page-new-1",
+                              title: "Page 1",
+                              content: "Sample PDF content page 1",
+                              imageUrl: "https://plus.unsplash.com/premium_photo-1678727128629-72543d1c2268?q=80&w=3049&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+                              isVisible: true,
+                            },
+                            {
+                              id: "pdf-page-new-2",
+                              title: "Page 2",
+                              content: "Sample PDF content page 2",
+                              imageUrl: "https://plus.unsplash.com/premium_photo-1678727128621-32b15259ee26?q=80&w=3049&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+                              isVisible: true,
+                            },
+                          ];
+                          setPdfPages(newPages);
                         }}
                       />
                     </div>
@@ -1269,7 +1386,10 @@ export default function CourseInfoEdit() {
                                   }
                                   className="course-title-input-cie"
                                   onBlur={() =>
-                                    commitLessonTitle(lesson._id, lesson.isDraft)
+                                    commitLessonTitle(
+                                      lesson._id,
+                                      lesson.isDraft
+                                    )
                                   }
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter") {
@@ -1292,7 +1412,10 @@ export default function CourseInfoEdit() {
                                   className="cancel-module-btn-cie"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    cancelLessonEdit(lesson._id, lesson.isDraft);
+                                    cancelLessonEdit(
+                                      lesson._id,
+                                      lesson.isDraft
+                                    );
                                   }}
                                   onMouseDown={(e) => {
                                     e.preventDefault();

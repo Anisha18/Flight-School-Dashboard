@@ -435,7 +435,7 @@
 .dashboard-fsl {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 15px;
   width: 100%;
   min-height: auto;
   overflow-x: auto;

@@ -164,6 +164,30 @@
   font-weight: 500;
 }
 
+/* Saved image preview styles */
+.saved-image-preview {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.saved-image-display {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  object-fit: contain;
+}
+
+.saved-image-preview .saved-image-label {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  text-align: center;
+}
+
 .upload-lesson-area {
   flex: 1;
   height: 120px;
@@ -223,7 +247,7 @@
 }
 
 .upload-lesson-icon .material-symbols-outlined {
-  color: black;
+  color: #1271ff;
   font-size: 24px;
   font-weight: bold;
 }
