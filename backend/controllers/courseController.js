@@ -349,13 +349,20 @@ exports.deleteLesson = async (req, res) => {
   try {
     const { id } = req.params; // lessonId
 
-    const lesson = await Lesson.findById(id);
+    const lesson = await Lesson.findById(id).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    await Lesson.findByIdAndDelete(id);
-    await Module.updateOne({ _id: lesson.moduleId }, { $pull: { lessons: lesson._id } });
+    // Find the module to access courseId for hydration
+    const moduleDoc = await Module.findById(lesson.moduleId).select("courseId").lean();
+    if (!moduleDoc) return res.status(404).json({ message: "Parent module not found" });
 
-    const hydrated = await hydrateCourse(lesson.courseId || lesson.moduleId?.courseId);
+    await Lesson.findByIdAndDelete(id);
+    await Module.updateOne(
+      { _id: lesson.moduleId },
+      { $pull: { lessons: lesson._id } }
+    );
+
+    const hydrated = await hydrateCourse(moduleDoc.courseId);
     res.status(200).json({ message: "Lesson deleted", course: hydrated });
   } catch (error) {
     console.error("Error deleting lesson:", error);

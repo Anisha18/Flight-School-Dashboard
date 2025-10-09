@@ -5,6 +5,8 @@ import "../css/courseInfoEdit.css";
 import SuccessMessage from "./successMessage.js";
 import AddModule from "./addModule";
 import AddLesson from "./addLesson";
+import UploadLessonInText from "./uploadLessonInText";
+import UploadLessonInPDF from "./uploadLessonInPDF";
 import Select, { components } from "react-select";
 import Toast from "./toast.js";
 
@@ -41,6 +43,11 @@ export default function CourseInfoEdit() {
   const [pendingDeleteModules, setPendingDeleteModules] = useState([]);
   const [showAddModule, setShowAddModule] = useState(false);
 
+  // --- queued lesson deletion like modules ---
+  const [showDeleteLessonConfirm, setShowDeleteLessonConfirm] = useState(false);
+  const [pendingDeleteLessons, setPendingDeleteLessons] = useState([]); // lesson ids to delete on Save
+  const [selectedLessonForDeletion, setSelectedLessonForDeletion] = useState(null); // {lesson, moduleId}
+
   // local drafts created from AddModule popup
   const [draftModules, setDraftModules] = useState([]);
 
@@ -54,6 +61,12 @@ export default function CourseInfoEdit() {
   const lessonEditOriginalTitleRef = useRef({}); // per-lesson original titles
   const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
+  const [showImageUploadModal, setShowImageUploadModal] = useState(false);
+  const [showTextInput, setShowTextInput] = useState(false);
+  const [textInputValue, setTextInputValue] = useState("");
+  const [savedItems, setSavedItems] = useState([]);
+  const [pdfPages, setPdfPages] = useState([]);
 
   useEffect(() => {
     if (id) {
@@ -104,6 +117,15 @@ export default function CourseInfoEdit() {
   // --- Save Course ---
   const handleSaveCourse = async () => {
     try {
+      // 0) Delete persisted lessons that were queued (do this before modules)
+      for (const lessonId of pendingDeleteLessons) {
+        const idStr = String(lessonId || "");
+        const isObjectId = /^[a-f0-9]{24}$/i.test(idStr);
+        if (isObjectId) {
+          await axios.delete(`${API_BASE}/api/course/lessons/${lessonId}`);
+        }
+      }
+
       // 1) Delete persisted modules that were queued
       for (const moduleId of pendingDeleteModules) {
         await axios.delete(`${API_BASE}/api/course/modules/${moduleId}`);
@@ -250,6 +272,7 @@ export default function CourseInfoEdit() {
       setModulesInEdit({});
       setLessonsInEdit({});
       setPendingDeleteModules([]);
+      setPendingDeleteLessons([]); // NEW: clear queued lesson deletions
       lessonEditOriginalTitleRef.current = {};
 
       if (selectedModule?._id) {
@@ -432,7 +455,9 @@ export default function CourseInfoEdit() {
 
     // DUPLICATE CHECK within current module (client-side) for both persisted + draft
     const norm = newTitle.toLowerCase();
-    const inModule = selectedModule?.lessons || [];
+    const inModule = (selectedModule?.lessons || []).filter(
+      (l) => !pendingDeleteLessons.includes(String(l._id))
+    );
     const conflict = inModule.find(
       (l) =>
         String(l._id) !== String(lessonId) &&
@@ -620,12 +645,16 @@ export default function CourseInfoEdit() {
       Object.keys(modulesInEdit).length > 0 ||
       Object.keys(lessonsInEdit).length > 0;
 
+    // Check for uploaded lesson content changes
+    const hasUploadedContent = savedItems.length > 0 || pdfPages.length > 0;
+
     // Check for draft modules or lessons
     const hasDrafts =
       draftModules.length > 0 || Object.keys(draftLessonsByModule).length > 0;
 
     // Check for pending deletes
-    const hasPendingDeletes = pendingDeleteModules.length > 0;
+    const hasPendingModuleDeletes = pendingDeleteModules.length > 0;
+    const hasPendingLessonDeletes = pendingDeleteLessons.length > 0;
 
     // Check if current modules have different titles than original
     const currentModules = course?.modules || [];
@@ -680,9 +709,11 @@ export default function CourseInfoEdit() {
       groupsChanged ||
       hasInlineEdits ||
       hasDrafts ||
-      hasPendingDeletes ||
+      hasPendingModuleDeletes ||
+      hasPendingLessonDeletes ||
       moduleTitlesChanged ||
-      lessonTitlesChanged
+      lessonTitlesChanged ||
+      hasUploadedContent
     );
   };
   const NoSingleValue = (props) => {
@@ -704,8 +735,11 @@ export default function CourseInfoEdit() {
     draftModules,
     draftLessonsByModule,
     pendingDeleteModules,
+    pendingDeleteLessons, // NEW
     originalCourse,
     course,
+    savedItems,
+    pdfPages,
   ]);
 
   // Add beforeunload event listener to warn about unsaved changes
@@ -812,8 +846,8 @@ export default function CourseInfoEdit() {
           </button>
 
           <h3
-            className="page-heading"
-            style={{ marginTop: "42px", marginBottom: "3px" }}
+            className="page-heading-fsl"
+            style={{ marginTop: "38px", marginBottom: "3px" }}
           >
             Flight School Library
           </h3>
@@ -871,7 +905,7 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
-        {/* Confirm Course Deletion */}
+        {/* Confirm Module Deletion */}
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -933,6 +967,113 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
+        {/* Confirm Lesson Deletion (queued) */}
+        {showDeleteLessonConfirm && (
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden>
+                  <span className="material-symbols-outlined">warning</span>
+                </span>
+                Confirm Lesson Deletion?
+              </h3>
+              <p>
+                Are you sure you want to delete lesson{" "}
+                <strong>{selectedLessonForDeletion?.lesson?.title}</strong> from
+                this module?
+              </p>
+              <div className="confirm-buttons">
+                <button
+                  className="btn cancel-btn"
+                  onClick={() => setShowDeleteLessonConfirm(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn confirm-btn"
+                  onClick={() => {
+                    const target = selectedLessonForDeletion;
+                    if (!target) return;
+
+                    const { lesson, moduleId } = target;
+
+                    const idStr = String(lesson._id || "");
+                    const isObjectId = /^[a-f0-9]{24}$/i.test(idStr);
+
+                    if (lesson.isDraft || !isObjectId) {
+                      // Remove from draftModules
+                      setDraftModules((prev) =>
+                        prev.map((m) =>
+                          m._id === moduleId
+                            ? {
+                                ...m,
+                                lessons: (m.lessons || []).filter(
+                                  (l) => l._id !== lesson._id
+                                ),
+                              }
+                            : m
+                        )
+                      );
+                      // Remove from draftLessonsByModule
+                      setDraftLessonsByModule((prev) => {
+                        const next = { ...prev };
+                        if (next[moduleId]) {
+                          next[moduleId] = next[moduleId].filter(
+                            (l) => l._id !== lesson._id
+                          );
+                        }
+                        return next;
+                      });
+                    } else {
+                      // Persisted lesson — queue for deletion on Save
+                      setPendingDeleteLessons((prev) => [
+                        ...prev,
+                        String(lesson._id),
+                      ]);
+                      // Remove from course.modules and selectedModule locally
+                      setCourse((prevCourse) => ({
+                        ...prevCourse,
+                        modules: (prevCourse.modules || []).map((m) =>
+                          m._id === moduleId
+                            ? {
+                                ...m,
+                                lessons: (m.lessons || []).filter(
+                                  (l) =>
+                                    String(l._id) !== String(lesson._id)
+                                ),
+                              }
+                            : m
+                        ),
+                      }));
+                    }
+
+                    // Update selectedModule visible list
+                    setSelectedModule((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            lessons: (prev.lessons || []).filter(
+                              (l) =>
+                                String(l._id) !== String(lesson._id)
+                            ),
+                          }
+                        : prev
+                    );
+
+                    // If we were on the lesson detail screen, go back to the lessons list
+                    setSelectedLessonForUpload(null);
+
+                    setSelectedLessonForDeletion(null);
+                    setShowDeleteLessonConfirm(false);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Course Title */}
         <div className="course-title-section-cie">
           <div className="course-title-header-cie">
@@ -940,9 +1081,7 @@ export default function CourseInfoEdit() {
             <div>
               <button
                 onClick={handleSaveCourse}
-                className={`save-course-btn-cie ${
-                  !hasChanges ? "disabled" : ""
-                }`}
+                className={`save-course-btn-cie ${!hasChanges ? "disabled" : ""}`}
                 disabled={!hasChanges}
               >
                 Save Course
@@ -1154,93 +1293,279 @@ export default function CourseInfoEdit() {
 
               <div className="lesson-section-cie">
                 <h2 className="section-header-cie">Lessons</h2>
-                <div className="lessons-list-cie">
-                  {selectedModule.lessons?.map((lesson) => (
-                    <div key={lesson._id} className="lesson-item-cie">
-                      <div className="input-with-edit-cie">
+
+                {selectedLessonForUpload ? (
+                  // Lesson Detail View - show only selected lesson with buttons
+                  <div className="lesson-detail-view-cie">
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "15px",
+                        alignItems: "center",
+                      }}
+                    >
+                      <div className="title-input-container-cie">
+                        <input
+                          type="text"
+                          value={selectedLessonForUpload.lesson.title}
+                          readOnly
+                          className="course-title-input-cie"
+                        />
+                      </div>
+
+                      {/* NEW: Delete Lesson triggers confirm + queued delete */}
+                      <button
+                        onClick={() => {
+                          setSelectedLessonForDeletion({
+                            lesson: selectedLessonForUpload.lesson,
+                            moduleId: selectedLessonForUpload.moduleId,
+                          });
+                          setShowDeleteLessonConfirm(true);
+                        }}
+                        className="delete-course-btn-cie"
+                      >
+                        Delete Lesson
+                      </button>
+                      <button
+                        className="cancel-course-btn-cie"
+                        onClick={() => setSelectedLessonForUpload(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+
+                    {/* Upload Lesson Section */}
+                    <div className="upload-lesson-section">
+                      <h3 className="upload-lesson-title">
+                        Upload Content for{" "}
+                        <span className="lesson-name">
+                          {selectedLessonForUpload.lesson.title}
+                        </span>
+                      </h3>
+                      <UploadLessonInText
+                        onUploadImage={() => {
+                          const imageCount =
+                            savedItems.filter((item) => item.type === "image")
+                              .length + 1;
+                          const imageLabel = `Image ${imageCount}`;
+                          setSavedItems((prev) => [
+                            ...prev,
+                            {
+                              type: "image",
+                              content: imageLabel,
+                              imageUrl:
+                                "https://plus.unsplash.com/premium_photo-1678727128629-72543d1c2268?q=80&w=3049&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+                            },
+                          ]);
+                        }}
+                        onAddContext={() => {
+                          setShowTextInput(true);
+                        }}
+                        showTextInput={showTextInput}
+                        textValue={textInputValue}
+                        onTextChange={setTextInputValue}
+                        savedItems={savedItems}
+                        onDeleteSavedItem={(index) => {
+                          setSavedItems((prev) =>
+                            prev.filter((_, i) => i !== index)
+                          );
+                        }}
+                        onReorderSavedItems={(dragIndex, dropIndex) => {
+                          setSavedItems((prev) => {
+                            const newItems = [...prev];
+                            const draggedItem = newItems[dragIndex];
+                            newItems.splice(dragIndex, 1);
+                            newItems.splice(dropIndex, 0, draggedItem);
+                            return newItems;
+                          });
+                        }}
+                        onTextSave={() => {
+                          setSavedItems((prev) => [
+                            ...prev,
+                            { type: "text", content: textInputValue },
+                          ]);
+                          setShowTextInput(false);
+                          setTextInputValue("");
+                        }}
+                        onTextCancel={() => {
+                          setShowTextInput(false);
+                          setTextInputValue("");
+                        }}
+                      />
+
+                      {/* Upload PDF Section */}
+                      <h3
+                        className="upload-lesson-title"
+                        style={{ marginTop: "40px" }}
+                      >
+                        Upload PDF for{" "}
+                        <span className="lesson-name">
+                          {selectedLessonForUpload.lesson.title}
+                        </span>
+                      </h3>
+                      <UploadLessonInPDF
+                        pdfPages={pdfPages}
+                        onPageTitleChange={(pageId, newTitle) => {
+                          setPdfPages((prev) =>
+                            prev.map((page) =>
+                              page.id === pageId
+                                ? { ...page, title: newTitle }
+                                : page
+                            )
+                          );
+                        }}
+                        onPageVisibilityChange={(pageId, isVisible) => {
+                          setPdfPages((prev) =>
+                            prev.map((page) =>
+                              page.id === pageId ? { ...page, isVisible } : page
+                            )
+                          );
+                        }}
+                        onDeletePage={(pageId) => {
+                          setPdfPages((prev) =>
+                            prev.filter((page) => page.id !== pageId)
+                          );
+                        }}
+                        onReorderPages={(dragIndex, dropIndex) => {
+                          setPdfPages((prev) => {
+                            const newPages = [...prev];
+                            const draggedPage = newPages[dragIndex];
+                            newPages.splice(dragIndex, 1);
+                            newPages.splice(dropIndex, 0, draggedPage);
+                            return newPages;
+                          });
+                        }}
+                        onUploadPDF={() => {
+                          // Simulate PDF upload by adding some sample pages
+                          const newPages = [
+                            {
+                              id: "pdf-page-new-1",
+                              title: "Page 1",
+                              content: "Sample PDF content page 1",
+                              imageUrl:
+                                "https://plus.unsplash.com/premium_photo-1678727128629-72543d1c2268?q=80&w=3049&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+                              isVisible: true,
+                            },
+                            {
+                              id: "pdf-page-new-2",
+                              title: "Page 2",
+                              content: "Sample PDF content page 2",
+                              imageUrl:
+                                "https://plus.unsplash.com/premium_photo-1678727128621-32b15259ee26?q=80&w=3049&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+                              isVisible: true,
+                            },
+                          ];
+                          setPdfPages(newPages);
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  // Lessons List View - show all lessons
+                  <div className="lessons-list-cie">
+                    {selectedModule.lessons?.map((lesson) => (
+                      <div key={lesson._id} className="lesson-item-cie">
                         <div className="input-with-edit-cie">
-                          {lessonsInEdit[lesson._id] !== undefined ? (
-                            <>
-                              <input
-                                type="text"
-                                value={lessonsInEdit[lesson._id]}
-                                onChange={(e) =>
-                                  setLessonsInEdit((prev) => ({
-                                    ...prev,
-                                    [lesson._id]: e.target.value,
-                                  }))
-                                }
-                                className="course-title-input-cie"
-                                onBlur={() =>
-                                  commitLessonTitle(lesson._id, lesson.isDraft)
-                                }
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
+                          <div className="input-with-edit-cie">
+                            {lessonsInEdit[lesson._id] !== undefined ? (
+                              <>
+                                <input
+                                  type="text"
+                                  value={lessonsInEdit[lesson._id]}
+                                  onChange={(e) =>
+                                    setLessonsInEdit((prev) => ({
+                                      ...prev,
+                                      [lesson._id]: e.target.value,
+                                    }))
+                                  }
+                                  className="course-title-input-cie"
+                                  onBlur={() =>
                                     commitLessonTitle(
                                       lesson._id,
                                       lesson.isDraft
-                                    );
+                                    )
                                   }
-                                  if (e.key === "Escape") {
-                                    e.preventDefault();
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      commitLessonTitle(
+                                        lesson._id,
+                                        lesson.isDraft
+                                      );
+                                    }
+                                    if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      cancelLessonEdit(
+                                        lesson._id,
+                                        lesson.isDraft
+                                      );
+                                    }
+                                  }}
+                                />
+                                <button
+                                  className="cancel-module-btn-cie"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     cancelLessonEdit(
                                       lesson._id,
                                       lesson.isDraft
                                     );
-                                  }
-                                }}
-                              />
-                              <button
-                                className="cancel-module-btn-cie"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  cancelLessonEdit(lesson._id, lesson.isDraft);
-                                }}
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                }}
-                              >
-                                <span className="material-symbols-outlined">
-                                  close
-                                </span>
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <div className="lesson-content-cie">
-                                <h3 className="lesson-title-cie">
-                                  {lesson.title}
-                                  {lesson.isDraft && (
-                                    <span className="module-draft-badge">
-                                      Draft
-                                    </span>
-                                  )}
-                                </h3>
-                              </div>
-                              <button
-                                className="edit-btn-cie"
-                                onClick={(e) =>
-                                  handleLessonEditClick(e, lesson)
-                                }
-                              >
-                                <span className="material-symbols-outlined">
-                                  edit
-                                </span>
-                              </button>
-                            </>
-                          )}
+                                  }}
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                  }}
+                                >
+                                  <span className="material-symbols-outlined">
+                                    close
+                                  </span>
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <div
+                                  className="lesson-content-cie"
+                                  onClick={() => {
+                                    setSelectedLessonForUpload({
+                                      lesson: lesson,
+                                      moduleId: selectedModule._id,
+                                    });
+                                  }}
+                                  style={{ cursor: "pointer" }}
+                                >
+                                  <h3 className="lesson-title-cie">
+                                    {lesson.title}
+                                    {lesson.isDraft && (
+                                      <span className="module-draft-badge">
+                                        Draft
+                                      </span>
+                                    )}
+                                  </h3>
+                                </div>
+                                <button
+                                  className="edit-btn-cie"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleLessonEditClick(e, lesson);
+                                  }}
+                                >
+                                  <span className="material-symbols-outlined">
+                                    edit
+                                  </span>
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                  <button
-                    onClick={handleAddLesson}
-                    className="add-lesson-item-btn-cie"
-                  >
-                    Add New Lesson
-                  </button>
-                </div>
+                    ))}
+                    <button
+                      onClick={handleAddLesson}
+                      className="add-lesson-item-btn-cie"
+                    >
+                      Add New Lesson
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (

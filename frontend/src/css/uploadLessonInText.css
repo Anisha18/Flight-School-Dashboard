@@ -1,0 +1,449 @@
+/* Upload Lesson In Text Component Styles */
+
+/* Saved text area - matches upload-lesson-area styling */
+.saved-text-area {
+  width: 100%;
+  min-height: 80px;
+  background-color: white;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 15px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.saved-text-content {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #333;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  width: 100%;
+}
+
+.upload-lesson-container {
+  width: 100%;
+  max-width: 100%;
+  min-height: 200px;
+  background-color: #f5f5f5;
+  padding: 20px 20px 20px 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.upload-lesson-content-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.upload-lesson-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Saved content row layout */
+.saved-content-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.2s ease;
+  border-radius: 8px;
+  padding: 5px;
+  margin: 2px 0;
+  user-select: none;
+}
+
+.saved-content-row:hover {
+  background-color: rgba(18, 113, 255, 0.05);
+}
+
+.saved-content-row.dragging {
+  opacity: 0.5;
+  transform: rotate(2deg);
+}
+
+/* Drag handle */
+.drag-handle {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  color: #999;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.drag-handle:hover {
+  color: #1271ff;
+  background-color: rgba(18, 113, 255, 0.1);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  background-color: rgba(18, 113, 255, 0.2);
+}
+
+.drag-handle .material-symbols-outlined {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+/* Delete button for saved content */
+.saved-content-delete-btn {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.saved-content-delete-btn .material-symbols-outlined {
+  color: #ff4d4f;
+  font-size: 24px;
+  font-weight: bold;
+}
+
+.saved-content-delete-btn:hover {
+  background-color: rgba(255, 77, 79, 0.1);
+}
+
+.saved-content-delete-btn:hover .material-symbols-outlined {
+  transform: scale(1.2);
+}
+
+/* Saved image area - matches saved-text-area styling */
+.saved-image-area {
+  width: 100%;
+  min-height: 80px;
+  background-color: white;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 15px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.saved-image-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  color: #333;
+}
+
+.saved-image-content .material-symbols-outlined {
+  color: #1271ff;
+  font-size: 20px;
+}
+
+.saved-image-label {
+  font-weight: 500;
+}
+
+/* Saved image preview styles */
+.saved-image-preview {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.saved-image-display {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  object-fit: contain;
+}
+
+.saved-image-preview .saved-image-label {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  text-align: center;
+}
+
+.upload-lesson-area {
+  flex: 1;
+  height: 120px;
+  background-color: white;
+  border: 2px dashed #ddd;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.upload-lesson-area:hover {
+  border-color: #1271ff;
+  background-color: #f8f9fa;
+}
+
+.upload-lesson-area:focus {
+  outline: none;
+  border-color: #1271ff;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+}
+
+.upload-lesson-area.disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.upload-lesson-area.disabled:hover {
+  border-color: #ddd;
+  background-color: white;
+}
+
+.upload-lesson-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.upload-lesson-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  align-self: center;
+  color: black;
+}
+
+.upload-lesson-icon .material-symbols-outlined {
+  color: #1271ff;
+  font-size: 24px;
+  font-weight: bold;
+}
+
+.upload-lesson-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.upload-lesson-text span {
+  color: black;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* Upload Options Styles */
+.upload-options {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  width: 100%;
+}
+
+.upload-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border: 1.5px solid #1271ff;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #1271ff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex: 1;
+  max-width: 160px;
+  justify-content: center;
+  font-family: "Montserrat", sans-serif;
+  white-space: nowrap;
+}
+
+.upload-option-btn:hover {
+  background-color: #007bff;
+  color: white;
+}
+
+.upload-option-btn:disabled,
+.upload-option-btn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.upload-option-btn:disabled:hover,
+.upload-option-btn.disabled:hover {
+  background-color: transparent;
+  color: #1271ff;
+}
+
+.upload-option-btn .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.option-divider {
+  color: #666;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Text Input Mode Styles */
+.text-input-mode {
+  padding: 15px;
+}
+
+.text-input-container {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.lesson-text-input {
+  width: 100%;
+  min-height: 80px;
+  padding: 12px;
+  border: 2px solid #ddd;
+  border-radius: 6px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  resize: vertical;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.lesson-text-input:focus {
+  border-color: #1271ff;
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.2);
+}
+
+.text-input-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.text-save-btn,
+.text-cancel-btn {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: "Montserrat", sans-serif;
+}
+
+.text-save-btn {
+  background-color: #1271ff;
+  color: white;
+  border: 1.5px solid #1271ff;
+}
+
+.text-save-btn:hover:not(:disabled) {
+  background-color: #1271ff;
+  border-color: #1271ff;
+}
+
+.text-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.text-cancel-btn {
+  background-color: transparent;
+  color: #666;
+  border: 1.5px solid #ddd;
+}
+
+.text-cancel-btn:hover {
+  background-color: #f5f5f5;
+  border-color: #999;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .upload-lesson-container {
+    height: 160px;
+    padding: 15px;
+    gap: 20px;
+  }
+
+  .upload-lesson-area {
+    height: 100px;
+    padding: 15px;
+  }
+
+  .upload-lesson-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .upload-lesson-icon .material-symbols-outlined {
+    font-size: 20px;
+  }
+
+  .upload-lesson-text span {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .upload-lesson-container {
+    height: 140px;
+    padding: 10px;
+    gap: 15px;
+  }
+
+  .upload-lesson-area {
+    height: 80px;
+    padding: 10px;
+  }
+
+  .upload-lesson-icon {
+    width: 35px;
+    height: 35px;
+  }
+
+  .upload-lesson-icon .material-symbols-outlined {
+    font-size: 18px;
+  }
+
+  .upload-lesson-text span {
+    font-size: 12px;
+  }
+}
