@@ -17,19 +17,13 @@ export default function UploadLessonInText({
   const handleDragStart = (e, index) => {
     e.dataTransfer.setData("text/plain", index.toString());
     e.dataTransfer.effectAllowed = "move";
-    // Find the saved-content-row element
-    const row = e.target.closest('.saved-content-row');
-    if (row) {
-      row.classList.add("dragging");
-    }
+    const row = e.target.closest(".saved-content-row");
+    if (row) row.classList.add("dragging");
   };
 
   const handleDragEnd = (e) => {
-    // Find the saved-content-row element
-    const row = e.target.closest('.saved-content-row');
-    if (row) {
-      row.classList.remove("dragging");
-    }
+    const row = e.target.closest(".saved-content-row");
+    if (row) row.classList.remove("dragging");
   };
 
   const handleDragOver = (e) => {
@@ -40,10 +34,22 @@ export default function UploadLessonInText({
   const handleDrop = (e, dropIndex) => {
     e.preventDefault();
     const dragIndex = parseInt(e.dataTransfer.getData("text/plain"));
-
     if (dragIndex !== dropIndex && onReorderSavedItems) {
       onReorderSavedItems(dragIndex, dropIndex);
     }
+  };
+
+  // Temporary wrapper for file input to generate preview
+  const handleFileInput = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+
+    // Pass file and preview to parent
+    onUploadImage && onUploadImage({ file, previewUrl });
+    
+    // Clear input value to allow same file re-upload if needed
+    e.target.value = "";
   };
 
   return (
@@ -57,7 +63,10 @@ export default function UploadLessonInText({
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, index)}
           >
-            <div className="saved-content-delete-btn" onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}>
+            <div
+              className="saved-content-delete-btn"
+              onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}
+            >
               <span className="material-symbols-outlined">remove</span>
             </div>
             <div
@@ -68,7 +77,7 @@ export default function UploadLessonInText({
             >
               <span className="material-symbols-outlined">drag_indicator</span>
             </div>
-            {item.type === 'text' ? (
+            {item.type === "text" ? (
               <div className="saved-text-area">
                 <div className="saved-text-content">{item.content}</div>
               </div>
@@ -127,17 +136,25 @@ export default function UploadLessonInText({
             <div className="upload-lesson-area">
               <div className="upload-lesson-content">
                 <div className="upload-options">
-                  <button
+                  {/* Upload Image */}
+                  <label
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
-                    onClick={!disabled ? onUploadImage : undefined}
-                    disabled={disabled}
+                    style={{ cursor: disabled ? "not-allowed" : "pointer" }}
                   >
                     <span className="material-symbols-outlined">image</span>
                     Upload Image
-                  </button>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={handleFileInput}
+                      disabled={disabled}
+                    />
+                  </label>
 
                   <div className="option-divider">/</div>
 
+                  {/* Add Context */}
                   <button
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
                     onClick={!disabled ? onAddContext : undefined}

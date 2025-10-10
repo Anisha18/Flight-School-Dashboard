@@ -14,6 +14,9 @@ const allowedFileTypes = new Set([
   'video/mp4',
   'application/vnd.ms-powerpoint',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
 ]);
 async function ensureBucket() {
   const exists = await minioClient.bucketExists(bucketName).catch(() => false);

@@ -65,6 +65,7 @@ export default function CourseInfoEdit() {
 
   // Lesson detail (for preview)
   const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
+  const [lessonBlocks, setLessonBlocks] = useState({});
 
   // PPT page editing (local-only demo)
   const [pptPages, setPptPages] = useState([]);
@@ -1314,13 +1315,25 @@ export default function CourseInfoEdit() {
                         renderLessonMedia(selectedLessonForUpload.lesson)
                       ) : (
                         <UploadLessonInText
-                          onUploadImage={() => {
-                            const imageCount =
-                              savedItems.filter((item) => item.type === "image").length + 1;
-                            setSavedItems((prev) => [
-                              ...prev,
-                              { type: "image", content: `Image ${imageCount}`, imageUrl: "" },
+                          onUploadImage={({ file, previewUrl }) => {
+                            const imageCount = savedItems.filter((item) => item.type === "image").length + 1;
+                            const newItem = { type: "image", content: `Image ${imageCount}`, imageUrl: previewUrl, file };
+
+                            setSavedItems((prev) => [...prev, newItem]);
+
+                            // Add block to lessonBlocks (per lesson)
+                            setLessonBlocks((prev) => [
+                              ...(prev[selectedLessonForUpload.lesson._id] || []),
+                              {
+                                type: "s3Image",
+                                data: {
+                                  url: previewUrl,
+                                  file, // used later for upload
+                                },
+                              },
                             ]);
+
+                            setHasChanges(true);
                           }}
                           onAddContext={() => setShowTextInput(true)}
                           showTextInput={showTextInput}
@@ -1339,10 +1352,21 @@ export default function CourseInfoEdit() {
                               return arr;
                             });
                           }}
+                          // Add text block
                           onTextSave={() => {
-                            setSavedItems((prev) => [...prev, { type: "text", content: textInputValue }]);
+                            const newTextItem = { type: "text", content: textInputValue };
+
+                            setSavedItems((prev) => [...prev, newTextItem]);
+
+                            // Add text block
+                            setLessonBlocks((prev) => [
+                              ...(prev[selectedLessonForUpload.lesson._id] || []),
+                              { type: "paragraph", data: { text: textInputValue } },
+                            ]);
+
                             setShowTextInput(false);
                             setTextInputValue("");
+                            setHasChanges(true);
                           }}
                           onTextCancel={() => {
                             setShowTextInput(false);
