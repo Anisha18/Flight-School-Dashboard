@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../css/newCourseCreate.css";
@@ -10,35 +10,59 @@ const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
 );
 
+// Allowed types match backend (ppt + pptx)
+const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
+const ALLOWED_MIME = new Set([
+  "video/mp4",
+  "application/pdf",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]);
+const MAX_BYTES = 1024 * 1024 * 1024; // 1GB
+
+const NoSingleValue = (props) => (
+  <components.Placeholder {...props}>
+    {props.selectProps.placeholder}
+  </components.Placeholder>
+);
+
 export default function NewCourseCreate() {
   const API_BASE = process.env.REACT_APP_API_BASE;
 
   const [courseTitle, setCourseTitle] = useState("");
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
-  const [file, setFile] = useState(null); // New state for file
-  const navigate = useNavigate();
+  const [file, setFile] = useState(null);
 
   const [groups, setGroups] = useState([]);
   const [selectedGroups, setSelectedGroups] = useState([]);
+
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [errorMsg, setErrorMsg] = useState({ show: false, text: "" });
   const [canSubmit, setCanSubmit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [fileError, setFileError] = useState("");
 
-  const fileInputRef = useRef(null); // Use ref for file input
+  const navigate = useNavigate();
+  const fileInputRef = useRef(null);
 
-  // Fetch groups
+  // fetch groups
   useEffect(() => {
     axios
       .get(`${API_BASE}/api/groups`)
-      .then((res) => setGroups(res.data))
+      .then((res) => setGroups(res.data || []))
       .catch((err) => {
         console.error("Error fetching groups:", err);
         setErrorMsg({ show: true, text: "Failed to load groups." });
       });
   }, [API_BASE]);
 
-  // Toggle group selection
+  // validation: can submit when course title present
+  useEffect(() => {
+    setCanSubmit(courseTitle.trim().length > 0 && !busy);
+  }, [courseTitle, busy]);
+
+  // toggle group
   const handleGroupClick = (groupId) => {
     setSelectedGroups((prev) =>
       prev.includes(groupId)
@@ -47,126 +71,193 @@ export default function NewCourseCreate() {
     );
   };
 
-  // Validation
-  useEffect(() => {
-    setCanSubmit(courseTitle.trim().length > 0 && file !== null); // Validate file
-  }, [courseTitle, file]);
-
-  // Navigate back
   const handleBackClick = () => navigate("/media");
 
-  // Handle file upload
-  const handleFileSelect = (e) => {
-    const selectedFile = e.target.files[0];
-    if (selectedFile) {
-      setFile(selectedFile);
+  // --- File validation helpers ---
+  const validateFile = (f) => {
+    if (!f) return { ok: true };
+    if (typeof f.size === "number" && f.size > MAX_BYTES) {
+      return { ok: false, message: "File exceeds 1GB limit." };
     }
+    const name = (f.name || "").toLowerCase();
+    const extOk = ALLOWED_EXT.some((ext) => name.endsWith(ext));
+    const t = f.type || "";
+    const mimeOk = t === "" ? extOk : ALLOWED_MIME.has(t);
+    if (!extOk || !mimeOk) {
+      return {
+        ok: false,
+        message: "Only .mp4, .pdf, .ppt, .pptx files are allowed.",
+      };
+    }
+    return { ok: true };
   };
 
-  const handleDrop = (e) => {
+  const onDrop = (e) => {
     e.preventDefault();
-    const selectedFile = e.dataTransfer.files[0];
-    if (selectedFile) {
-      setFile(selectedFile);
+    e.stopPropagation();
+    if (busy) return;
+    const files = e.dataTransfer.files;
+    if (!files?.length) return;
+    if (files.length > 1) {
+      setFile(null);
+      setFileError("Please drop a single file.");
+      return;
+    }
+    const f = files[0];
+    const v = validateFile(f);
+    if (!v.ok) {
+      setFile(null);
+      setFileError(v.message);
+    } else {
+      setFileError("");
+      setFile(f);
     }
   };
 
-  const handleDragOver = (e) => {
-    e.preventDefault();
-  };
-
-  // Programmatically trigger the file input click when the button is clicked
-  const handleUploadClick = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click(); // Trigger file input click
+  const onPick = (e) => {
+    if (busy) return;
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const v = validateFile(f);
+    if (!v.ok) {
+      setFile(null);
+      setFileError(v.message);
+    } else {
+      setFileError("");
+      setFile(f);
     }
   };
 
-  // Create course
+  // --- Upload then create course ---
+  async function uploadToServer(localFile) {
+    if (!localFile) return null;
+    const fd = new FormData();
+    fd.append("file", localFile); // must be named "file" for the backend
+
+    const resp = await fetch(`${API_BASE}/api/media/upload`, {
+      method: "POST",
+      body: fd,
+    });
+
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => "");
+      throw new Error(text || "Upload failed");
+    }
+
+    const json = await resp.json().catch(() => null);
+    // expect json.file or json with keys used elsewhere
+    const meta =
+      json?.file ??
+      (json?.fileName
+        ? {
+            fileName: json.fileName,
+            fileUrl: json.fileUrl || "",
+            mime: json.mime,
+            size: json.size ?? localFile.size ?? 0,
+          }
+        : null);
+
+    if (!meta?.fileName || !meta?.mime) {
+      throw new Error("Upload response missing fileName/mime.");
+    }
+    return meta;
+  }
+
   const handleCreateCourse = async () => {
+    if (!courseTitle.trim()) {
+      setErrorMsg({ show: true, text: "Course title is required" });
+      return;
+    }
+    if (file) {
+      const v = validateFile(file);
+      if (!v.ok) {
+        setErrorMsg({ show: true, text: v.message });
+        return;
+      }
+    }
+
+    setBusy(true);
+    setErrorMsg({ show: false, text: "" });
+    setSuccessMsg({ show: false, text: "" });
+
     try {
-      const formData = new FormData();
-      formData.append("title", courseTitle);
-      formData.append("moduleTitle", moduleTitle);
-      formData.append("lessonTitle", lessonTitle);
-      formData.append("accessGroups", selectedGroups);
+      // 1) upload (optional)
+      let fileMeta = null;
       if (file) {
-        formData.append("file", file);
+        fileMeta = await uploadToServer(file);
       }
 
-      await axios.post(`${API_BASE}/api/course`, formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
+      // 2) create course (+ optional module & lesson & media)
+      await axios.post(`${API_BASE}/api/course`, {
+        title: courseTitle.trim(),
+        moduleTitle: moduleTitle.trim() || undefined,
+        lessonTitle: lessonTitle.trim() || undefined,
+        accessGroups: selectedGroups,
+        file: fileMeta || undefined, // backend createCourse supports this
       });
 
       setSuccessMsg({ show: true, text: "Course created successfully!" });
-      setErrorMsg({ show: false, text: "" });
-
-      // reset
+      // reset fields
       setCourseTitle("");
       setModuleTitle("");
       setLessonTitle("");
       setFile(null); // Reset file
       setSelectedGroups([]);
+      setFile(null);
+      setFileError("");
 
-      setTimeout(() => navigate("/media"), 1500);
+      // bounce back to library
+      setTimeout(() => navigate("/media"), 1200);
     } catch (error) {
       console.error("Error creating course:", error);
-      setSuccessMsg({ show: false, text: "" });
-
-      if (error.response && error.response.status === 400) {
-        setErrorMsg({
-          show: true,
-          text: error.response.data.message || "Course already exists",
-        });
-      } else {
-        setErrorMsg({
-          show: true,
-          text: "Unexpected error while creating course",
-        });
-      }
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        "Unexpected error while creating course";
+      setErrorMsg({ show: true, text: msg });
+    } finally {
+      setBusy(false);
     }
   };
 
-  const NoSingleValue = (props) => {
-    return (
-      <components.Placeholder {...props}>
-        {props.selectProps.placeholder}
-      </components.Placeholder>
-    );
-  };
+  const fileHint = useMemo(
+    () => (file ? `${(file.size / 1_048_576).toFixed(1)} MB` : ""),
+    [file]
+  );
 
   return (
     <div className="dashboard-fsl">
       <div className="dashboard-header">
         <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
-          <button className="back-button" onClick={handleBackClick}>
+          <button className="back-button" onClick={handleBackClick} disabled={busy}>
             <IconBack />
           </button>
 
           <h3
-            className="page-heading"
-            style={{ marginTop: "42px", marginBottom: "3px" }}
+            className="page-heading-fsl"
+            style={{ marginTop: "38px", marginBottom: "3px" }}
           >
             Flight School Library
           </h3>
         </div>
       </div>
 
-      {/* ✅ Success */}
+      {/* Success */}
       <SuccessMessage
         show={successMsg.show}
         message={successMsg.text}
         onClose={() => setSuccessMsg({ show: false, text: "" })}
       />
 
-      {/* ✅ Error */}
-      {errorMsg.show && (
+      {/* Error */}
+      {(errorMsg.show || fileError) && (
         <Toast
-          message={errorMsg.text}
+          message={fileError || errorMsg.text}
           type="error"
-          onClose={() => setErrorMsg({ show: false, text: "" })}
+          onClose={() => {
+            setErrorMsg({ show: false, text: "" });
+            setFileError("");
+          }}
         />
       )}
 
@@ -180,7 +271,7 @@ export default function NewCourseCreate() {
               onClick={handleCreateCourse}
               disabled={!canSubmit}
             >
-              Create Course
+              {busy ? "Creating…" : "Create Course"}
             </button>
           </div>
 
@@ -192,6 +283,7 @@ export default function NewCourseCreate() {
                 onChange={(e) => setCourseTitle(e.target.value)}
                 className="course-title-input-ncc"
                 placeholder="Please enter course title..."
+                disabled={busy}
               />
             </div>
           </div>
@@ -202,22 +294,21 @@ export default function NewCourseCreate() {
           <h2 className="section-header-ncc">Student Access Groups</h2>
 
           <div className="groups-tags-container-ncc">
-            {/* Selected groups as tags */}
             {groups
               .filter((g) => selectedGroups.includes(g._id))
               .map((g) => (
                 <div
                   key={g._id}
                   className="group-tag-ncc selected"
-                  onClick={() => handleGroupClick(g._id)} // deselect
+                  onClick={() => !busy && handleGroupClick(g._id)}
                 >
                   {g.name}
                 </div>
               ))}
 
-            {/* Inline search dropdown */}
             <div className="group-search-ncc">
               <Select
+                isDisabled={busy}
                 options={groups
                   .filter((g) => !selectedGroups.includes(g._id))
                   .map((g) => ({ value: g._id, label: g.name }))}
@@ -228,43 +319,80 @@ export default function NewCourseCreate() {
                 }}
                 placeholder="Search here…"
                 classNamePrefix="custom-select"
-                components={{
-                  SingleValue: NoSingleValue,
-                }}
+                components={{ SingleValue: NoSingleValue }}
               />
             </div>
           </div>
         </div>
 
-        {/* Upload */}
+        {/* Upload (optional) */}
         <div className="modules-section-ncc">
-          <h2 className="section-header-ncc">Upload</h2>
-          <div
-            className="upload-button-container-ncc"
-            onDrop={handleDrop}
-            onDragOver={handleDragOver}
-            onClick={handleUploadClick} // Trigger file input click
-          >
-            <button className="upload-button-ncc">
-              <div className="upload-text-main-ncc">
-                Drag and Drop or Click to upload
+          <h2 className="section-header-ncc">Upload (optional)</h2>
+          <div className="modules-list-ncc">
+            <div className={`upload-button-container-ncc ${busy ? "is-disabled" : ""}`}>
+              {/* Hidden input that does NOT overlay the page */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".mp4,.pdf,.ppt,.pptx"
+                onChange={onPick}
+                style={{ display: "none" }}
+                disabled={busy}
+              />
+
+              {/* Visible dropzone */}
+              <div
+                role="button"
+                tabIndex={0}
+                className={`upload-dropzone-ncc ${fileError ? "is-invalid" : ""}`}
+                onClick={() => !busy && fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (!busy && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  if (busy) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onDrop={onDrop}
+              >
+                <div className="upload-text-main-ncc">
+                  Drag and Drop or Click to upload
+                </div>
+                <div className="upload-text-sub-ncc">
+                  Accepted File Type: mp4, pdf, ppt, pptx (≤ 1GB)
+                </div>
+
+                {file && (
+                  <div className="upload-selected-file-ncc">
+                    <span className="file-name">{file.name}</span>
+                    {fileHint && <span className="file-size">• {fileHint}</span>}
+                    <button
+                      type="button"
+                      className="file-remove-btn"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (!busy) setFile(null);
+                      }}
+                      aria-label="Remove file"
+                      disabled={busy}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
               </div>
-              <div className="upload-text-sub-ncc">
-                Accepted File Type: mp4, pdf, pptx
-              </div>
-            </button>
-            <input
-              type="file"
-              ref={fileInputRef} // Use ref to trigger the click
-              style={{ display: "none" }} // Hide the file input
-              onChange={handleFileSelect}
-            />
+            </div>
           </div>
         </div>
 
-        {/* Module Title */}
+        {/* Module Title (optional) */}
         <div className="modules-section-ncc">
-          <h2 className="section-header-ncc">Module Title</h2>
+          <h2 className="section-header-ncc">Module Title (optional)</h2>
           <div className="modules-list-ncc">
             <div className="module-item-ncc">
               <input
@@ -273,14 +401,15 @@ export default function NewCourseCreate() {
                 onChange={(e) => setModuleTitle(e.target.value)}
                 className="course-title-input-ncc"
                 placeholder="e.g. Pre Solo"
+                disabled={busy}
               />
             </div>
           </div>
         </div>
 
-        {/* Lesson Title */}
+        {/* Lesson Title (optional; used if a file or text title provided) */}
         <div className="lessons-section-ncc">
-          <h2 className="section-header-ncc">Lesson Title</h2>
+          <h2 className="section-header-ncc">Lesson Title (optional)</h2>
           <div className="modules-list-ncc">
             <div className="module-item-ncc">
               <input
@@ -289,6 +418,7 @@ export default function NewCourseCreate() {
                 onChange={(e) => setLessonTitle(e.target.value)}
                 className="course-title-input-ncc"
                 placeholder="e.g. Medium Level Turns"
+                disabled={busy}
               />
             </div>
           </div>

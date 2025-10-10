@@ -47,8 +47,9 @@
   display: flex;
   min-height: 100vh;
   gap: 20px;
-  /* padding: 20px; */
+
   background-color: #f5f6fa;
+  box-sizing: border-box;
 }
 
 .main-content {
@@ -56,6 +57,7 @@
   overflow-x: auto;
   min-width: 0;
   margin-right: 20px;
+  padding-bottom: 20px;
 }
 
 @media (max-width: 900px) {
