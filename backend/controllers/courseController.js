@@ -1,15 +1,17 @@
+// controllers/courseController.js
 const Course = require("../models/courseModel");
 const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
-const Enrolment = require("../models/enrolmentModel"); 
-const User = require("../models/userModel");           
+const Enrolment = require("../models/enrolmentModel");
+const User = require("../models/userModel");
 const { version } = require("mongoose");
+const { deleteFileFromMinio } = require("../utils/minioUpload"); 
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---- Utility: hydrate course with modules + lessons ----
 async function hydrateCourse(courseId) {
   let course = await Course.findById(courseId)
-    .populate("accessGroups", "_id name") // Populate groups
+    .populate("accessGroups", "_id name")
     .lean();
 
   if (!course) return null;
@@ -65,7 +67,7 @@ exports.createCourse = async (req, res) => {
     const newCourse = new Course({
       title: title.trim(),
       modules: [],
-      accessGroups: accessGroups || [] // default empty array
+      accessGroups: accessGroups || [],
     });
     await newCourse.save();
 
@@ -75,7 +77,7 @@ exports.createCourse = async (req, res) => {
         title: moduleTitle.trim(),
         courseId: newCourse._id,
         lessons: [],
-        order: 0
+        order: 0,
       });
       await newModule.save();
 
@@ -85,7 +87,7 @@ exports.createCourse = async (req, res) => {
           moduleId: newModule._id,
           order: 0,
           completed: false,
-          tags: []
+          tags: [],
         });
         await newLesson.save();
 
@@ -100,15 +102,13 @@ exports.createCourse = async (req, res) => {
     const hydrated = await hydrateCourse(newCourse._id);
     res.status(201).json({
       message: "Course created successfully",
-      course: hydrated
+      course: hydrated,
     });
   } catch (error) {
     console.error("Error creating course:", error);
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
-
-
 
 // ---- Update course ----
 exports.updateCourse = async (req, res) => {
@@ -119,15 +119,16 @@ exports.updateCourse = async (req, res) => {
     if (req.body.title) {
       const newTitle = req.body.title.trim();
 
-      // Prevent empty title
       if (!newTitle) {
-        return res.status(400).json({ message: "Course title cannot be empty." });
+        return res
+          .status(400)
+          .json({ message: "Course title cannot be empty." });
       }
 
       // Check if another course already has this title
       const existing = await Course.findOne({
-        _id: { $ne: id }, // exclude the current course
-        title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" }
+        _id: { $ne: id },
+        title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" },
       }).lean();
 
       if (existing) {
@@ -155,7 +156,6 @@ exports.updateCourse = async (req, res) => {
   }
 };
 
-
 // ---- Delete course (cascade modules + lessons) ----
 exports.deleteCourse = async (req, res) => {
   try {
@@ -182,59 +182,10 @@ exports.deleteCourse = async (req, res) => {
   }
 };
 
-// ---- Update course status (Active/Inactive) ----
-exports.updateCourseStatus = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status } = req.body; // expected "Active" or "Inactive"
-
-    if (!["Active", "Inactive"].includes(status)) {
-      return res.status(400).json({ message: "Invalid status value" });
-    }
-
-    const published = status === "Active"; // convert to boolean
-
-    const updatedCourse = await Course.findByIdAndUpdate(
-      id,
-      { published },
-      { new: true }
-    );
-
-    if (!updatedCourse) return res.status(404).json({ message: "Course not found" });
-
-    res.status(200).json({
-      message: "Course status updated successfully",
-      course: {
-        id: updatedCourse._id,
-        title: updatedCourse.title,
-        published: updatedCourse.published,
-        status: updatedCourse.published ? "Active" : "Inactive"
-      }
-    });
-  } catch (error) {
-    console.error("Error updating course status:", error);
-    res.status(500).json({ message: "Server error", error: error.message });
-  }
-};
-
-// ---- Get all courses (list view) ----
-exports.getAllCourses = async (req, res) => {
-  try {
-    const courses = await Course.find({})
-      .populate("accessGroups", "_id name") // optional: include group names
-      .lean();
-
-    res.status(200).json(courses);
-  } catch (error) {
-    console.error("Error fetching courses:", error);
-    res.status(500).json({ message: "Server error", error: error.message });
-  }
-};
-
 // ---- Add a module ----
 exports.addModule = async (req, res) => {
   try {
-    const { id } = req.params;              // courseId
+    const { id } = req.params; // courseId
     const { title } = req.body;
 
     if (!title || !title.trim()) {
@@ -245,7 +196,6 @@ exports.addModule = async (req, res) => {
     if (!course) return res.status(404).json({ message: "Course not found" });
 
     // Prevent duplicate titles (case-insensitive) within the same course
-    // Prevent duplicate titles (case-insensitive) within the same course
     const attempted = (title || "").trim();
     const dup = await Module.findOne({
       courseId: id,
@@ -253,12 +203,12 @@ exports.addModule = async (req, res) => {
     }).lean();
 
     if (dup) {
-      return res
-        .status(400)
-        .json({ message: `A module with "${dup.title}" already exists in this course.` });
+      return res.status(400).json({
+        message: `A module with "${dup.title}" already exists in this course.`,
+      });
     }
 
-    // Append at the end: order = current max + 1
+    // order = current max + 1
     const last = await Module.find({ courseId: id })
       .sort({ order: -1 })
       .limit(1)
@@ -272,7 +222,6 @@ exports.addModule = async (req, res) => {
       order,
     });
 
-    // attach to course.modules 
     await Course.updateOne({ _id: id }, { $push: { modules: newModule._id } });
 
     const hydrated = await hydrateCourse(id);
@@ -305,7 +254,7 @@ exports.deleteModule = async (req, res) => {
   }
 };
 
-// --- Update module title ----
+// ---- Update module title ----
 exports.updateModuleTitle = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
@@ -316,11 +265,9 @@ exports.updateModuleTitle = async (req, res) => {
     }
     title = title.trim();
 
-    // Find module first to get its courseId
     const mod = await Module.findById(id).lean();
     if (!mod) return res.status(404).json({ message: "Module not found" });
 
-    // Prevent duplicate titles in the same course (case-insensitive)
     const attempted = (title || "").trim();
     const dup = await Module.findOne({
       _id: { $ne: id },
@@ -329,18 +276,13 @@ exports.updateModuleTitle = async (req, res) => {
     }).lean();
 
     if (dup) {
-      return res
-        .status(400)
-        .json({ message: `A module with "${dup.title}" already exists in this course.` });
+      return res.status(400).json({
+        message: `A module with "${dup.title}" already exists in this course.`,
+      });
     }
 
-    const updatedModule = await Module.findByIdAndUpdate(
-      id,
-      { title },
-      { new: true }
-    );
+    await Module.findByIdAndUpdate(id, { title }, { new: true });
 
-    // Hydrate the parent course so UI refreshes
     const hydrated = await hydrateCourse(mod.courseId);
     res.status(200).json({ message: "Module updated", course: hydrated });
   } catch (error) {
@@ -349,14 +291,13 @@ exports.updateModuleTitle = async (req, res) => {
   }
 };
 
-
-// ---- Add a lesson ----
+// ---- Add a lesson (now supports optional media from MinIO) ----
 exports.addLesson = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
-    const { title } = req.body;
+    const { title, file } = req.body; // file?: { fileName, fileUrl, mime, size }
 
-    const module = await Module.findById(id); // keep the real doc (not .lean yet)
+    const module = await Module.findById(id);
     if (!module) return res.status(404).json({ message: "Module not found" });
 
     const trimmed = (title || "").trim();
@@ -364,7 +305,7 @@ exports.addLesson = async (req, res) => {
       return res.status(400).json({ message: "Lesson title is required." });
     }
 
-    // Duplicate check (case-insensitive) within this module
+    // Duplicate check within this module
     const dup = await Lesson.findOne({
       moduleId: id,
       title: { $regex: `^${escapeRx(trimmed)}$`, $options: "i" },
@@ -380,20 +321,49 @@ exports.addLesson = async (req, res) => {
       });
     }
 
+    // Optional media subdocument (comes from /api/media/upload result)
+    let media = null;
+    if (file?.fileName && file?.mime) {
+      const m = String(file.mime).toLowerCase();
+      let kind = null;
+      if (m === "video/mp4") kind = "mp4";
+      else if (m === "application/pdf") kind = "pdf";
+      else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
+      else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
+
+      if (kind) {
+        media = {
+          kind,                 // "mp4" | "pdf" | "ppt" | "pptx"
+          mime: file.mime,
+          size: Number(file.size || 0),
+          objectKey: file.fileName,      // MinIO object key from /media/upload
+          fileUrl: file.fileUrl || "",   // optional (public-read buckets)
+          pages: [],                     // future: per page for slides
+        };
+      }
+    }
+
     const order = await Lesson.countDocuments({ moduleId: id });
-    const newLesson = await Lesson.create({ title: trimmed, moduleId: id, order });
+    const newLesson = await Lesson.create({
+      title: trimmed,
+      moduleId: id,
+      order,
+      media, // attach if present
+    });
 
     await Module.updateOne({ _id: id }, { $push: { lessons: newLesson._id } });
 
     const hydrated = await hydrateCourse(module.courseId);
-    res.status(201).json({ message: "Lesson added", course: hydrated });
+    res
+      .status(201)
+      .json({ message: "Lesson added", lesson: newLesson, course: hydrated });
   } catch (err) {
+    console.error("addLesson error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
 
-
-// ---- Delete a lesson ----
+// ---- Delete a lesson (also delete media object in MinIO if present) ----
 exports.deleteLesson = async (req, res) => {
   try {
     const { id } = req.params; // lessonId
@@ -401,9 +371,21 @@ exports.deleteLesson = async (req, res) => {
     const lesson = await Lesson.findById(id).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    // Find the module to access courseId for hydration
-    const moduleDoc = await Module.findById(lesson.moduleId).select("courseId").lean();
-    if (!moduleDoc) return res.status(404).json({ message: "Parent module not found" });
+    // Find parent module to hydrate its course
+    const moduleDoc = await Module.findById(lesson.moduleId)
+      .select("courseId")
+      .lean();
+    if (!moduleDoc)
+      return res.status(404).json({ message: "Parent module not found" });
+
+    // Best-effort cleanup in MinIO
+    if (lesson.media?.objectKey) {
+      try {
+        await deleteFileFromMinio(lesson.media.objectKey);
+      } catch (e) {
+        console.warn("MinIO cleanup:", e.message);
+      }
+    }
 
     await Lesson.findByIdAndDelete(id);
     await Module.updateOne(
@@ -434,8 +416,10 @@ exports.updateLessonTitle = async (req, res) => {
 
     const trimmedTitle = title.trim();
 
-    // Grab the module title for nicer error text
-    const moduleDoc = await Module.findById(lesson.moduleId).select("title courseId").lean();
+    // Grab the module title and courseId for nicer error/hydrate
+    const moduleDoc = await Module.findById(lesson.moduleId)
+      .select("title courseId")
+      .lean();
 
     const duplicate = await Lesson.findOne({
       _id: { $ne: id },
@@ -455,7 +439,9 @@ exports.updateLessonTitle = async (req, res) => {
 
     await Lesson.findByIdAndUpdate(id, { title: trimmedTitle }, { new: true });
 
-    const hydrated = await hydrateCourse(moduleDoc?.courseId || lesson.moduleId?.courseId);
+    const hydrated = await hydrateCourse(
+      moduleDoc?.courseId || lesson.moduleId?.courseId
+    );
     res.status(200).json({ message: "Lesson updated", course: hydrated });
   } catch (error) {
     console.error("Error updating lesson:", error);
@@ -466,14 +452,8 @@ exports.updateLessonTitle = async (req, res) => {
 // ---- Get a single lesson by ID ----
 exports.getLessonById = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const lesson = await Lesson.findById(id).lean();
-    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
-
-    // Optionally populate module info
-    const moduleDoc = await Module.findById(lesson.moduleId)
-      .select("title courseId")
+    const courses = await Course.find({})
+      .populate("accessGroups", "_id name")
       .lean();
 
     res.status(200).json({
@@ -542,15 +522,15 @@ exports.listForLibraryLite = async (req, res) => {
           published: 1,
           version: 1,
           updatedAt: 1,
-          accessGroups: { $ifNull: ["$accessGroups", []] }, // ObjectId[]
+          accessGroups: { $ifNull: ["$accessGroups", []] },
         },
       },
       {
         $lookup: {
-          from: "user",                         
+          from: "user",
           let: { ag: "$accessGroups" },
           pipeline: [
-            { $match: { enabled: true } },      // count only enabled users
+            { $match: { enabled: true } },
             {
               $match: {
                 $expr: {
@@ -558,8 +538,8 @@ exports.listForLibraryLite = async (req, res) => {
                     {
                       $size: {
                         $setIntersection: [
-                          { $ifNull: ["$groups", []] }, // ObjectId[] on user
-                          { $ifNull: ["$$ag", []] },    // ObjectId[] from course
+                          { $ifNull: ["$groups", []] },
+                          { $ifNull: ["$$ag", []] },
                         ],
                       },
                     },
@@ -575,7 +555,9 @@ exports.listForLibraryLite = async (req, res) => {
       },
       {
         $addFields: {
-          studentsEnrolled: { $ifNull: [{ $arrayElemAt: ["$userCounts.n", 0] }, 0] },
+          studentsEnrolled: {
+            $ifNull: [{ $arrayElemAt: ["$userCounts.n", 0] }, 0],
+          },
         },
       },
       {
@@ -603,5 +585,40 @@ exports.listForLibraryLite = async (req, res) => {
   } catch (err) {
     console.error("listForLibraryLite error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
+exports.updateCourseStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body; // expected "Active" or "Inactive"
+
+    if (!["Active", "Inactive"].includes(status)) {
+      return res.status(400).json({ message: "Invalid status value" });
+    }
+
+    const published = status === "Active";
+
+    const updatedCourse = await Course.findByIdAndUpdate(
+      id,
+      { published },
+      { new: true }
+    );
+
+    if (!updatedCourse)
+      return res.status(404).json({ message: "Course not found" });
+
+    res.status(200).json({
+      message: "Course status updated successfully",
+      course: {
+        id: updatedCourse._id,
+        title: updatedCourse.title,
+        published: updatedCourse.published,
+        status: updatedCourse.published ? "Active" : "Inactive",
+      },
+    });
+  } catch (error) {
+    console.error("Error updating course status:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
   }
 };
