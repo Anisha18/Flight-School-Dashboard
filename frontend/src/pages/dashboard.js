@@ -215,20 +215,11 @@ export default function Dashboard() {
       </section>
 
       <section className="student-table-wrapper">
-        <div className="student-table-block">
-          <StudentListTable
-            students={filteredStudents}
-            loading={studentsLoading}
-            error={studentsError}
-          />
-          <button
-            type="button"
-            className="student-table-cta"
-            onClick={() => navigate("/students")}
-          >
-            Student Dashboard
-          </button>
-        </div>
+        <StudentListTable
+          students={filteredStudents}
+          loading={studentsLoading}
+          error={studentsError}
+        />
       </section>
     </div>
   );
