@@ -106,6 +106,24 @@
   color: #9aa4b2;
 }
 
+.preview-course-btn-cie {
+  background-color: transparent;
+  color: #1271ff;
+  border: 1px solid #1271ff;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.preview-course-btn-cie:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
 .title-input-container-cie {
   display: flex;
   align-items: center;
@@ -429,6 +447,117 @@
   padding: 2px 6px;
   border: 1px dashed #9aa4b2;
   border-radius: 6px;
+}
+
+/* Modal/Confirmation Dialog Styles */
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.confirm-modal {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.confirm-title {
+  font-family: "Montserrat", sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+  margin: 0 0 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm-icon {
+  color: #ff6b35;
+  display: flex;
+  align-items: center;
+}
+
+.confirm-icon .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.confirm-modal p {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  color: #666;
+  line-height: 1.5;
+  margin: 0 0 24px 0;
+}
+
+.confirm-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+}
+
+.cancel-btn {
+  background-color: #f5f5f5;
+  color: #666;
+}
+
+.cancel-btn:hover {
+  background-color: #e0e0e0;
+}
+
+.confirm-btn {
+  background-color: #ff4d4f;
+  color: white;
+}
+
+.confirm-btn:hover {
+  background-color: #d4343b;
+}
+
+/* Responsive adjustments for modal */
+@media (max-width: 480px) {
+  .confirm-overlay {
+    padding: 15px;
+  }
+
+  .confirm-modal {
+    padding: 20px;
+    max-width: 100%;
+  }
+
+  .confirm-buttons {
+    flex-direction: column;
+  }
+
+  .btn {
+    width: 100%;
+  }
 }
 
 /*flight school library styles*/

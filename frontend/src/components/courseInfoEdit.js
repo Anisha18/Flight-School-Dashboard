@@ -295,6 +295,33 @@ export default function CourseInfoEdit() {
     }
   };
 
+  // Preview Course - auto-save before navigation
+  const handlePreviewCourse = async () => {
+    try {
+      // If there are changes, save them first
+      if (hasChanges) {
+        console.log("Auto-saving changes before preview...");
+        await handleSaveCourse();
+
+        // Wait a moment for the save to complete and state to update
+        setTimeout(() => {
+          console.log("Navigate to preview course:", id);
+          navigate(`/previewCourse?id=${id}`);
+        }, 100);
+      } else {
+        // No changes, go directly to preview
+        console.log("Navigate to preview course:", id);
+        navigate(`/previewCourse?id=${id}`);
+      }
+    } catch (error) {
+      console.error("Error saving before preview:", error);
+      setErrorMsg({
+        show: true,
+        text: "Failed to save changes before preview. Please try again.",
+      });
+    }
+  };
+
   const handleDeleteCourse = async () => {
     try {
       await axios.delete(`${API_BASE}/api/course/${id}`);
@@ -1078,7 +1105,13 @@ export default function CourseInfoEdit() {
         <div className="course-title-section-cie">
           <div className="course-title-header-cie">
             <h2 className="section-header-cie">Course Title</h2>
-            <div>
+            <div style={{ display: "flex", gap: "10px" }}>
+              <button
+                onClick={handlePreviewCourse}
+                className="preview-course-btn-cie"
+              >
+                Preview Course
+              </button>
               <button
                 onClick={handleSaveCourse}
                 className={`save-course-btn-cie ${!hasChanges ? "disabled" : ""}`}
