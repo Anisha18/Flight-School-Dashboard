@@ -428,6 +428,17 @@ exports.getAllCourses = async (req, res) => {
   }
 };
 
+// ---- Get courses with only id and title ----
+exports.getCoursesBasic = async (req, res) => {
+  try {
+    const courses = await Course.find({}, "_id title").lean();
+    res.status(200).json(courses);
+  } catch (error) {
+    console.error("Error fetching courses:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
 // === Media Library: DISTINCT enabled users per course via accessGroups (simple) ===
 exports.listForLibraryLite = async (req, res) => {
   try {
