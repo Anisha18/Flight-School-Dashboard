@@ -182,6 +182,55 @@ exports.deleteCourse = async (req, res) => {
   }
 };
 
+// ---- Update course status (Active/Inactive) ----
+exports.updateCourseStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body; // expected "Active" or "Inactive"
+
+    if (!["Active", "Inactive"].includes(status)) {
+      return res.status(400).json({ message: "Invalid status value" });
+    }
+
+    const published = status === "Active"; // convert to boolean
+
+    const updatedCourse = await Course.findByIdAndUpdate(
+      id,
+      { published },
+      { new: true }
+    );
+
+    if (!updatedCourse) return res.status(404).json({ message: "Course not found" });
+
+    res.status(200).json({
+      message: "Course status updated successfully",
+      course: {
+        id: updatedCourse._id,
+        title: updatedCourse.title,
+        published: updatedCourse.published,
+        status: updatedCourse.published ? "Active" : "Inactive"
+      }
+    });
+  } catch (error) {
+    console.error("Error updating course status:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// ---- Get all courses (list view) ----
+exports.getAllCourses = async (req, res) => {
+  try {
+    const courses = await Course.find({})
+      .populate("accessGroups", "_id name") // optional: include group names
+      .lean();
+
+    res.status(200).json(courses);
+  } catch (error) {
+    console.error("Error fetching courses:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
 // ---- Add a module ----
 exports.addModule = async (req, res) => {
   try {
@@ -256,7 +305,7 @@ exports.deleteModule = async (req, res) => {
   }
 };
 
-// Update module title
+// --- Update module title ----
 exports.updateModuleTitle = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
@@ -414,16 +463,71 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
-// ---- Get all courses (list view) ----
-exports.getAllCourses = async (req, res) => {
+// ---- Get a single lesson by ID ----
+exports.getLessonById = async (req, res) => {
   try {
-    const courses = await Course.find({})
-      .populate("accessGroups", "_id name") // optional: include group names
+    const { id } = req.params;
+
+    const lesson = await Lesson.findById(id).lean();
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    // Optionally populate module info
+    const moduleDoc = await Module.findById(lesson.moduleId)
+      .select("title courseId")
       .lean();
 
-    res.status(200).json(courses);
+    res.status(200).json({
+      lesson,
+      module: moduleDoc ? { _id: moduleDoc._id, title: moduleDoc.title } : null,
+    });
   } catch (error) {
-    console.error("Error fetching courses:", error);
+    console.error("Error fetching lesson:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// ---- Upload or update lesson content ----
+exports.uploadLessonContent = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { editorJs, tags, completed } = req.body;
+
+    const lesson = await Lesson.findById(id);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    // Basic validation
+    if (!editorJs || typeof editorJs !== "object") {
+      return res.status(400).json({ message: "Invalid or missing editorJs content." });
+    }
+
+    // Update fields
+    lesson.editorJs = editorJs;
+    if (Array.isArray(tags)) {
+      lesson.tags = tags;
+    } else if (!tags) {
+      // Optional: extract tags from <editorjs-style> IDs
+      const extractedTags = [];
+      for (const block of editorJs.blocks || []) {
+        if (block.type === "paragraph" && block.data?.text?.includes("editorjs-style")) {
+          const match = block.data.text.match(/id="([^"]+)"/);
+          if (match) extractedTags.push(match[1]);
+        }
+      }
+      lesson.tags = extractedTags;
+    }
+
+    if (typeof completed === "boolean") {
+      lesson.completed = completed;
+    }
+
+    await lesson.save();
+
+    res.status(200).json({
+      message: "Lesson content updated successfully",
+      lesson,
+    });
+  } catch (error) {
+    console.error("Error uploading lesson content:", error);
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
@@ -499,39 +603,5 @@ exports.listForLibraryLite = async (req, res) => {
   } catch (err) {
     console.error("listForLibraryLite error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
-  }
-};
-
-exports.updateCourseStatus = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status } = req.body; // expected "Active" or "Inactive"
-
-    if (!["Active", "Inactive"].includes(status)) {
-      return res.status(400).json({ message: "Invalid status value" });
-    }
-
-    const published = status === "Active"; // convert to boolean
-
-    const updatedCourse = await Course.findByIdAndUpdate(
-      id,
-      { published },
-      { new: true }
-    );
-
-    if (!updatedCourse) return res.status(404).json({ message: "Course not found" });
-
-    res.status(200).json({
-      message: "Course status updated successfully",
-      course: {
-        id: updatedCourse._id,
-        title: updatedCourse.title,
-        published: updatedCourse.published,
-        status: updatedCourse.published ? "Active" : "Inactive"
-      }
-    });
-  } catch (error) {
-    console.error("Error updating course status:", error);
-    res.status(500).json({ message: "Server error", error: error.message });
   }
 };
