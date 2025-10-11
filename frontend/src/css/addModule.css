@@ -160,4 +160,7 @@
 .amodal-upload, .amodal-upload-inner,
 .amodal-filechip { box-sizing: border-box; }
 
-
+.amodal-upload.is-disabled {
+  opacity: 0.5;         /* greyed out */
+  pointer-events: none;  /* prevent clicks & drag/drop */
+}
