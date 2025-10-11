@@ -1120,7 +1120,7 @@ export default function CourseInfoEdit() {
               </button>
             </div>
           </div>
-          <div style={{ display: "flex, gap: 15px, alignItems: 'center'" }}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
             <div className="title-input-container-cie">
               <div className="input-with-edit-cie" onClick={handleCourseTitleAreaClick}>
                 {courseTitleInEdit ? (

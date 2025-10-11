@@ -217,6 +217,8 @@ export default function AddModule({
 
   if (!visible) return null;
 
+  const canUpload = lessonTitle.trim().length > 0 && !busy;
+
   return (
     <div
       className="amodal-backdrop"
@@ -274,9 +276,9 @@ export default function AddModule({
 
           <div className="amodal-upload-outer">
             <div
-              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${busy ? "is-disabled" : ""}`}
-              onDragOver={(e) => !busy && e.preventDefault()}
-              onDrop={(e) => !busy && onDrop(e)}
+              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${!canUpload ? "is-disabled" : ""}`}
+              onDragOver={(e) => canUpload && e.preventDefault()}
+              onDrop={(e) => canUpload && onDrop(e)}
             >
               <div className="amodal-upload-inner">
                 <div className="amodal-upload-title">Drag and Drop</div>
@@ -285,13 +287,14 @@ export default function AddModule({
                   Accepted File Type: mp4, pdf, ppt, pptx (≤ 1GB)
                 </div>
               </div>
+
               <input
                 type="file"
-                key={file ? file.name : "nofile"}  // lets users re-pick same file
+                key={file ? file.name : "nofile"} // lets users re-pick same file
                 className="amodal-file-input"
                 onChange={onPick}
                 accept=".mp4,.pdf,.ppt,.pptx"
-                disabled={busy}
+                disabled={!canUpload} // prevent file pick when disabled
               />
             </div>
 
@@ -306,9 +309,9 @@ export default function AddModule({
                 <button
                   type="button"
                   className="amodal-filechip-x"
-                  onClick={() => !busy && setFile(null)}
+                  onClick={() => canUpload && setFile(null)}
                   aria-label="Remove file"
-                  disabled={busy}
+                  disabled={!canUpload}
                 >
                   ×
                 </button>
