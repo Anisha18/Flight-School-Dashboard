@@ -80,6 +80,7 @@ export default function CourseInfoEdit() {
       fetchCourse();
       fetchGroups();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleBackClick = () => {
@@ -201,6 +202,7 @@ export default function CourseInfoEdit() {
 
       // 4) Persist draft modules (create), then persist their lessons WITH FILES
       for (const d of draftModules) {
+        // Create the module first
         await axios.post(`${API_BASE}/api/course/${id}/modules`, {
           title: d.title,
         });
@@ -214,7 +216,7 @@ export default function CourseInfoEdit() {
 
         // Combine lessons from module popup + draftLessonsByModule
         const allDraftLessons = [
-          ...(d.lessons || []),
+          ...(d.lessons || []), // ⬅ includes first lesson from AddModule (now captured)
           ...(draftLessonsByModule[d._id] || []),
         ];
 
@@ -669,8 +671,8 @@ export default function CourseInfoEdit() {
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     setHasChanges(checkForChanges());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     courseTitle,
     selectedGroups,
@@ -1440,9 +1442,6 @@ export default function CourseInfoEdit() {
                                     lesson: { ...lesson, _localUrl: localUrl, _localKind: localKind },
                                     moduleId: selectedModule._id,
                                   });
-
-                                  // NOTE: Do NOT setPptPages here. The useEffect on selectedLessonForUpload
-                                  // will initialise or clear pptPages appropriately.
                                 }}
                                 style={{ cursor: "pointer" }}
                               >
@@ -1452,7 +1451,6 @@ export default function CourseInfoEdit() {
                                     <span className="module-draft-badge">Draft</span>
                                   )}
                                 </h3>
-                                {/* file type chip intentionally not shown */}
                               </div>
                               <button
                                 className="edit-btn-cie"
@@ -1574,7 +1572,7 @@ export default function CourseInfoEdit() {
 
         {/* ---------- POPUPS ---------- */}
 
-        {/* Add Module popup — now truly draft until Save */}
+        {/* Add Module popup — now truly draft until Save, and captures lesson + file */}
         <AddModule
           visible={showAddModule}
           existingTitles={[
@@ -1582,9 +1580,32 @@ export default function CourseInfoEdit() {
             ...draftModules.map((m) => m.title),
           ]}
           onClose={() => setShowAddModule(false)}
-          onAddDraft={({ title }) => {
-            const newId = `draftM-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-            setDraftModules((prev) => [...prev, { _id: newId, title, isDraft: true, lessons: [] }]);
+          onAddDraft={({ title, lessonTitle, file }) => {
+            const newModuleId = `draftM-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+            // If user provided lesson title or file, create an initial draft lesson
+            const initialLessons = [];
+            if ((lessonTitle && lessonTitle.trim()) || file) {
+              const draftLessonId = `draftL-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+              initialLessons.push({
+                _id: draftLessonId,
+                title: (lessonTitle || "").trim() || (file?.name ? file.name : "New Lesson"),
+                isDraft: true,
+                file: file || null, // keep File locally until Save
+              });
+
+              // Mirror it in draftLessonsByModule so Save Course picks it up too
+              setDraftLessonsByModule((prev) => ({
+                ...prev,
+                [newModuleId]: [...(prev[newModuleId] || []), initialLessons[0]],
+              }));
+            }
+
+            setDraftModules((prev) => [
+              ...prev,
+              { _id: newModuleId, title, isDraft: true, lessons: initialLessons },
+            ]);
+
             setShowAddModule(false);
             setHasChanges(true);
             setSuccessMsg({ show: true, text: "Module added (draft)" });
