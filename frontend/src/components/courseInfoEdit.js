@@ -65,7 +65,6 @@ export default function CourseInfoEdit() {
 
   // Lesson detail (for preview)
   const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
-  const [lessonBlocks, setLessonBlocks] = useState({});
 
   // PPT page editing (local-only demo)
   const [pptPages, setPptPages] = useState([]);
@@ -642,7 +641,7 @@ export default function CourseInfoEdit() {
           const originalLesson = originalLessons.find(
             (l) => l._id === currentLesson._id
           );
-          if (originalLesson && currentLesson.title !== originalLesson.title) {
+        if (originalLesson && currentLesson.title !== originalLesson.title) {
             lessonTitlesChanged = true;
             break;
           }
@@ -744,6 +743,27 @@ export default function CourseInfoEdit() {
   // Persisted first, drafts at the end
   const allModules = [...(course?.modules || []), ...draftModules];
 
+  // ---------- Initialise/clear PPT pages safely (NO setState in render) ----------
+  useEffect(() => {
+    const l = selectedLessonForUpload?.lesson;
+    if (!l) {
+      setPptPages([]);
+      return;
+    }
+    const kind = (l?.media?.kind || l?._localKind || "").toLowerCase();
+    if ((kind === "ppt" || kind === "pptx") && Array.isArray(l?.media?.pages)) {
+      setPptPages(
+        l.media.pages.map((p, i) => ({
+          id: p.id || `slide-${i + 1}`,
+          title: p.title ?? `Slide ${i + 1}`,
+          visible: p.visible !== false,
+        }))
+      );
+    } else {
+      setPptPages([]);
+    }
+  }, [selectedLessonForUpload]);
+
   // ---------- Inline Media Renderer with local (unsaved) preview support ----------
   const renderLessonMedia = (lesson) => {
     // if we have a local temp url (draft file before save), use that first
@@ -824,15 +844,6 @@ export default function CourseInfoEdit() {
     }
 
     if (kind === "ppt" || kind === "pptx") {
-      if ((!pptPages || pptPages.length === 0) && Array.isArray(lesson.media.pages)) {
-        setPptPages(
-          lesson.media.pages.map((p, i) => ({
-            id: p.id || `slide-${i + 1}`,
-            title: p.title ?? `Slide ${i + 1}`,
-            visible: p.visible !== false,
-          }))
-        );
-      }
       const updateTitle = (pid, val) =>
         setPptPages((prev) => prev.map((p) => (p.id === pid ? { ...p, title: val } : p)));
       const toggleVisible = (pid) =>
@@ -883,6 +894,11 @@ export default function CourseInfoEdit() {
             <small>
               PPT/PPTX cannot be previewed inline without a converter. (UI only for now)
             </small>
+            <div style={{ marginTop: 8 }}>
+              <a className="btn" href={src} download>
+                Download PPT
+              </a>
+            </div>
           </div>
         </div>
       );
@@ -1315,25 +1331,13 @@ export default function CourseInfoEdit() {
                         renderLessonMedia(selectedLessonForUpload.lesson)
                       ) : (
                         <UploadLessonInText
-                          onUploadImage={({ file, previewUrl }) => {
-                            const imageCount = savedItems.filter((item) => item.type === "image").length + 1;
-                            const newItem = { type: "image", content: `Image ${imageCount}`, imageUrl: previewUrl, file };
-
-                            setSavedItems((prev) => [...prev, newItem]);
-
-                            // Add block to lessonBlocks (per lesson)
-                            setLessonBlocks((prev) => [
-                              ...(prev[selectedLessonForUpload.lesson._id] || []),
-                              {
-                                type: "s3Image",
-                                data: {
-                                  url: previewUrl,
-                                  file, // used later for upload
-                                },
-                              },
+                          onUploadImage={() => {
+                            const imageCount =
+                              savedItems.filter((item) => item.type === "image").length + 1;
+                            setSavedItems((prev) => [
+                              ...prev,
+                              { type: "image", content: `Image ${imageCount}`, imageUrl: "" },
                             ]);
-
-                            setHasChanges(true);
                           }}
                           onAddContext={() => setShowTextInput(true)}
                           showTextInput={showTextInput}
@@ -1352,21 +1356,10 @@ export default function CourseInfoEdit() {
                               return arr;
                             });
                           }}
-                          // Add text block
                           onTextSave={() => {
-                            const newTextItem = { type: "text", content: textInputValue };
-
-                            setSavedItems((prev) => [...prev, newTextItem]);
-
-                            // Add text block
-                            setLessonBlocks((prev) => [
-                              ...(prev[selectedLessonForUpload.lesson._id] || []),
-                              { type: "paragraph", data: { text: textInputValue } },
-                            ]);
-
+                            setSavedItems((prev) => [...prev, { type: "text", content: textInputValue }]);
                             setShowTextInput(false);
                             setTextInputValue("");
-                            setHasChanges(true);
                           }}
                           onTextCancel={() => {
                             setShowTextInput(false);
@@ -1448,15 +1441,8 @@ export default function CourseInfoEdit() {
                                     moduleId: selectedModule._id,
                                   });
 
-                                  setPptPages(
-                                    Array.isArray(lesson?.media?.pages)
-                                      ? lesson.media.pages.map((p, i) => ({
-                                          id: p.id || `slide-${i + 1}`,
-                                          title: p.title ?? `Slide ${i + 1}`,
-                                          visible: p.visible !== false,
-                                        }))
-                                      : []
-                                  );
+                                  // NOTE: Do NOT setPptPages here. The useEffect on selectedLessonForUpload
+                                  // will initialise or clear pptPages appropriately.
                                 }}
                                 style={{ cursor: "pointer" }}
                               >
@@ -1466,7 +1452,7 @@ export default function CourseInfoEdit() {
                                     <span className="module-draft-badge">Draft</span>
                                   )}
                                 </h3>
-                                {/* file type chip intentionally not shown per your note */}
+                                {/* file type chip intentionally not shown */}
                               </div>
                               <button
                                 className="edit-btn-cie"

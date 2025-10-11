@@ -449,39 +449,6 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
-// ---- Update lesson content (text + uploaded images) ----
-exports.updateLessonContent = async (req, res) => {
-  try {
-    const { id } = req.params; // lessonId
-    const { blocks, version } = req.body; 
-    // blocks = array of { type: "paragraph" | "header" | "s3Image", data: {...} }
-
-    if (!blocks || !Array.isArray(blocks)) {
-      return res.status(400).json({ message: "Blocks array is required" });
-    }
-
-    const lesson = await Lesson.findById(id);
-    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
-
-    lesson.editorJs = {
-      time: Date.now(),
-      blocks,
-      version: version || "2.25.0"
-    };
-
-    await lesson.save();
-
-    const moduleDoc = await Module.findById(lesson.moduleId).lean();
-    const hydrated = await hydrateCourse(moduleDoc.courseId);
-
-    res.status(200).json({ message: "Lesson content updated", course: hydrated });
-  } catch (error) {
-    console.error("updateLessonContent error:", error);
-    res.status(500).json({ message: "Server error", error: error.message });
-  }
-};
-
-
 // ---- Get all courses (list view) ----
 exports.getAllCourses = async (req, res) => {
   try {
