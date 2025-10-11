@@ -146,6 +146,8 @@ export default function AddLesson({
 
   if (!visible) return null;
 
+  const canUpload = title.trim().length > 0 && !busy;
+
   return (
     <div className="amodal-backdrop" onClick={() => !busy && onClose?.()}>
       <div className="amodal" onClick={(e) => e.stopPropagation()}>
@@ -187,9 +189,9 @@ export default function AddLesson({
 
           <div className="amodal-upload-outer">
             <div
-              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${busy ? "is-disabled" : ""}`}
-              onDragOver={(e) => !busy && e.preventDefault()}
-              onDrop={(e) => !busy && onDrop(e)}
+              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${!canUpload ? "is-disabled" : ""}`}
+              onDragOver={(e) => canUpload && e.preventDefault()}
+              onDrop={(e) => canUpload && onDrop(e)}
             >
               <div className="amodal-upload-inner">
                 <div className="amodal-upload-title">Drag and Drop</div>
@@ -203,7 +205,7 @@ export default function AddLesson({
                 className="amodal-file-input"
                 onChange={onPick}
                 accept=".mp4,.pdf,.ppt,.pptx"
-                disabled={busy}
+                disabled={!canUpload} // prevent file pick when disabled
               />
             </div>
 

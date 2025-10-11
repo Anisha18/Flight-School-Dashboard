@@ -225,6 +225,8 @@ export default function NewCourseCreate() {
     [file]
   );
 
+  const canUpload = lessonTitle.trim().length > 0 && !busy;
+
   return (
     <div className="dashboard-fsl">
       <div className="dashboard-header">
@@ -325,71 +327,6 @@ export default function NewCourseCreate() {
           </div>
         </div>
 
-        {/* Upload (optional) */}
-        <div className="modules-section-ncc">
-          <h2 className="section-header-ncc">Upload (optional)</h2>
-          <div className="modules-list-ncc">
-            <div className={`upload-button-container-ncc ${busy ? "is-disabled" : ""}`}>
-              {/* Hidden input that does NOT overlay the page */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".mp4,.pdf,.ppt,.pptx"
-                onChange={onPick}
-                style={{ display: "none" }}
-                disabled={busy}
-              />
-
-              {/* Visible dropzone */}
-              <div
-                role="button"
-                tabIndex={0}
-                className={`upload-dropzone-ncc ${fileError ? "is-invalid" : ""}`}
-                onClick={() => !busy && fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (!busy && (e.key === "Enter" || e.key === " ")) {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                onDragOver={(e) => {
-                  if (busy) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onDrop={onDrop}
-              >
-                <div className="upload-text-main-ncc">
-                  Drag and Drop or Click to upload
-                </div>
-                <div className="upload-text-sub-ncc">
-                  Accepted File Type: mp4, pdf, ppt, pptx (≤ 1GB)
-                </div>
-
-                {file && (
-                  <div className="upload-selected-file-ncc">
-                    <span className="file-name">{file.name}</span>
-                    {fileHint && <span className="file-size">• {fileHint}</span>}
-                    <button
-                      type="button"
-                      className="file-remove-btn"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (!busy) setFile(null);
-                      }}
-                      aria-label="Remove file"
-                      disabled={busy}
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* Module Title (optional) */}
         <div className="modules-section-ncc">
           <h2 className="section-header-ncc">Module Title (optional)</h2>
@@ -420,6 +357,71 @@ export default function NewCourseCreate() {
                 placeholder="e.g. Medium Level Turns"
                 disabled={busy}
               />
+            </div>
+          </div>
+        </div>
+
+        {/* Upload (optional) */}
+        <div className="modules-section-ncc">
+          <h2 className="section-header-ncc">Upload (optional)</h2>
+          <div className={`modules-list-ncc ${!canUpload ? "disabled-upload" : ""}`}>
+            <div className="upload-button-container-ncc">
+              {/* Hidden input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".mp4,.pdf,.ppt,.pptx"
+                onChange={onPick}
+                style={{ display: "none" }}
+                disabled={!canUpload}
+              />
+
+              {/* Visible dropzone */}
+              <div
+                role="button"
+                tabIndex={0}
+                className={`upload-dropzone-ncc ${fileError ? "is-invalid" : ""}`}
+                onClick={() => canUpload && fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (canUpload && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  if (!canUpload) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onDrop={(e) => canUpload && onDrop(e)}
+              >
+                <div className="upload-text-main-ncc">
+                  Drag and Drop or Click to upload
+                </div>
+                <div className="upload-text-sub-ncc">
+                  Accepted File Type: mp4, pdf, ppt, pptx (≤ 1GB)
+                </div>
+
+                {file && (
+                  <div className="upload-selected-file-ncc">
+                    <span className="file-name">{file.name}</span>
+                    {fileHint && <span className="file-size">• {fileHint}</span>}
+                    <button
+                      type="button"
+                      className="file-remove-btn"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (canUpload) setFile(null);
+                      }}
+                      aria-label="Remove file"
+                      disabled={!canUpload}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

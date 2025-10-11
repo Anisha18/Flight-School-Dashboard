@@ -417,3 +417,8 @@
   cursor: pointer;
   text-align: center;
 }
+
+.disabled-upload {
+  opacity: 0.5;         /* Greyed out */
+  pointer-events: none;  /* Prevent clicks & drag events */
+}
