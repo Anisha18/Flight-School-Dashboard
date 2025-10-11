@@ -7,6 +7,7 @@ import AddModule from "./addModule";
 import AddLesson from "./addLesson";
 import Select, { components } from "react-select";
 import Toast from "./toast.js";
+import UploadLessonInText from "./uploadLessonInText";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -37,32 +38,50 @@ export default function CourseInfoEdit() {
 
   const [successMsg, setSuccessMsg] = useState({ show: false, text: "" });
   const [errorMsg, setErrorMsg] = useState({ show: false, text: "" });
+
   const [showDeleteModuleConfirm, setShowDeleteModuleConfirm] = useState(false);
   const [pendingDeleteModules, setPendingDeleteModules] = useState([]);
   const [showAddModule, setShowAddModule] = useState(false);
 
-  // local drafts created from AddModule popup
-  const [draftModules, setDraftModules] = useState([]);
-
-  // lesson popup + drafts-per-module
+  // lesson popup visibility (draft creation)
   const [showAddLesson, setShowAddLesson] = useState(false);
-  // { [moduleId]: [{ _id, title, isDraft, file }] }
+
+  // queued lesson deletion
+  const [showDeleteLessonConfirm, setShowDeleteLessonConfirm] = useState(false);
+  const [pendingDeleteLessons, setPendingDeleteLessons] = useState([]); // lesson ids to delete on Save
+  const [selectedLessonForDeletion, setSelectedLessonForDeletion] = useState(null); // {lesson, moduleId}
+
+  // local drafts
+  const [draftModules, setDraftModules] = useState([]); // [{_id,title,isDraft:true,lessons:[]}]
+  // { [moduleId]: [{ _id, title, isDraft, file }] }  (file kept local until Save)
   const [draftLessonsByModule, setDraftLessonsByModule] = useState({});
 
   // remember original titles to support true "Cancel"
   const editOriginalTitleRef = useRef({});
   const lessonEditOriginalTitleRef = useRef({}); // per-lesson original titles
+
   const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+  // Lesson detail (for preview)
+  const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
+
+  // PPT page editing (local-only demo)
+  const [pptPages, setPptPages] = useState([]);
+
+  // Text area when no media
+  const [showTextInput, setShowTextInput] = useState(false);
+  const [textInputValue, setTextInputValue] = useState("");
+  const [savedItems, setSavedItems] = useState([]);
 
   useEffect(() => {
     if (id) {
       fetchCourse();
       fetchGroups();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // Handle back button click to navigate to media library
   const handleBackClick = () => {
     if (hasChanges) {
       setShowExitConfirm(true);
@@ -78,14 +97,12 @@ export default function CourseInfoEdit() {
       setCourseTitle(res.data.title || "");
       setSelectedGroups((res.data.accessGroups || []).map((g) => g._id));
 
-      // Save original data for comparison
       setOriginalCourse({
         title: res.data.title || "",
         accessGroups: (res.data.accessGroups || []).map((g) => g._id),
         modules: res.data.modules || [],
       });
       setHasChanges(false);
-
       return res.data;
     } catch (err) {
       console.error("Error fetching course:", err);
@@ -101,28 +118,42 @@ export default function CourseInfoEdit() {
     }
   };
 
-  // --- Save Course ---
+  // ---------- uploader helper (used by Save Course for draft files) ----------
+  async function uploadToServer(file) {
+    if (!file) return null;
+    const fd = new FormData();
+    fd.append("file", file); // must be "file" to match backend
+    const res = await fetch(`${API_BASE}/api/media/upload`, {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.message || "Upload failed");
+    }
+    const data = await res.json();
+    // expecting: { ok:true, file:{ fileName, fileUrl, mime, size, title, uploadedAt, kind? } }
+    return data.file || null;
+  }
+
+  // ---------- SAVE COURSE persists everything (including files) ----------
   const handleSaveCourse = async () => {
     try {
-      // 1) Delete persisted modules that were queued
+      // 0) Delete queued lessons (persisted only)
+      for (const lessonId of pendingDeleteLessons) {
+        const idStr = String(lessonId || "");
+        const isObjectId = /^[a-f0-9]{24}$/i.test(idStr);
+        if (isObjectId) {
+          await axios.delete(`${API_BASE}/api/course/lessons/${lessonId}`);
+        }
+      }
+
+      // 1) Delete queued modules (persisted only)
       for (const moduleId of pendingDeleteModules) {
         await axios.delete(`${API_BASE}/api/course/modules/${moduleId}`);
       }
 
-      // Apply inline edits (module + lesson)
-      let draftsEffective = draftModules;
-
-      // 2) Apply inline edits locally
-      // --- Modules ---
-      const updatedDraftModules = draftModules.map((m) => ({
-        ...m,
-        title: modulesInEdit[m._id]?.trim() || m.title,
-        lessons: (m.lessons || []).map((l) => ({
-          ...l,
-          title: lessonsInEdit[l._id]?.trim() || l.title,
-        })),
-      }));
-
+      // 2) Apply inline edits to persisted modules/lessons (title only)
       const updatedCourseModules = (course?.modules || []).map((m) => ({
         ...m,
         title: modulesInEdit[m._id]?.trim() || m.title,
@@ -131,50 +162,29 @@ export default function CourseInfoEdit() {
           title: lessonsInEdit[l._id]?.trim() || l.title,
         })),
       }));
-
-      const updatedDraftLessonsByModule = { ...draftLessonsByModule };
-      updatedDraftModules.forEach((m) => {
-        if (updatedDraftLessonsByModule[m._id]) {
-          updatedDraftLessonsByModule[m._id] = updatedDraftLessonsByModule[
-            m._id
-          ].map((l) => ({
-            ...l,
-            title: lessonsInEdit[l._id]?.trim() || l.title,
-          }));
-        }
-      });
-
-      // 3) Persist updates for persisted modules
       for (const m of updatedCourseModules) {
         await axios.put(`${API_BASE}/api/course/module/${m._id}`, {
           title: m.title,
         });
-
-        // Persist lessons (skip drafts / non-ObjectId ids)
         for (const l of m.lessons) {
           const idStr = String(l._id || "");
-          const isObjectId = /^[a-f0-9]{24}$/i.test(idStr);
-          if (l.isDraft || !isObjectId) continue;
-
+          if (!/^[a-f0-9]{24}$/i.test(idStr)) continue; // drafts skipped
           await axios.put(`${API_BASE}/api/course/lessons/${l._id}`, {
             title: l.title,
           });
         }
       }
 
-      // 4) Update course metadata
+      // 3) Update course metadata (title + access groups)
       try {
         await axios.put(`${API_BASE}/api/course/${id}`, {
           title: courseTitle,
           accessGroups: selectedGroups,
         });
       } catch (e) {
-        // If server says duplicate/invalid, revert the title immediately
         if (e?.response?.status === 400) {
           const revertTitle =
             originalCourse?.title ?? originalCourseTitle ?? course?.title ?? "";
-
-          // Revert title in both display state and course object
           setCourseTitle(revertTitle);
           setCourse((prev) => (prev ? { ...prev, title: revertTitle } : prev));
           setCourseTitleInEdit(false);
@@ -183,88 +193,85 @@ export default function CourseInfoEdit() {
         throw e;
       }
 
-      // 5) Persist draft modules and their lessons
-      for (const d of draftsEffective || draftModules) {
+      // Helper: upload file if present and return meta (or null)
+      const uploadIfAny = async (maybeFile) => {
+        if (!maybeFile) return null;
+        return await uploadToServer(maybeFile); // returns { fileName, fileUrl, mime, size, ... }
+      };
+
+      // 4) Persist draft modules (create), then persist their lessons WITH FILES
+      for (const d of draftModules) {
+        // Create the module first
         await axios.post(`${API_BASE}/api/course/${id}/modules`, {
           title: d.title,
         });
-        // Fetch to get new module id
-        const { data: latest } = await axios.get(
-          `${API_BASE}/api/course/${id}`
-        );
+
+        // refetch to get created module id
+        const latest = await (await axios.get(`${API_BASE}/api/course/${id}`)).data;
         const created = (latest?.modules || []).find(
-          (m) =>
-            String(m.title).trim().toLowerCase() ===
-            d.title.trim().toLowerCase()
+          (m) => m.title.trim().toLowerCase() === d.title.trim().toLowerCase()
         );
-        if (created) {
-          // Merge all lessons (from module popup + AddLesson)
-          const allDraftLessons = [
-            ...(d.lessons || []),
-            ...(draftLessonsByModule[d._id] || []),
-          ];
+        if (!created) continue;
 
-          // Deduplicate by title (trimmed + lowercase)
-          const uniqueLessons = allDraftLessons.filter(
-            (l, idx, arr) =>
-              l.title?.trim() &&
-              arr.findIndex(
-                (x) =>
-                  x.title.trim().toLowerCase() === l.title.trim().toLowerCase()
-              ) === idx
+        // Combine lessons from module popup + draftLessonsByModule
+        const allDraftLessons = [
+          ...(d.lessons || []), // ⬅ includes first lesson from AddModule (now captured)
+          ...(draftLessonsByModule[d._id] || []),
+        ];
+
+        // Deduplicate by title
+        const seen = new Set();
+        const uniqueLessons = [];
+        for (const l of allDraftLessons) {
+          const key = String(l.title || "").trim().toLowerCase();
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          uniqueLessons.push(l);
+        }
+
+        for (const l of uniqueLessons) {
+          const fileMeta = await uploadIfAny(l.file);
+          await axios.post(
+            `${API_BASE}/api/course/modules/${created._id}/lessons`,
+            fileMeta ? { title: l.title.trim(), file: fileMeta } : { title: l.title.trim() }
           );
-
-          // Persist each unique lesson once
-          for (const l of uniqueLessons) {
-            await axios.post(
-              `${API_BASE}/api/course/modules/${created._id}/lessons`,
-              { title: l.title.trim() }
-            );
-          }
         }
       }
 
-      // Persist draft lessons for existing (persisted) modules
+      // 5) Persist draft lessons for existing (persisted) modules — WITH FILES
       for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
-        const belongsToDraftModule = (draftsEffective || draftModules).some(
-          (m) => m._id === modId
-        );
+        const belongsToDraftModule = draftModules.some((m) => m._id === modId);
         if (belongsToDraftModule) continue; // handled above
         for (const l of drafts) {
-          if (l.title?.trim()) {
-            await axios.post(
-              `${API_BASE}/api/course/modules/${modId}/lessons`,
-              {
-                title: l.title.trim(),
-              }
-            );
-          }
+          const title = l.title?.trim();
+          if (!title) continue;
+          const fileMeta = await uploadIfAny(l.file);
+          await axios.post(
+            `${API_BASE}/api/course/modules/${modId}/lessons`,
+            fileMeta ? { title, file: fileMeta } : { title }
+          );
         }
       }
 
-      // 6) Refresh course & clear edit states
+      // 6) Refresh & clear draft/edit state
       const latestCourse = await fetchCourse();
-
       setDraftModules([]);
       setDraftLessonsByModule({});
       setModulesInEdit({});
       setLessonsInEdit({});
       setPendingDeleteModules([]);
+      setPendingDeleteLessons([]);
       lessonEditOriginalTitleRef.current = {};
-
       if (selectedModule?._id) {
         const refreshed = latestCourse.modules.find(
           (m) => m._id === selectedModule._id
         );
         setSelectedModule(refreshed || null);
       }
-
-      // Reset changes tracking
       setHasChanges(false);
-
       setSuccessMsg({ show: true, text: "Course saved successfully!" });
     } catch (err) {
-      console.error("Error saving course:", err?.response?.data || err);
+      console.error("Save failed:", err?.response?.data || err);
       setErrorMsg({
         show: true,
         text: err?.response?.data?.message || "Failed to save course",
@@ -289,9 +296,8 @@ export default function CourseInfoEdit() {
     }
   };
 
-  // --- Module interactions ---
+  // ---------- Module interactions ----------
   const handleModuleClick = (module) => {
-    // Merge in inline edits for this module
     const editedModule = {
       ...module,
       title: modulesInEdit[module._id] ?? module.title,
@@ -300,75 +306,71 @@ export default function CourseInfoEdit() {
         title: lessonsInEdit[l._id] ?? l.title,
       })),
     };
+
+    // revoke any previous local URL to avoid leaks
+    if (selectedLessonForUpload?.lesson?._localUrl) {
+      try {
+        URL.revokeObjectURL(selectedLessonForUpload.lesson._localUrl);
+      } catch {}
+    }
+
     setSelectedModule(editedModule);
+    setSelectedLessonForUpload(null);
   };
 
   const handleAddModule = () => setShowAddModule(true);
 
-  // Commit module title (inline edit) locally
   const commitModuleTitle = (moduleId, isDraft) => {
     const newTitle = (modulesInEdit[moduleId] || "").trim();
     if (!newTitle) {
       cancelModuleEdit(moduleId, isDraft);
-      return;
-    }
-
-    // DUPLICATE CHECK for both persisted + draft modules (client-side)
-    const norm = newTitle.toLowerCase();
-    const allModulesForCheck = [
-      ...(course?.modules || []).filter(
-        (m) => !pendingDeleteModules.includes(m._id)
-      ),
-      ...draftModules,
-    ];
-    const conflict = allModulesForCheck.find(
-      (m) =>
-        String(m._id) !== String(moduleId) &&
-        String(m.title || "")
-          .trim()
-          .toLowerCase() === norm
-    );
-    if (conflict) {
-      setErrorMsg({
-        show: true,
-        text: `A module with "${conflict.title}" already exists in this course.`,
-      });
-      // Revert to previous title
-      cancelModuleEdit(moduleId, isDraft);
-      return;
-    }
-
-    if (isDraft) {
-      setDraftModules((prev) =>
-        prev.map((m) => (m._id === moduleId ? { ...m, title: newTitle } : m))
-      );
     } else {
-      // Persisted module – just update locally
-      setCourse((prev) => ({
-        ...prev,
-        modules: (prev.modules || []).map((m) =>
-          m._id === moduleId ? { ...m, title: newTitle } : m
-        ),
-      }));
+      // client-side duplicate check across persisted + draft (excluding queued deletes)
+      const norm = newTitle.toLowerCase();
+      const allModulesForCheck = [
+        ...(course?.modules || []).filter((m) => !pendingDeleteModules.includes(m._id)),
+        ...draftModules,
+      ];
+      const conflict = allModulesForCheck.find(
+        (m) =>
+          String(m._id) !== String(moduleId) &&
+          String(m.title || "").trim().toLowerCase() === norm
+      );
+      if (conflict) {
+        setErrorMsg({
+          show: true,
+          text: `A module with "${conflict.title}" already exists in this course.`,
+        });
+        cancelModuleEdit(moduleId, isDraft);
+      } else {
+        if (isDraft) {
+          setDraftModules((prev) =>
+            prev.map((m) => (m._id === moduleId ? { ...m, title: newTitle } : m))
+          );
+        } else {
+          setCourse((prev) => ({
+            ...prev,
+            modules: (prev.modules || []).map((m) =>
+              m._id === moduleId ? { ...m, title: newTitle } : m
+            ),
+          }));
+        }
+        setModulesInEdit((prev) => {
+          const next = { ...prev };
+          delete next[moduleId];
+          return next;
+        });
+      }
     }
-
-    // Remove from edit state
-    setModulesInEdit((prev) => {
-      const next = { ...prev };
-      delete next[moduleId];
-      return next;
-    });
   };
 
   const cancelModuleEdit = (moduleId, isDraft) => {
     const original = editOriginalTitleRef.current[moduleId];
-
     if (isDraft) {
       setDraftModules((prev) =>
         prev.map((m) => (m._id === moduleId ? { ...m, title: original } : m))
       );
     } else {
-      // Also restore in the course state for persisted modules
       setCourse((prev) => ({
         ...prev,
         modules: (prev.modules || []).map((m) =>
@@ -376,18 +378,15 @@ export default function CourseInfoEdit() {
         ),
       }));
     }
-
     setModulesInEdit((prev) => {
       const next = { ...prev };
       delete next[moduleId];
       return next;
     });
-
-    // Clean up the ref
     delete editOriginalTitleRef.current[moduleId];
   };
 
-  // --- Lesson interactions ---
+  // ---------- Lesson interactions ----------
   const handleAddLesson = () => {
     if (!selectedModule) return;
     setShowAddLesson(true);
@@ -395,16 +394,11 @@ export default function CourseInfoEdit() {
 
   const handleLessonEditClick = (e, lesson) => {
     e.stopPropagation();
-    setLessonsInEdit((prev) => ({
-      ...prev,
-      [lesson._id]: lesson.title,
-    }));
+    setLessonsInEdit((prev) => ({ ...prev, [lesson._id]: lesson.title }));
     lessonEditOriginalTitleRef.current = {
       ...lessonEditOriginalTitleRef.current,
       [lesson._id]: lesson.title,
     };
-
-    // Focus and set cursor to end of text
     setTimeout(() => {
       const inputs = document.querySelectorAll(
         ".course-title-input-cie:not([readonly])"
@@ -422,36 +416,32 @@ export default function CourseInfoEdit() {
     }, 0);
   };
 
-  // Commit edit (persisted or draft)
   const commitLessonTitle = (lessonId, isDraft) => {
     const newTitle = (lessonsInEdit[lessonId] || "").trim();
     if (!newTitle) {
       cancelLessonEdit(lessonId, isDraft);
       return;
     }
-
-    // DUPLICATE CHECK within current module (client-side) for both persisted + draft
+    // duplicate check within current module (draft + persisted, excluding queued deletes)
     const norm = newTitle.toLowerCase();
-    const inModule = selectedModule?.lessons || [];
+    const inModule = (selectedModule?.lessons || []).filter(
+      (l) => !pendingDeleteLessons.includes(String(l._id))
+    );
     const conflict = inModule.find(
       (l) =>
         String(l._id) !== String(lessonId) &&
-        String(l.title || "")
-          .trim()
-          .toLowerCase() === norm
+        String(l.title || "").trim().toLowerCase() === norm
     );
     if (conflict) {
       setErrorMsg({
         show: true,
         text: `A lesson with "${conflict.title}" already exists in this module.`,
       });
-      // Revert to previous lesson title
       cancelLessonEdit(lessonId, isDraft);
       return;
     }
 
     if (isDraft) {
-      // Update draft modules & draft lessons map
       setDraftModules((prev) =>
         prev.map((m) => ({
           ...m,
@@ -460,7 +450,6 @@ export default function CourseInfoEdit() {
           ),
         }))
       );
-
       setDraftLessonsByModule((prev) => {
         const next = { ...prev };
         for (const k of Object.keys(next)) {
@@ -471,7 +460,6 @@ export default function CourseInfoEdit() {
         return next;
       });
     } else {
-      // Persisted lesson – just update locally
       setCourse((prevCourse) => ({
         ...prevCourse,
         modules: (prevCourse.modules || []).map((m) => ({
@@ -483,7 +471,6 @@ export default function CourseInfoEdit() {
       }));
     }
 
-    // Update selectedModule locally
     setSelectedModule((prev) =>
       prev
         ? {
@@ -494,8 +481,6 @@ export default function CourseInfoEdit() {
           }
         : prev
     );
-
-    // Remove from edit state
     setLessonsInEdit((prev) => {
       const next = { ...prev };
       delete next[lessonId];
@@ -513,7 +498,6 @@ export default function CourseInfoEdit() {
       });
       return;
     }
-
     if (isDraft) {
       setDraftModules((prev) =>
         prev.map((m) => ({
@@ -523,7 +507,6 @@ export default function CourseInfoEdit() {
           ),
         }))
       );
-
       setDraftLessonsByModule((prev) => {
         const next = { ...prev };
         for (const k of Object.keys(next)) {
@@ -534,7 +517,6 @@ export default function CourseInfoEdit() {
         return next;
       });
     }
-
     setSelectedModule((prev) =>
       prev
         ? {
@@ -545,7 +527,6 @@ export default function CourseInfoEdit() {
           }
         : prev
     );
-
     setLessonsInEdit((prev) => {
       const next = { ...prev };
       delete next[lessonId];
@@ -554,12 +535,20 @@ export default function CourseInfoEdit() {
   };
 
   const handleCancelInline = () => {
+    // revoke temp preview if any
+    if (selectedLessonForUpload?.lesson?._localUrl) {
+      try {
+        URL.revokeObjectURL(selectedLessonForUpload.lesson._localUrl);
+      } catch {}
+    }
     setSelectedModule(null);
     setShowCourseTitleDelete(false);
     setCourseTitleInEdit(false);
+    setSelectedLessonForUpload(null);
+    setPptPages([]);
   };
 
-  // Course title editing functions
+  // ---------- Course title editing ----------
   const [showCourseTitleDelete, setShowCourseTitleDelete] = useState(false);
 
   const handleCourseTitleEditClick = (e) => {
@@ -567,8 +556,6 @@ export default function CourseInfoEdit() {
     setCourseTitleInEdit(true);
     setOriginalCourseTitle(courseTitle);
     setShowCourseTitleDelete(false);
-
-    // Focus and set cursor to end of text
     setTimeout(() => {
       const input = document.querySelector(
         ".course-title-input-cie:not([readonly])"
@@ -581,9 +568,7 @@ export default function CourseInfoEdit() {
   };
 
   const handleCourseTitleAreaClick = () => {
-    if (!courseTitleInEdit) {
-      setShowCourseTitleDelete(true);
-    }
+    if (!courseTitleInEdit) setShowCourseTitleDelete(true);
   };
 
   const commitCourseTitleEdit = () => {
@@ -602,32 +587,26 @@ export default function CourseInfoEdit() {
     setShowCourseTitleDelete(false);
   };
 
-  // Function to check for changes
+  // ---------- change detector ----------
   const checkForChanges = () => {
     if (!originalCourse) return false;
 
-    // Check course title changes
     const titleChanged = courseTitle !== originalCourse.title;
-
-    // Check access groups changes
     const currentGroups = [...selectedGroups].sort();
     const originalGroups = [...originalCourse.accessGroups].sort();
     const groupsChanged =
       JSON.stringify(currentGroups) !== JSON.stringify(originalGroups);
 
-    // Check for any inline edits
     const hasInlineEdits =
       Object.keys(modulesInEdit).length > 0 ||
       Object.keys(lessonsInEdit).length > 0;
 
-    // Check for draft modules or lessons
     const hasDrafts =
       draftModules.length > 0 || Object.keys(draftLessonsByModule).length > 0;
 
-    // Check for pending deletes
-    const hasPendingDeletes = pendingDeleteModules.length > 0;
+    const hasPendingModuleDeletes = pendingDeleteModules.length > 0;
+    const hasPendingLessonDeletes = pendingDeleteLessons.length > 0;
 
-    // Check if current modules have different titles than original
     const currentModules = course?.modules || [];
     const originalModules = originalCourse.modules || [];
 
@@ -644,10 +623,9 @@ export default function CourseInfoEdit() {
         }
       }
     } else {
-      moduleTitlesChanged = true; // Different number of modules
+      moduleTitlesChanged = true;
     }
 
-    // Check if current lessons have different titles than original
     let lessonTitlesChanged = false;
     for (const currentModule of currentModules) {
       const originalModule = originalModules.find(
@@ -656,12 +634,10 @@ export default function CourseInfoEdit() {
       if (originalModule) {
         const currentLessons = currentModule.lessons || [];
         const originalLessons = originalModule.lessons || [];
-
         if (currentLessons.length !== originalLessons.length) {
           lessonTitlesChanged = true;
           break;
         }
-
         for (const currentLesson of currentLessons) {
           const originalLesson = originalLessons.find(
             (l) => l._id === currentLesson._id
@@ -680,22 +656,22 @@ export default function CourseInfoEdit() {
       groupsChanged ||
       hasInlineEdits ||
       hasDrafts ||
-      hasPendingDeletes ||
+      hasPendingModuleDeletes ||
+      hasPendingLessonDeletes ||
       moduleTitlesChanged ||
       lessonTitlesChanged
     );
   };
-  const NoSingleValue = (props) => {
-    return (
-      <components.Placeholder {...props}>
-        {props.selectProps.placeholder}
-      </components.Placeholder>
-    );
-  };
 
-  // Update hasChanges whenever relevant data changes
-  React.useEffect(() => {
+  const NoSingleValue = (props) => (
+    <components.Placeholder {...props}>
+      {props.selectProps.placeholder}
+    </components.Placeholder>
+  );
+
+  useEffect(() => {
     setHasChanges(checkForChanges());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     courseTitle,
     selectedGroups,
@@ -704,12 +680,13 @@ export default function CourseInfoEdit() {
     draftModules,
     draftLessonsByModule,
     pendingDeleteModules,
+    pendingDeleteLessons,
     originalCourse,
     course,
   ]);
 
-  // Add beforeunload event listener to warn about unsaved changes
-  React.useEffect(() => {
+  // beforeunload guard
+  useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (hasChanges) {
         e.preventDefault();
@@ -717,63 +694,38 @@ export default function CourseInfoEdit() {
         return "";
       }
     };
-
     window.addEventListener("beforeunload", handleBeforeUnload);
-
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasChanges]);
 
-  // Handle navigation interception
+  // nav interception
   const navigationConfirmedRef = useRef(false);
   const isNavigatingRef = useRef(false);
-
-  React.useEffect(() => {
-    // Intercept all navigation attempts
+  useEffect(() => {
     const originalPushState = window.history.pushState;
     const originalReplaceState = window.history.replaceState;
 
-    const interceptNavigation = (originalMethod, methodName) => {
+    const interceptNavigation = (originalMethod) => {
       return function (...args) {
-        if (
-          hasChanges &&
-          !navigationConfirmedRef.current &&
-          !isNavigatingRef.current
-        ) {
+        if (hasChanges && !navigationConfirmedRef.current && !isNavigatingRef.current) {
           isNavigatingRef.current = true;
           setShowExitConfirm(true);
           return;
         }
-
         navigationConfirmedRef.current = false;
         isNavigatingRef.current = false;
         return originalMethod.apply(this, args);
       };
     };
 
-    window.history.pushState = interceptNavigation(
-      originalPushState,
-      "pushState"
-    );
-    window.history.replaceState = interceptNavigation(
-      originalReplaceState,
-      "replaceState"
-    );
+    window.history.pushState = interceptNavigation(originalPushState);
+    window.history.replaceState = interceptNavigation(originalReplaceState);
 
-    // Also handle popstate for browser back/forward buttons
-    const handlePopState = (event) => {
-      if (
-        hasChanges &&
-        !navigationConfirmedRef.current &&
-        !isNavigatingRef.current
-      ) {
+    const handlePopState = () => {
+      if (hasChanges && !navigationConfirmedRef.current && !isNavigatingRef.current) {
         isNavigatingRef.current = true;
-
-        // Prevent the navigation by pushing the state back
         const currentState = { ...window.history.state, courseEdit: true };
         window.history.pushState(currentState, "", window.location.href);
-
         setShowExitConfirm(true);
       } else {
         navigationConfirmedRef.current = false;
@@ -782,9 +734,7 @@ export default function CourseInfoEdit() {
     };
 
     window.addEventListener("popstate", handlePopState);
-
     return () => {
-      // Restore original methods
       window.history.pushState = originalPushState;
       window.history.replaceState = originalReplaceState;
       window.removeEventListener("popstate", handlePopState);
@@ -794,15 +744,181 @@ export default function CourseInfoEdit() {
   // Persisted first, drafts at the end
   const allModules = [...(course?.modules || []), ...draftModules];
 
+  // ---------- Initialise/clear PPT pages safely (NO setState in render) ----------
+  useEffect(() => {
+    const l = selectedLessonForUpload?.lesson;
+    if (!l) {
+      setPptPages([]);
+      return;
+    }
+    const kind = (l?.media?.kind || l?._localKind || "").toLowerCase();
+    if ((kind === "ppt" || kind === "pptx") && Array.isArray(l?.media?.pages)) {
+      setPptPages(
+        l.media.pages.map((p, i) => ({
+          id: p.id || `slide-${i + 1}`,
+          title: p.title ?? `Slide ${i + 1}`,
+          visible: p.visible !== false,
+        }))
+      );
+    } else {
+      setPptPages([]);
+    }
+  }, [selectedLessonForUpload]);
+
+  // ---------- Inline Media Renderer with local (unsaved) preview support ----------
+  const renderLessonMedia = (lesson) => {
+    // if we have a local temp url (draft file before save), use that first
+    if (!lesson?.media?.objectKey && lesson?._localUrl) {
+      const k = (lesson?._localKind || "").toLowerCase();
+      if (k === "pdf") {
+        return (
+          <div className="media-pdf-wrap">
+            <iframe
+              title={`${lesson.title} PDF (unsaved)`}
+              src={lesson._localUrl}
+              style={{ width: "100%", height: "70vh", border: "none" }}
+            />
+          </div>
+        );
+      }
+      if (k === "mp4") {
+        return (
+          <div className="media-video-wrap">
+            <video
+              style={{ width: "100%", maxHeight: "70vh" }}
+              src={lesson._localUrl}
+              controls
+              preload="metadata"
+            />
+          </div>
+        );
+      }
+      if (k === "ppt" || k === "pptx") {
+        return (
+          <div className="media-placeholder" style={{ padding: 12 }}>
+            <em>Slides selected (unsaved). Download to view:</em>
+            <div style={{ marginTop: 8 }}>
+              <a className="btn" href={lesson._localUrl} download>
+                Download
+              </a>
+            </div>
+          </div>
+        );
+      }
+    }
+
+    // Otherwise, fall back to server stream
+    const src = `${API_BASE}/api/media/lesson/${lesson._id}/stream`;
+    const kind = lesson?.media?.kind; // "pdf" | "mp4" | "ppt" | "pptx" | undefined
+
+    if (!lesson.media?.objectKey) {
+      return (
+        <div className="media-placeholder">
+          <em>No media uploaded for this lesson.</em>
+        </div>
+      );
+    }
+
+    if (kind === "pdf") {
+      return (
+        <div className="media-pdf-wrap">
+          <iframe
+            title={`${lesson.title} PDF`}
+            src={src}
+            style={{ width: "100%", height: "70vh", border: "none" }}
+          />
+        </div>
+      );
+    }
+
+    if (kind === "mp4") {
+      return (
+        <div className="media-video-wrap">
+          <video
+            style={{ width: "100%", maxHeight: "70vh" }}
+            src={src}
+            controls
+            preload="metadata"
+          />
+        </div>
+      );
+    }
+
+    if (kind === "ppt" || kind === "pptx") {
+      const updateTitle = (pid, val) =>
+        setPptPages((prev) => prev.map((p) => (p.id === pid ? { ...p, title: val } : p)));
+      const toggleVisible = (pid) =>
+        setPptPages((prev) =>
+          prev.map((p) => (p.id === pid ? { ...p, visible: !p.visible } : p))
+        );
+      const handleSavePages = async () => {
+        setSuccessMsg({ show: true, text: "Slides updated (local demo only)" });
+      };
+
+      return (
+        <div className="ppt-editor-wrap">
+          <div className="ppt-editor-header">
+            <h4 style={{ margin: 0 }}>Slides</h4>
+            <button className="btn" onClick={handleSavePages}>
+              Save (Demo)
+            </button>
+          </div>
+
+          <div className="ppt-slides-list">
+            {(pptPages || []).map((pg, idx) => (
+              <div key={pg.id} className="ppt-slide-row">
+                <div className="ppt-slide-index">{idx + 1}</div>
+                <input
+                  className="ppt-slide-title"
+                  value={pg.title}
+                  onChange={(e) => updateTitle(pg.id, e.target.value)}
+                  placeholder={`Slide ${idx + 1}`}
+                />
+                <label className="ppt-slide-visible">
+                  <input
+                    type="checkbox"
+                    checked={pg.visible}
+                    onChange={() => toggleVisible(pg.id)}
+                  />
+                  Visible
+                </label>
+              </div>
+            ))}
+            {(pptPages || []).length === 0 && (
+              <div className="media-placeholder">
+                <em>No slides indexed for this PPT yet.</em>
+              </div>
+            )}
+          </div>
+
+          <div className="ppt-note">
+            <small>
+              PPT/PPTX cannot be previewed inline without a converter. (UI only for now)
+            </small>
+            <div style={{ marginTop: 8 }}>
+              <a className="btn" href={src} download>
+                Download PPT
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="media-unknown">
+        <em>Unsupported media type: {lesson.media?.mime || "unknown"}</em>
+      </div>
+    );
+  };
+
   if (!course) return <div>Loading course...</div>;
 
   return (
     <div
       className="dashboard-fsl"
       onClick={() => {
-        if (!courseTitleInEdit) {
-          setShowCourseTitleDelete(false);
-        }
+        if (!courseTitleInEdit) setShowCourseTitleDelete(false);
       }}
     >
       <div className="dashboard-header">
@@ -810,11 +926,7 @@ export default function CourseInfoEdit() {
           <button className="back-button" onClick={handleBackClick}>
             <IconBack />
           </button>
-
-          <h3
-            className="page-heading"
-            style={{ marginTop: "42px", marginBottom: "3px" }}
-          >
+          <h3 className="page-heading-fsl" style={{ marginTop: "38px", marginBottom: "3px" }}>
             Flight School Library
           </h3>
         </div>
@@ -832,7 +944,7 @@ export default function CourseInfoEdit() {
           onClose={() => setErrorMsg({ show: false, text: "" })}
         />
 
-        {/* Exit without Saving Confirmation */}
+        {/* Exit without Saving */}
         {showExitConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -859,8 +971,6 @@ export default function CourseInfoEdit() {
                     setShowExitConfirm(false);
                     navigationConfirmedRef.current = true;
                     isNavigatingRef.current = false;
-
-                    // Always navigate to media page for back button
                     navigate("/media");
                   }}
                 >
@@ -871,7 +981,7 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
-        {/* Confirm Course Deletion */}
+        {/* Confirm Module Deletion */}
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -886,10 +996,7 @@ export default function CourseInfoEdit() {
                 <strong>{selectedModule?.title}</strong> and all its lessons?
               </p>
               <div className="confirm-buttons">
-                <button
-                  className="btn cancel-btn"
-                  onClick={() => setShowDeleteModuleConfirm(false)}
-                >
+                <button className="btn cancel-btn" onClick={() => setShowDeleteModuleConfirm(false)}>
                   Cancel
                 </button>
                 <button
@@ -897,24 +1004,17 @@ export default function CourseInfoEdit() {
                   onClick={() => {
                     if (!selectedModule) return;
                     if (selectedModule.isDraft) {
-                      setDraftModules((prev) =>
-                        prev.filter((m) => m._id !== selectedModule._id)
-                      );
+                      setDraftModules((prev) => prev.filter((m) => m._id !== selectedModule._id));
                       setDraftLessonsByModule((prev) => {
                         const next = { ...prev };
                         delete next[selectedModule._id];
                         return next;
                       });
                     } else {
-                      setPendingDeleteModules((prev) => [
-                        ...prev,
-                        selectedModule._id,
-                      ]);
+                      setPendingDeleteModules((prev) => [...prev, selectedModule._id]);
                       setCourse((prev) => ({
                         ...prev,
-                        modules: prev.modules.filter(
-                          (m) => m._id !== selectedModule._id
-                        ),
+                        modules: prev.modules.filter((m) => m._id !== selectedModule._id),
                       }));
                       setDraftLessonsByModule((prev) => {
                         const next = { ...prev };
@@ -933,6 +1033,79 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
+        {/* Confirm Lesson Deletion */}
+        {showDeleteLessonConfirm && (
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden>
+                  <span className="material-symbols-outlined">warning</span>
+                </span>
+                Confirm Lesson Deletion?
+              </h3>
+              <p>
+                Are you sure you want to delete lesson{" "}
+                <strong>{selectedLessonForDeletion?.lesson?.title}</strong> from this module?
+              </p>
+              <div className="confirm-buttons">
+                <button className="btn cancel-btn" onClick={() => setShowDeleteLessonConfirm(false)}>
+                  Cancel
+                </button>
+                <button
+                  className="btn confirm-btn"
+                  onClick={() => {
+                    const target = selectedLessonForDeletion;
+                    if (!target) return;
+                    const { lesson, moduleId } = target;
+
+                    const idStr = String(lesson._id || "");
+                    const isObjectId = /^[a-f0-9]{24}$/i.test(idStr);
+
+                    if (lesson.isDraft || !isObjectId) {
+                      // remove from drafts
+                      setDraftModules((prev) =>
+                        prev.map((m) =>
+                          m._id === moduleId
+                            ? { ...m, lessons: (m.lessons || []).filter((l) => l._id !== lesson._id) }
+                            : m
+                        )
+                      );
+                      setDraftLessonsByModule((prev) => {
+                        const next = { ...prev };
+                        if (next[moduleId]) next[moduleId] = next[moduleId].filter((l) => l._id !== lesson._id);
+                        return next;
+                      });
+                    } else {
+                      // queue persisted lesson removal
+                      setPendingDeleteLessons((prev) => [...prev, String(lesson._id)]);
+                      setCourse((prevCourse) => ({
+                        ...prevCourse,
+                        modules: (prevCourse.modules || []).map((m) =>
+                          m._id === moduleId
+                            ? { ...m, lessons: (m.lessons || []).filter((l) => String(l._id) !== String(lesson._id)) }
+                            : m
+                        ),
+                      }));
+                    }
+
+                    setSelectedModule((prev) =>
+                      prev
+                        ? { ...prev, lessons: (prev.lessons || []).filter((l) => String(l._id) !== String(lesson._id)) }
+                        : prev
+                    );
+
+                    setSelectedLessonForUpload(null);
+                    setSelectedLessonForDeletion(null);
+                    setShowDeleteLessonConfirm(false);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Course Title */}
         <div className="course-title-section-cie">
           <div className="course-title-header-cie">
@@ -940,21 +1113,16 @@ export default function CourseInfoEdit() {
             <div>
               <button
                 onClick={handleSaveCourse}
-                className={`save-course-btn-cie ${
-                  !hasChanges ? "disabled" : ""
-                }`}
+                className={`save-course-btn-cie ${!hasChanges ? "disabled" : ""}`}
                 disabled={!hasChanges}
               >
                 Save Course
               </button>
             </div>
           </div>
-          <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+          <div style={{ display: "flex, gap: 15px, alignItems: 'center'" }}>
             <div className="title-input-container-cie">
-              <div
-                className="input-with-edit-cie"
-                onClick={handleCourseTitleAreaClick}
-              >
+              <div className="input-with-edit-cie" onClick={handleCourseTitleAreaClick}>
                 {courseTitleInEdit ? (
                   <>
                     <input
@@ -983,9 +1151,7 @@ export default function CourseInfoEdit() {
                         e.stopPropagation();
                         cancelCourseTitleEdit();
                       }}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                      }}
+                      onMouseDown={(e) => e.preventDefault()}
                     >
                       <span className="material-symbols-outlined">close</span>
                     </button>
@@ -1003,10 +1169,7 @@ export default function CourseInfoEdit() {
                         setShowCourseTitleDelete(true);
                       }}
                     />
-                    <button
-                      className="edit-btn-cie"
-                      onClick={handleCourseTitleEditClick}
-                    >
+                    <button className="edit-btn-cie" onClick={handleCourseTitleEditClick}>
                       <span className="material-symbols-outlined">edit</span>
                     </button>
                   </>
@@ -1015,13 +1178,9 @@ export default function CourseInfoEdit() {
             </div>
             {showCourseTitleDelete && !courseTitleInEdit && (
               <>
-                <button
-                  onClick={() => setShowDeleteCourseConfirm(true)}
-                  className="delete-course-btn-cie"
-                >
+                <button onClick={() => setShowDeleteCourseConfirm(true)} className="delete-course-btn-cie">
                   Delete Course
                 </button>
-
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1035,6 +1194,7 @@ export default function CourseInfoEdit() {
             )}
           </div>
         </div>
+
         {showDeleteCourseConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -1045,15 +1205,11 @@ export default function CourseInfoEdit() {
                 Confirm Course Deletion?
               </h3>
               <p>
-                Are you sure you want to delete course{" "}
-                <strong>{course?.title}</strong> and all its modules and
-                lessons?
+                Are you sure you want to delete course <strong>{course?.title}</strong> and all its
+                modules and lessons?
               </p>
               <div className="confirm-buttons">
-                <button
-                  className="btn cancel-btn"
-                  onClick={() => setShowDeleteCourseConfirm(false)}
-                >
+                <button className="btn cancel-btn" onClick={() => setShowDeleteCourseConfirm(false)}>
                   Cancel
                 </button>
                 <button
@@ -1073,22 +1229,15 @@ export default function CourseInfoEdit() {
         {/* Access Groups */}
         <div className="access-groups-section-cie">
           <h2 className="section-header-cie">Student Access Groups</h2>
-
-          {/* Tags + Search Bar inline */}
           <div className="groups-tags-container-cie">
             {groups
               .filter((g) => selectedGroups.includes(g._id))
               .map((g) => (
-                <div
-                  key={g._id}
-                  className="group-tag-cie selected"
-                  onClick={() => handleGroupClick(g._id)} // deselect
-                >
+                <div key={g._id} className="group-tag-cie selected" onClick={() => handleGroupClick(g._id)}>
                   {g.name}
                 </div>
               ))}
 
-            {/* Search bar placed inline with tags */}
             <div className="group-search-cie">
               <Select
                 options={groups
@@ -1101,13 +1250,7 @@ export default function CourseInfoEdit() {
                 }}
                 placeholder="Search here…"
                 classNamePrefix="custom-select"
-                components={{
-                  SingleValue: (props) => (
-                    <components.Placeholder {...props}>
-                      {props.selectProps.placeholder}
-                    </components.Placeholder>
-                  ),
-                }}
+                components={{ SingleValue: NoSingleValue }}
               />
             </div>
           </div>
@@ -1124,16 +1267,9 @@ export default function CourseInfoEdit() {
 
           {selectedModule ? (
             <div className="module-detail-view-cie">
-              <div
-                style={{ display: "flex", gap: "15px", alignItems: "center" }}
-              >
+              <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
                 <div className="title-input-container-cie">
-                  <input
-                    type="text"
-                    value={selectedModule.title}
-                    readOnly
-                    className="course-title-input-cie"
-                  />
+                  <input type="text" value={selectedModule.title} readOnly className="course-title-input-cie" />
                 </div>
 
                 <>
@@ -1143,10 +1279,7 @@ export default function CourseInfoEdit() {
                   >
                     Delete Module
                   </button>
-                  <button
-                    className="cancel-course-btn-cie"
-                    onClick={handleCancelInline}
-                  >
+                  <button className="cancel-course-btn-cie" onClick={handleCancelInline}>
                     Cancel
                   </button>
                 </>
@@ -1154,10 +1287,93 @@ export default function CourseInfoEdit() {
 
               <div className="lesson-section-cie">
                 <h2 className="section-header-cie">Lessons</h2>
-                <div className="lessons-list-cie">
-                  {selectedModule.lessons?.map((lesson) => (
-                    <div key={lesson._id} className="lesson-item-cie">
-                      <div className="input-with-edit-cie">
+
+                {selectedLessonForUpload ? (
+                  <div className="lesson-detail-view-cie">
+                    <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+                      <div className="title-input-container-cie">
+                        <input
+                          type="text"
+                          value={selectedLessonForUpload.lesson.title}
+                          readOnly
+                          className="course-title-input-cie"
+                        />
+                      </div>
+                      <button
+                        onClick={() => {
+                          setSelectedLessonForDeletion({
+                            lesson: selectedLessonForUpload.lesson,
+                            moduleId: selectedLessonForUpload.moduleId,
+                          });
+                          setShowDeleteLessonConfirm(true);
+                        }}
+                        className="delete-course-btn-cie"
+                      >
+                        Delete Lesson
+                      </button>
+                      <button
+                        className="cancel-course-btn-cie"
+                        onClick={() => {
+                          if (selectedLessonForUpload?.lesson?._localUrl) {
+                            try {
+                              URL.revokeObjectURL(selectedLessonForUpload.lesson._localUrl);
+                            } catch {}
+                          }
+                          setSelectedLessonForUpload(null);
+                          setPptPages([]);
+                        }}
+                      >
+                        Back to Lessons
+                      </button>
+                    </div>
+
+                    <div style={{ marginTop: 16 }}>
+                      {selectedLessonForUpload.lesson?.media?.objectKey || selectedLessonForUpload.lesson?._localUrl ? (
+                        renderLessonMedia(selectedLessonForUpload.lesson)
+                      ) : (
+                        <UploadLessonInText
+                          onUploadImage={() => {
+                            const imageCount =
+                              savedItems.filter((item) => item.type === "image").length + 1;
+                            setSavedItems((prev) => [
+                              ...prev,
+                              { type: "image", content: `Image ${imageCount}`, imageUrl: "" },
+                            ]);
+                          }}
+                          onAddContext={() => setShowTextInput(true)}
+                          showTextInput={showTextInput}
+                          textValue={textInputValue}
+                          onTextChange={setTextInputValue}
+                          savedItems={savedItems}
+                          onDeleteSavedItem={(index) =>
+                            setSavedItems((prev) => prev.filter((_, i) => i !== index))
+                          }
+                          onReorderSavedItems={(dragIndex, dropIndex) => {
+                            setSavedItems((prev) => {
+                              const arr = [...prev];
+                              const item = arr[dragIndex];
+                              arr.splice(dragIndex, 1);
+                              arr.splice(dropIndex, 0, item);
+                              return arr;
+                            });
+                          }}
+                          onTextSave={() => {
+                            setSavedItems((prev) => [...prev, { type: "text", content: textInputValue }]);
+                            setShowTextInput(false);
+                            setTextInputValue("");
+                          }}
+                          onTextCancel={() => {
+                            setShowTextInput(false);
+                            setTextInputValue("");
+                          }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="lessons-list-cie">
+                    {selectedModule.lessons?.map((lesson) => (
+                      <div key={lesson._id} className="lesson-item-cie">
                         <div className="input-with-edit-cie">
                           {lessonsInEdit[lesson._id] !== undefined ? (
                             <>
@@ -1171,23 +1387,15 @@ export default function CourseInfoEdit() {
                                   }))
                                 }
                                 className="course-title-input-cie"
-                                onBlur={() =>
-                                  commitLessonTitle(lesson._id, lesson.isDraft)
-                                }
+                                onBlur={() => commitLessonTitle(lesson._id, lesson.isDraft)}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
-                                    commitLessonTitle(
-                                      lesson._id,
-                                      lesson.isDraft
-                                    );
+                                    commitLessonTitle(lesson._id, lesson.isDraft);
                                   }
                                   if (e.key === "Escape") {
                                     e.preventDefault();
-                                    cancelLessonEdit(
-                                      lesson._id,
-                                      lesson.isDraft
-                                    );
+                                    cancelLessonEdit(lesson._id, lesson.isDraft);
                                   }
                                 }}
                               />
@@ -1197,57 +1405,77 @@ export default function CourseInfoEdit() {
                                   e.stopPropagation();
                                   cancelLessonEdit(lesson._id, lesson.isDraft);
                                 }}
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                }}
+                                onMouseDown={(e) => e.preventDefault()}
                               >
-                                <span className="material-symbols-outlined">
-                                  close
-                                </span>
+                                <span className="material-symbols-outlined">close</span>
                               </button>
                             </>
                           ) : (
                             <>
-                              <div className="lesson-content-cie">
+                              <div
+                                className="lesson-content-cie"
+                                onClick={() => {
+                                  // revoke previous temp URL (if any)
+                                  if (selectedLessonForUpload?.lesson?._localUrl) {
+                                    try {
+                                      URL.revokeObjectURL(selectedLessonForUpload.lesson._localUrl);
+                                    } catch {}
+                                  }
+
+                                  // If this is a draft with a local File, create a temp URL for preview
+                                  let localUrl = null;
+                                  let localKind = null;
+                                  const f = lesson.file;
+                                  if (!lesson?.media?.objectKey && f instanceof File) {
+                                    try {
+                                      localUrl = URL.createObjectURL(f);
+                                    } catch {}
+                                    const name = (f.name || "").toLowerCase();
+                                    if (name.endsWith(".pdf")) localKind = "pdf";
+                                    else if (name.endsWith(".mp4")) localKind = "mp4";
+                                    else if (name.endsWith(".ppt")) localKind = "ppt";
+                                    else if (name.endsWith(".pptx")) localKind = "pptx";
+                                  }
+
+                                  setSelectedLessonForUpload({
+                                    lesson: { ...lesson, _localUrl: localUrl, _localKind: localKind },
+                                    moduleId: selectedModule._id,
+                                  });
+                                }}
+                                style={{ cursor: "pointer" }}
+                              >
                                 <h3 className="lesson-title-cie">
                                   {lesson.title}
                                   {lesson.isDraft && (
-                                    <span className="module-draft-badge">
-                                      Draft
-                                    </span>
+                                    <span className="module-draft-badge">Draft</span>
                                   )}
                                 </h3>
                               </div>
                               <button
                                 className="edit-btn-cie"
-                                onClick={(e) =>
-                                  handleLessonEditClick(e, lesson)
-                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleLessonEditClick(e, lesson);
+                                }}
                               >
-                                <span className="material-symbols-outlined">
-                                  edit
-                                </span>
+                                <span className="material-symbols-outlined">edit</span>
                               </button>
                             </>
                           )}
                         </div>
                       </div>
-                    </div>
-                  ))}
-                  <button
-                    onClick={handleAddLesson}
-                    className="add-lesson-item-btn-cie"
-                  >
-                    Add New Lesson
-                  </button>
-                </div>
+                    ))}
+                    <button onClick={handleAddLesson} className="add-lesson-item-btn-cie">
+                      Add New Lesson
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
             <div className="modules-list-cie">
               {allModules.map((module) => {
                 const isEditing = modulesInEdit[module._id] !== undefined;
-
                 return (
                   <div
                     key={module._id}
@@ -1269,9 +1497,7 @@ export default function CourseInfoEdit() {
                               }))
                             }
                             className="course-title-input-cie"
-                            onBlur={() =>
-                              commitModuleTitle(module._id, module.isDraft)
-                            }
+                            onBlur={() => commitModuleTitle(module._id, module.isDraft)}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") {
                                 e.preventDefault();
@@ -1282,7 +1508,7 @@ export default function CourseInfoEdit() {
                                 cancelModuleEdit(module._id, module.isDraft);
                               }
                             }}
-                            onClick={(e) => e.stopPropagation()} // <-- important
+                            onClick={(e) => e.stopPropagation()}
                           />
                           <button
                             className="cancel-module-btn-cie"
@@ -1290,40 +1516,29 @@ export default function CourseInfoEdit() {
                               e.stopPropagation();
                               cancelModuleEdit(module._id, module.isDraft);
                             }}
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                            }}
+                            onMouseDown={(e) => e.preventDefault()}
                           >
-                            <span className="material-symbols-outlined">
-                              close
-                            </span>
+                            <span className="material-symbols-outlined">close</span>
                           </button>
                         </>
                       ) : (
                         <div className="module-content-cie">
                           <h3 className="module-title-cie">
                             {module.title}
-                            {module.isDraft && (
-                              <span className="module-draft-badge">Draft</span>
-                            )}
+                            {module.isDraft && <span className="module-draft-badge">Draft</span>}
                           </h3>
                           <button
                             className="edit-btn-cie"
                             onClick={(e) => {
-                              e.stopPropagation(); // <-- prevent module click
-
-                              // Save original title before editing
+                              e.stopPropagation();
                               editOriginalTitleRef.current = {
                                 ...editOriginalTitleRef.current,
                                 [module._id]: module.title,
                               };
-
                               setModulesInEdit((prev) => ({
                                 ...prev,
                                 [module._id]: module.title,
                               }));
-
-                              // Focus and set cursor to end of text
                               setTimeout(() => {
                                 const inputs = document.querySelectorAll(
                                   ".course-title-input-cie:not([readonly])"
@@ -1342,9 +1557,7 @@ export default function CourseInfoEdit() {
                             }}
                             disabled={selectedModule?._id === module._id}
                           >
-                            <span className="material-symbols-outlined">
-                              edit
-                            </span>
+                            <span className="material-symbols-outlined">edit</span>
                           </button>
                         </div>
                       )}
@@ -1356,77 +1569,83 @@ export default function CourseInfoEdit() {
           )}
         </div>
 
+        {/* ---------- POPUPS ---------- */}
+
+        {/* Add Module popup — now truly draft until Save, and captures lesson + file */}
         <AddModule
           visible={showAddModule}
-          courseId={id}
-          onClose={() => setShowAddModule(false)}
           existingTitles={[
-            ...draftModules.map((m) => m.title),
             ...(course?.modules || []).map((m) => m.title),
+            ...draftModules.map((m) => m.title),
           ]}
+          onClose={() => setShowAddModule(false)}
           onAddDraft={({ title, lessonTitle, file }) => {
-            const ts = Date.now();
-            const draftId = `draft-${ts}`;
-            const draft = {
-              _id: draftId,
-              isDraft: true,
-              title,
-              lessons: lessonTitle
-                ? [{ _id: `draftL-${ts}`, title: lessonTitle, isDraft: true }]
-                : [],
-              file,
-            };
-            setDraftModules((prev) => [...prev, draft]);
+            const newModuleId = `draftM-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+            // If user provided lesson title or file, create an initial draft lesson
+            const initialLessons = [];
+            if ((lessonTitle && lessonTitle.trim()) || file) {
+              const draftLessonId = `draftL-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+              initialLessons.push({
+                _id: draftLessonId,
+                title: (lessonTitle || "").trim() || (file?.name ? file.name : "New Lesson"),
+                isDraft: true,
+                file: file || null, // keep File locally until Save
+              });
+
+              // Mirror it in draftLessonsByModule so Save Course picks it up too
+              setDraftLessonsByModule((prev) => ({
+                ...prev,
+                [newModuleId]: [...(prev[newModuleId] || []), initialLessons[0]],
+              }));
+            }
+
+            setDraftModules((prev) => [
+              ...prev,
+              { _id: newModuleId, title, isDraft: true, lessons: initialLessons },
+            ]);
+
             setShowAddModule(false);
+            setHasChanges(true);
             setSuccessMsg({ show: true, text: "Module added (draft)" });
           }}
         />
 
-        {/* Lesson popup */}
+        {/* Add Lesson popup — ALWAYS draft (even for persisted module) until Save */}
         <AddLesson
           visible={showAddLesson}
           existingTitles={[
             ...(selectedModule?.lessons || []).map((l) => l.title),
-            ...(draftLessonsByModule[selectedModule?._id] || []).map(
-              (l) => l.title
-            ),
+            ...(draftLessonsByModule[selectedModule?._id] || []).map((l) => l.title),
           ]}
           onClose={() => setShowAddLesson(false)}
           onAddDraft={({ title, file }) => {
             if (!selectedModule) return;
-            const draftId = `draftL-${Date.now()}-${Math.random()
-              .toString(36)
-              .slice(2, 7)}`;
+            const draftId = `draftL-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             const newLesson = { _id: draftId, title, isDraft: true, file };
 
-            // 1) Update draftLessonsByModule
+            // track under draftLessonsByModule (for Save)
             setDraftLessonsByModule((prev) => ({
               ...prev,
-              [selectedModule._id]: [
-                ...(prev[selectedModule._id] || []),
-                newLesson,
-              ],
+              [selectedModule._id]: [...(prev[selectedModule._id] || []), newLesson],
             }));
 
-            // 2) Update selectedModule
+            // reflect in UI: selectedModule + course/draftModules view
             setSelectedModule((prev) =>
-              prev
-                ? { ...prev, lessons: [...(prev.lessons || []), newLesson] }
-                : prev
+              prev ? { ...prev, lessons: [...(prev.lessons || []), newLesson] } : prev
             );
 
-            // 3) Update course.modules (only if this is a persisted module)
             if (!selectedModule.isDraft) {
+              // persisted module but lesson stays local draft until Save
               setCourse((prev) => ({
                 ...prev,
-                modules: prev.modules.map((m) =>
+                modules: (prev.modules || []).map((m) =>
                   m._id === selectedModule._id
                     ? { ...m, lessons: [...(m.lessons || []), newLesson] }
                     : m
                 ),
               }));
             } else {
-              // if it's a draft module, also update draftModules
               setDraftModules((prev) =>
                 prev.map((m) =>
                   m._id === selectedModule._id
@@ -1437,6 +1656,7 @@ export default function CourseInfoEdit() {
             }
 
             setShowAddLesson(false);
+            setHasChanges(true);
             setSuccessMsg({ show: true, text: "Lesson added (draft)" });
           }}
         />
