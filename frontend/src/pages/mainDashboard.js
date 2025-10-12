@@ -1,0 +1,471 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import "../css/mainDashboard.css";
+import "../css/studentToolBar.css";
+import "../css/studentListTable.css";
+import StudentToolBar from "../components/studentToolBar";
+import AddStudent from "../components/addStudent";
+import axios from "axios";
+
+const API_BASE = process.env.REACT_APP_API_BASE;
+
+function toTitleCase(str = "") {
+  return str
+    .toLowerCase()
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function mapApiStudent(s) {
+  const first = toTitleCase(s.firstName || "");
+  const last = toTitleCase(s.lastName || "");
+  const name = [first, last].filter(Boolean).join(" ") || "Unknown";
+
+  return {
+    id: s.userId || s._id, 
+    name,
+    mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
+    group: s.groups || "-",
+    overallTheoryCompleted: s.overallTheoryCompleted || "0%",
+    weakestArea: s.weakestArea || "-",
+    examReadiness: s.examReadiness || "-",
+    mostRecentExamResults: s.mostRecentExamResults || "-",
+  };
+}
+
+export default function MainDashboard() {
+  const navigate = useNavigate();
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedFilter, setSelectedFilter] = useState(null);
+
+  const [open, setOpen] = useState(false);
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [courses, setCourses] = useState([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState("");
+  const [showAllStudents, setShowAllStudents] = useState(false);
+
+  const handleAllocateStudent = () => {
+    navigate("/student-groups");
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadStudents() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const res = await axios.get(`${API_BASE}/api/students`, {
+          signal: controller.signal,
+          timeout: 10000,
+        });
+
+        const list = Array.isArray(res.data?.students) ? res.data.students : [];
+        setStudents(list.map(mapApiStudent));
+      } catch (e) {
+        if (e.name !== "CanceledError" && e.name !== "AbortError") {
+          console.error(e);
+          setError("Failed to load students. Please check the API endpoint.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadStudents();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadCourses() {
+      try {
+        setCoursesLoading(true);
+        setCoursesError("");
+
+        const res = await axios.get(`${API_BASE}/api/course/basic`, {
+          signal: controller.signal,
+          timeout: 10000,
+        });
+
+        const list = Array.isArray(res.data) ? res.data : [];
+        setCourses(
+          list.map((course) => ({
+            id: course._id || course.id,
+            title: course.title || course.name || "Untitled Course",
+          }))
+        );
+      } catch (e) {
+        if (e.name !== "CanceledError" && e.name !== "AbortError") {
+          console.error(e);
+          setCoursesError("Failed to load courses.");
+        }
+      } finally {
+        setCoursesLoading(false);
+      }
+    }
+
+    loadCourses();
+    return () => controller.abort();
+  }, []);
+
+  const handleCourseClick = (courseId) => {
+    if (!courseId) return;
+    navigate(`/edit-course?id=${courseId}`);
+  };
+
+  const handleStudentClick = (studentId) => {
+    if (!studentId) return;
+    navigate(`/students/${studentId}`);
+  };
+
+  const getExamReadinessStyle = (readiness) => {
+    switch (String(readiness)) {
+      case "High":
+        return "text-green-600 font-semibold";
+      case "Moderate":
+        return "text-yellow-600 font-semibold";
+      case "Low":
+        return "text-red-600 font-semibold";
+      default:
+        return "text-gray-600";
+    }
+  };
+
+  const filteredStudents = useMemo(() => {
+    let list = students;
+
+    if (selectedFilter) {
+      const f = String(selectedFilter).toLowerCase();
+      list = list.filter(
+        (s) => String(s.mostRecentEnrollment).toLowerCase() === f
+      );
+    }
+
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase();
+      list = list.filter((s) => String(s.name).toLowerCase().includes(q));
+    }
+
+    return list;
+  }, [students, selectedFilter, searchTerm]);
+
+  const enrolledCount = students.length;
+  const displayedStudents = useMemo(
+    () =>
+      showAllStudents ? filteredStudents : filteredStudents.slice(0, 4),
+    [showAllStudents, filteredStudents]
+  );
+  const hasMoreStudents = filteredStudents.length > 4;
+
+  useEffect(() => {
+    setShowAllStudents(false);
+  }, [selectedFilter, searchTerm, students]);
+
+  return (
+    <div className="mainDashboard">
+      <div className="mainContent">
+        <div className="student-dashboard-container">
+          <div className="dashboard-header">
+            <h3
+              className="text-xl font-semibold mb-4"
+              style={{
+                fontFamily: "Montserrat, sans-serif",
+                fontWeight: 700,
+                fontSize: "24px",
+                lineHeight: "26px",
+                marginTop: "44px",
+              }}
+            >
+              Welcome back, Flight ABC!
+            </h3>
+          </div>
+        </div>
+        
+        <div className="student-dashboard-container">
+          <div className="toolbar-container" style={{ display: "flex", gap: "16px" }}>
+            <div
+              className="toolbar-section bordered-section toolbar-section--search"
+              style={{ border: "1.5px solid #ffffffff" }}
+            >
+              <div className="" style={{ width: "100%" }}>
+                <div className="tags-container">
+                  {["RPL", "PPL", "CPL"].map((tag) => (
+                    <span
+                      key={tag}
+                      className={`filter-tag ${
+                        selectedFilter === tag ? "active" : ""
+                      }`}
+                      onClick={() => {
+                        if (selectedFilter === tag) {
+                          setSelectedFilter(null);
+                        } else {
+                          setSelectedFilter(tag);
+                        }
+                      }}
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+                <div className="search-wrapper">
+                  <input
+                    type="text"
+                    placeholder="Student Search"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="search-input"
+                  />
+                  <svg
+                    className="search-icon"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <div className="toolbar-section bordered-section toolbar-section--enrolled">
+              <div className="section-content">
+                <span className="section-label">Total Enrolled Students</span>
+                <span
+                  className="section-value"
+                  style={{ fontSize: "40px", fontWeight: "700" }}
+                >
+                  {enrolledCount}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="course-library-section">
+          <div className="course-library-header">
+            <h4 className="course-library-title">Course Library</h4>
+          </div>
+          
+          <div className="course-cards-container">
+            {coursesLoading && (
+              <div className="course-card course-card--status">
+                <span className="course-card-label">Loading courses…</span>
+              </div>
+            )}
+
+            {!!coursesError && !coursesLoading && (
+              <div className="course-card course-card--status course-card--error">
+                <span className="course-card-label">{coursesError}</span>
+              </div>
+            )}
+
+            {!coursesLoading &&
+              !coursesError &&
+              courses.map((course) => (
+                <button
+                  key={course.id}
+                  type="button"
+                  className="course-card"
+                  onClick={() => handleCourseClick(course.id)}
+                >
+                  <div className="course-card-content">
+                    <span className="course-card-label">{course.title}</span>
+                  </div>
+                </button>
+              ))}
+
+            {!coursesLoading && !coursesError && courses.length === 0 && (
+              <div className="course-card course-card--status">
+                <span className="course-card-label">No courses available.</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div
+          className="rounded-xl ring-[3px] student-table-container"
+          style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}
+        >
+          <div className="student-table-scroll rounded-[inherit] p-4 md:p-6">
+            <table className="student-table w-full text-left">
+              <thead>
+                <tr>
+                  <th
+                    className="table-header text-left py-4"
+                    style={{ paddingLeft: "60px" }}
+                  >
+                    Student
+                  </th>
+                  <th className="table-header text-left py-4">
+                    Most Recent Enrollment
+                  </th>
+                  <th className="table-header text-left py-4">Group</th>
+                  <th className="table-header text-left py-4">
+                    Overall Theory Completed
+                  </th>
+                  <th className="table-header text-left py-4">Weakest Area</th>
+                  <th className="table-header text-left py-4">
+                    Exam Readiness
+                  </th>
+                  <th className="table-header text-left py-4">
+                    Most Recent Exam Results
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={7} className="py-6 text-center">
+                      Loading students...
+                    </td>
+                  </tr>
+                ) : error ? (
+                  <tr>
+                    <td colSpan={7} className="py-6 text-center text-red-600">
+                      {error}
+                    </td>
+                  </tr>
+                ) : (
+                  <>
+                    {displayedStudents.map((student) => (
+                      <tr key={student.id} className="border-b border-gray-200">
+                        <td className="py-4">
+                          <div className="student-info">
+                            <div className="student-avatar">
+                              {String(student.name || "")
+                                .split(" ")
+                                .map((n) => n[0])
+                                .join("")
+                                .toUpperCase()}
+                            </div>
+                            <span
+                              className="student-name clickable"
+                              onClick={() => handleStudentClick(student.id)}
+                              title="Click to view student details"
+                            >
+                              {student.name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-4">{student.mostRecentEnrollment}</td>
+                        <td className="py-4">{student.group}</td>
+                        <td className="py-4">
+                          <div className="progress-container">
+                            <div className="progress-bar">
+                              <div
+                                className="progress-fill"
+                                style={{ width: student.overallTheoryCompleted }}
+                              />
+                            </div>
+                            <span className="py-4">
+                              {student.overallTheoryCompleted}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-4">{student.weakestArea}</td>
+                        <td
+                          className={`py-4 ${getExamReadinessStyle(
+                            student.examReadiness
+                          )}`}
+                        >
+                          {student.examReadiness}
+                        </td>
+                        <td className="py-4">
+                          <span className="exam-results-badge">
+                            {student.mostRecentExamResults}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+
+                    {!displayedStudents.length && (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-gray-500">
+                          No students found.
+                        </td>
+                      </tr>
+                    )}
+
+                    {hasMoreStudents && (
+                      <tr>
+                        <td colSpan={7} className="py-4">
+                          <div className="button-container">
+                            <button
+                              type="button"
+                              onClick={() => setShowAllStudents((prev) => !prev)}
+                              aria-label={
+                                showAllStudents
+                                  ? "Show fewer students"
+                                  : "View more students"
+                              }
+                            >
+                              {showAllStudents
+                                ? "Show Less"
+                                : "View More Students"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <AddStudent
+          visible={open}
+          onClose={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            setSuccessOpen(true);
+            setShowAllStudents(false);
+
+            axios
+              .get(`${API_BASE}/api/students`)
+              .then((res) => {
+                const list = Array.isArray(res.data?.students)
+                  ? res.data.students
+                  : [];
+                setStudents(list.map(mapApiStudent));
+              })
+              .catch((err) => console.error(err));
+          }}
+        />
+
+        {successOpen && (
+          <div className="success-modal-backdrop">
+            <div className="success-modal">
+              <h2>Success!</h2>
+              <p>Student successfully added.</p>
+              <button
+                className="btn btn-primary"
+                onClick={() => setSuccessOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
