@@ -152,6 +152,7 @@ export default function Dashboard() {
     <div className="dashboard-page">
       <header className="dashboard-hero">
         <h1>Welcome back, Flight ABC!</h1>
+        <p>Stay on top of your student progress and course library.</p>
       </header>
 
       <section className="student-overview-row">
