@@ -82,6 +82,16 @@ export default function CourseInfoEdit() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  useEffect(() => {
+    if (selectedLessonForUpload && selectedLessonForUpload.lesson) {
+      // initialize savedItems state with items from DB
+      setSavedItems(selectedLessonForUpload.lesson.savedItems || []);
+    } else {
+      // reset savedItems if no lesson is selected
+      setSavedItems([]);
+    }
+  }, [selectedLessonForUpload]);
+
   const handleBackClick = () => {
     if (hasChanges) {
       setShowExitConfirm(true);
@@ -1359,7 +1369,7 @@ export default function CourseInfoEdit() {
                             const localUrl = URL.createObjectURL(file);
                             setSavedItems((prev) => [
                               ...prev,
-                              { type: "image", file, imageUrl: localUrl, content: file.name },
+                              { type: "image", file, imageUrl: localUrl, content: file.name, isNew: true }, // mark new
                             ]);
                             setHasChanges(true);
                           }}
@@ -1368,9 +1378,10 @@ export default function CourseInfoEdit() {
                           textValue={textInputValue}
                           onTextChange={setTextInputValue}
                           savedItems={savedItems}
-                          onDeleteSavedItem={(index) =>
+                          onDeleteSavedItem={(index) => {
                             setSavedItems((prev) => prev.filter((_, i) => i !== index))
-                          }
+                            setHasChanges(true);
+                          }}
                           onReorderSavedItems={(dragIndex, dropIndex) => {
                             setSavedItems((prev) => {
                               const arr = [...prev];
@@ -1379,9 +1390,13 @@ export default function CourseInfoEdit() {
                               arr.splice(dropIndex, 0, item);
                               return arr;
                             });
+                            setHasChanges(true);
                           }}
                           onTextSave={() => {
-                            setSavedItems((prev) => [...prev, { type: "text", content: textInputValue }]);
+                            setSavedItems((prev) => [
+                              ...prev,
+                              { type: "text", content: textInputValue, isNew: true },
+                            ]);
                             setShowTextInput(false);
                             setTextInputValue("");
                             setHasChanges(true);
