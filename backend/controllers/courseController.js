@@ -7,6 +7,7 @@ const User = require("../models/userModel");
 const { version } = require("mongoose");
 const { deleteFileFromMinio } = require("../utils/minioUpload"); 
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const path = require("path");
 
 // ---- Utility: hydrate course with modules + lessons ----
 async function hydrateCourse(courseId) {
@@ -575,6 +576,18 @@ exports.deleteLesson = async (req, res) => {
       }
     }
 
+    // Delete inline image files
+    for (const item of lesson.savedItems || []) {
+      if (item.type === "image" && item.imageUrl) {
+        try {
+          await deleteFileFromMinio(path.basename(item.imageUrl));
+          console.log("Deleted inline image:", path.basename(item.imageUrl));
+        } catch (e) {
+          console.warn("MinIO cleanup (lesson.savedItems):", e.message);
+        }
+      }
+    }
+
     await Lesson.findByIdAndDelete(id);
     await Module.updateOne(
       { _id: lesson.moduleId },
@@ -640,33 +653,33 @@ exports.updateLessonTitle = async (req, res) => {
 // ---- Update lesson content (EditorJS / Saved Items / Image URLs) ----
 exports.updateLessonContent = async (req, res) => {
   try {
-    const { id } = req.params; // lessonId
-    const { savedItems, editorJs } = req.body;
+    const lesson = await Lesson.findById(req.params.id);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    const lesson = await Lesson.findById(id);
-    if (!lesson) {
-      return res.status(404).json({ message: "Lesson not found" });
+    const newItems = req.body.savedItems || [];
+    const oldItems = lesson.savedItems || [];
+
+    // Delete removed image files from MinIO
+    const removedImages = oldItems
+      .filter((old) => old.type === "image" && old.imageUrl && !newItems.some((n) => n.imageUrl === old.imageUrl))
+      .map((i) => path.basename(i.imageUrl)); // extract objectKey
+
+    // --- Delete removed image files from MinIO ---
+    for (const key of removedImages) {
+      try {
+        await deleteFileFromMinio(key);
+      } catch (e) {
+        console.warn("MinIO cleanup (updateLessonContent):", e.message);
+      }
     }
 
-    // Preserve existing data and only update relevant fields
-    if (editorJs) lesson.editorJs = editorJs;
-    if (Array.isArray(savedItems)) {
-      lesson.savedItems = [...(lesson.savedItems || []), ...savedItems];
-    }
-
-    lesson.updatedAt = new Date();
+    lesson.savedItems = newItems;
     await lesson.save();
 
-    res.status(200).json({
-      message: "Lesson content updated successfully",
-      lesson,
-    });
-  } catch (error) {
-    console.error("Error updating lesson content:", error);
-    res.status(500).json({
-      message: "Server error while updating lesson content",
-      error: error.message,
-    });
+    res.json({ message: "Lesson content updated", lesson });
+  } catch (err) {
+    console.error("Error updating lesson:", err);
+    res.status(500).json({ message: "Server error" });
   }
 };
 

@@ -273,7 +273,7 @@ export default function CourseInfoEdit() {
       }
 
       // 6) Update existing lessons with savedItems (images + text)
-      if (selectedLessonForUpload?.lesson?._id && savedItems.length > 0) {
+      if (selectedLessonForUpload?.lesson?._id) {
         try {
           // upload new images first
           const uploadedItems = await Promise.all(savedItems.map(uploadImageAndReturnUrl));
@@ -1369,7 +1369,7 @@ export default function CourseInfoEdit() {
                             const localUrl = URL.createObjectURL(file);
                             setSavedItems((prev) => [
                               ...prev,
-                              { type: "image", file, imageUrl: localUrl, content: file.name, isNew: true }, // mark new
+                              { type: "image", file, imageUrl: localUrl, content: file.name, order: prev.length }, 
                             ]);
                             setHasChanges(true);
                           }}
@@ -1395,7 +1395,7 @@ export default function CourseInfoEdit() {
                           onTextSave={() => {
                             setSavedItems((prev) => [
                               ...prev,
-                              { type: "text", content: textInputValue, isNew: true },
+                              { type: "text", content: textInputValue, order: prev.length },
                             ]);
                             setShowTextInput(false);
                             setTextInputValue("");
