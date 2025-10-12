@@ -136,6 +136,15 @@ export default function CourseInfoEdit() {
     return data.file || null;
   }
 
+  // upload if item is image with a File object, else return unchanged
+  async function uploadImageAndReturnUrl(item) {
+    if (item.type === "image" && item.file instanceof File) {
+      const uploaded = await uploadToServer(item.file);
+      return { ...item, imageUrl: uploaded.fileUrl };
+    }
+    return item;
+  }
+
   // ---------- SAVE COURSE persists everything (including files) ----------
   const handleSaveCourse = async () => {
     try {
@@ -253,7 +262,21 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 6) Refresh & clear draft/edit state
+      // 6) Update existing lessons with savedItems (images + text)
+      if (selectedLessonForUpload?.lesson?._id && savedItems.length > 0) {
+        try {
+          // upload new images first
+          const uploadedItems = await Promise.all(savedItems.map(uploadImageAndReturnUrl));
+
+          await axios.put(`${API_BASE}/api/course/lessons/${selectedLessonForUpload.lesson._id}/content`, {
+            savedItems: uploadedItems,
+          });
+        } catch (err) {
+          console.error("Failed to update lesson savedItems:", err);
+        }
+      }
+
+      // 7) Refresh & clear draft/edit state
       const latestCourse = await fetchCourse();
       setDraftModules([]);
       setDraftLessonsByModule({});
@@ -1332,13 +1355,13 @@ export default function CourseInfoEdit() {
                         renderLessonMedia(selectedLessonForUpload.lesson)
                       ) : (
                         <UploadLessonInText
-                          onUploadImage={() => {
-                            const imageCount =
-                              savedItems.filter((item) => item.type === "image").length + 1;
+                          onUploadImage={(file) => {
+                            const localUrl = URL.createObjectURL(file);
                             setSavedItems((prev) => [
                               ...prev,
-                              { type: "image", content: `Image ${imageCount}`, imageUrl: "" },
+                              { type: "image", file, imageUrl: localUrl, content: file.name },
                             ]);
+                            setHasChanges(true);
                           }}
                           onAddContext={() => setShowTextInput(true)}
                           showTextInput={showTextInput}
@@ -1361,6 +1384,7 @@ export default function CourseInfoEdit() {
                             setSavedItems((prev) => [...prev, { type: "text", content: textInputValue }]);
                             setShowTextInput(false);
                             setTextInputValue("");
+                            setHasChanges(true);
                           }}
                           onTextCancel={() => {
                             setShowTextInput(false);

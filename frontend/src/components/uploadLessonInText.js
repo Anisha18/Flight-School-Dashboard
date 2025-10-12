@@ -17,19 +17,13 @@ export default function UploadLessonInText({
   const handleDragStart = (e, index) => {
     e.dataTransfer.setData("text/plain", index.toString());
     e.dataTransfer.effectAllowed = "move";
-    // Find the saved-content-row element
-    const row = e.target.closest('.saved-content-row');
-    if (row) {
-      row.classList.add("dragging");
-    }
+    const row = e.target.closest(".saved-content-row");
+    if (row) row.classList.add("dragging");
   };
 
   const handleDragEnd = (e) => {
-    // Find the saved-content-row element
-    const row = e.target.closest('.saved-content-row');
-    if (row) {
-      row.classList.remove("dragging");
-    }
+    const row = e.target.closest(".saved-content-row");
+    if (row) row.classList.remove("dragging");
   };
 
   const handleDragOver = (e) => {
@@ -40,16 +34,26 @@ export default function UploadLessonInText({
   const handleDrop = (e, dropIndex) => {
     e.preventDefault();
     const dragIndex = parseInt(e.dataTransfer.getData("text/plain"));
-
     if (dragIndex !== dropIndex && onReorderSavedItems) {
       onReorderSavedItems(dragIndex, dropIndex);
+    }
+  };
+
+  // This hidden input is triggered when the user clicks the Upload Image option
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const localUrl = URL.createObjectURL(file);
+      // Pass both file and preview to parent for state management
+      onUploadImage(file, localUrl);
+      e.target.value = "";
     }
   };
 
   return (
     <div className="upload-lesson-container">
       <div className="upload-lesson-content-wrapper">
-        {/* Saved content display (texts and images in chronological order) */}
+        {/* Saved items (preview section) */}
         {savedItems.map((item, index) => (
           <div
             key={`${item.type}-${index}`}
@@ -57,7 +61,10 @@ export default function UploadLessonInText({
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, index)}
           >
-            <div className="saved-content-delete-btn" onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}>
+            <div
+              className="saved-content-delete-btn"
+              onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}
+            >
               <span className="material-symbols-outlined">remove</span>
             </div>
             <div
@@ -68,33 +75,26 @@ export default function UploadLessonInText({
             >
               <span className="material-symbols-outlined">drag_indicator</span>
             </div>
-            {item.type === 'text' ? (
+            {item.type === "text" ? (
               <div className="saved-text-area">
                 <div className="saved-text-content">{item.content}</div>
               </div>
             ) : (
               <div className="saved-image-area">
-                {item.imageUrl ? (
-                  <div className="saved-image-preview">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.content}
-                      className="saved-image-display"
-                    />
-                  </div>
-                ) : (
-                  <div className="saved-image-content">
-                    <span className="material-symbols-outlined">image</span>
-                    <span className="saved-image-label">{item.content}</span>
-                  </div>
-                )}
+                <div className="saved-image-preview">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.content || "uploaded image"}
+                    className="saved-image-display"
+                  />
+                </div>
               </div>
             )}
           </div>
         ))}
 
+        {/* Show input box when adding new text */}
         {showTextInput ? (
-          // Text input mode
           <div className="upload-lesson-area text-input-mode">
             <div className="text-input-container">
               <textarea
@@ -119,7 +119,7 @@ export default function UploadLessonInText({
             </div>
           </div>
         ) : (
-          // Button options mode
+          // Default button options (your original design)
           <div className="upload-lesson-row">
             <div className="upload-lesson-icon">
               <span className="material-symbols-outlined">add</span>
@@ -129,12 +129,24 @@ export default function UploadLessonInText({
                 <div className="upload-options">
                   <button
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
-                    onClick={!disabled ? onUploadImage : undefined}
+                    onClick={
+                      !disabled
+                        ? () => document.getElementById("hidden-file-input").click()
+                        : undefined
+                    }
                     disabled={disabled}
                   >
                     <span className="material-symbols-outlined">image</span>
                     Upload Image
                   </button>
+
+                  <input
+                    id="hidden-file-input"
+                    type="file"
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    onChange={handleFileChange}
+                  />
 
                   <div className="option-divider">/</div>
 

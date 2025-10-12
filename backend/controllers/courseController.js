@@ -637,6 +637,39 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
+// ---- Update lesson content (EditorJS / Saved Items / Image URLs) ----
+exports.updateLessonContent = async (req, res) => {
+  try {
+    const { id } = req.params; // lessonId
+    const { savedItems, editorJs } = req.body;
+
+    const lesson = await Lesson.findById(id);
+    if (!lesson) {
+      return res.status(404).json({ message: "Lesson not found" });
+    }
+
+    // Preserve existing data and only update relevant fields
+    if (editorJs) lesson.editorJs = editorJs;
+    if (Array.isArray(savedItems)) {
+      lesson.savedItems = [...(lesson.savedItems || []), ...savedItems];
+    }
+
+    lesson.updatedAt = new Date();
+    await lesson.save();
+
+    res.status(200).json({
+      message: "Lesson content updated successfully",
+      lesson,
+    });
+  } catch (error) {
+    console.error("Error updating lesson content:", error);
+    res.status(500).json({
+      message: "Server error while updating lesson content",
+      error: error.message,
+    });
+  }
+};
+
 // ---- Get all courses (list view) ----
 exports.getAllCourses = async (req, res) => {
   try {
