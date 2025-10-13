@@ -84,10 +84,20 @@ export default function CourseInfoEdit() {
 
   useEffect(() => {
     if (selectedLessonForUpload && selectedLessonForUpload.lesson) {
-      // initialize savedItems state with items from DB
-      setSavedItems(selectedLessonForUpload.lesson.savedItems || []);
+      const items = (selectedLessonForUpload.lesson.savedItems || []).map((item) => {
+        if (item.type === "image" && item.content) {
+          const parts = item.imageUrl.split("/");
+          const fileName = parts[parts.length - 1];
+          console.log("Mapping image item to API URL:", item.imageUrl, "->", fileName);
+          return {
+            ...item,
+            imageUrl: `${API_BASE}/api/media/image/${encodeURIComponent(fileName)}`,
+          };
+        }
+        return item;
+      });
+      setSavedItems(items);
     } else {
-      // reset savedItems if no lesson is selected
       setSavedItems([]);
     }
   }, [selectedLessonForUpload]);

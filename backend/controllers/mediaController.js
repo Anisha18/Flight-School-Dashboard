@@ -99,8 +99,34 @@ async function streamLessonMedia(req, res) {
     }
   }
 }
+// GET /api/media/image/:fileName
+// Streams an image file from MinIO (png, jpg, jpeg, webp, etc.)
+async function streamImage(req, res) {
+  try {
+    const { fileName } = req.params;
+    if (!fileName) return res.status(400).json({ message: "fileName is required" });
+
+    // Try to get file info first to determine mime type
+    const stat = await minioClient.statObject(bucketName, fileName);
+    const mime = stat.metaData?.["content-type"] || "image/jpeg";
+
+    const stream = await minioClient.getObject(bucketName, fileName);
+    res.setHeader("Content-Type", mime);
+    stream.on("error", (err) => {
+      console.error("MinIO image stream error:", err);
+      if (!res.headersSent) res.status(500).end("Stream error");
+    });
+
+    stream.pipe(res);
+  } catch (err) {
+    console.error("streamImage error:", err);
+    return res.status(404).json({ message: "Image not found" });
+  }
+}
+
 module.exports = {
   uploadSingle,
   deleteObject,
   streamLessonMedia,
+  streamImage,
 };

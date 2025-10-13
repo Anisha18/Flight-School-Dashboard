@@ -44,8 +44,7 @@ export default function UploadLessonInText({
     const file = e.target.files[0];
     if (file) {
       const localUrl = URL.createObjectURL(file);
-      // Pass both file and preview to parent for state management
-      onUploadImage(file, localUrl);
+      onUploadImage(file, localUrl); // send file and preview up
       e.target.value = "";
     }
   };
@@ -53,28 +52,31 @@ export default function UploadLessonInText({
   return (
     <div className="upload-lesson-container">
       <div className="upload-lesson-content-wrapper">
-        {/* Saved items (preview section) */}
+        {/* ---------------- Saved items (preview section) ---------------- */}
         {savedItems.map((item, index) => (
           <div
             key={`${item.type}-${index}`}
             className="saved-content-row"
+            draggable
+            onDragStart={(e) => handleDragStart(e, index)}
+            onDragEnd={handleDragEnd}
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, index)}
           >
+            {/* Delete button */}
             <div
               className="saved-content-delete-btn"
               onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}
             >
               <span className="material-symbols-outlined">remove</span>
             </div>
-            <div
-              className="drag-handle"
-              draggable
-              onDragStart={(e) => handleDragStart(e, index)}
-              onDragEnd={handleDragEnd}
-            >
+
+            {/* Drag handle */}
+            <div className="drag-handle">
               <span className="material-symbols-outlined">drag_indicator</span>
             </div>
+
+            {/* Content preview */}
             {item.type === "text" ? (
               <div className="saved-text-area">
                 <div className="saved-text-content">{item.content}</div>
@@ -83,9 +85,19 @@ export default function UploadLessonInText({
               <div className="saved-image-area">
                 <div className="saved-image-preview">
                   <img
-                    src={item.imageUrl}
+                    src={item.imageUrl} // ✅ this now points to API_BASE/api/media/image/:fileName
                     alt={item.content || "uploaded image"}
                     className="saved-image-display"
+                    style={{
+                      maxWidth: "220px",
+                      borderRadius: "8px",
+                      boxShadow: "0 0 5px rgba(0,0,0,0.2)",
+                      objectFit: "contain",
+                    }}
+                    onError={(e) => {
+                      e.target.src =
+                        "https://via.placeholder.com/200?text=Image+Unavailable";
+                    }}
                   />
                 </div>
               </div>
@@ -93,7 +105,7 @@ export default function UploadLessonInText({
           </div>
         ))}
 
-        {/* Show input box when adding new text */}
+        {/* ---------------- Text input (when adding context) ---------------- */}
         {showTextInput ? (
           <div className="upload-lesson-area text-input-mode">
             <div className="text-input-container">
@@ -119,7 +131,7 @@ export default function UploadLessonInText({
             </div>
           </div>
         ) : (
-          // Default button options (your original design)
+          // ---------------- Default upload options (unchanged UI) ----------------
           <div className="upload-lesson-row">
             <div className="upload-lesson-icon">
               <span className="material-symbols-outlined">add</span>
@@ -127,6 +139,7 @@ export default function UploadLessonInText({
             <div className="upload-lesson-area">
               <div className="upload-lesson-content">
                 <div className="upload-options">
+                  {/* Upload Image */}
                   <button
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
                     onClick={
@@ -150,6 +163,7 @@ export default function UploadLessonInText({
 
                   <div className="option-divider">/</div>
 
+                  {/* Add Context */}
                   <button
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
                     onClick={!disabled ? onAddContext : undefined}
