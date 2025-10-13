@@ -373,7 +373,6 @@ export default function MainDashboard() {
                   <th className="table-header text-left py-4">
                     Most Recent Enrollment
                   </th>
-                  <th className="table-header text-left py-4">Group</th>
                   <th className="table-header text-left py-4">
                     Overall Theory Completed
                   </th>
@@ -389,13 +388,13 @@ export default function MainDashboard() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center">
+                    <td colSpan={6} className="py-6 text-center">
                       Loading students...
                     </td>
                   </tr>
                 ) : error ? (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-red-600">
+                    <td colSpan={6} className="py-6 text-center text-red-600">
                       {error}
                     </td>
                   </tr>
@@ -422,7 +421,6 @@ export default function MainDashboard() {
                           </div>
                         </td>
                         <td className="py-4">{student.mostRecentEnrollment}</td>
-                        <td className="py-4">{student.group}</td>
                         <td className="py-4">
                           <div className="progress-container">
                             <div className="progress-bar">
@@ -454,7 +452,7 @@ export default function MainDashboard() {
 
                     {!displayedStudents.length && (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-gray-500">
+                        <td colSpan={6} className="py-8 text-center text-gray-500">
                           No students found.
                         </td>
                       </tr>
@@ -462,7 +460,7 @@ export default function MainDashboard() {
 
                     {hasMoreStudents && (
                       <tr>
-                        <td colSpan={7} className="py-4">
+                        <td colSpan={6} className="py-4">
                           <div className="button-container">
                             <button
                               type="button"
