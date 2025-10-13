@@ -85,15 +85,9 @@ export default function UploadLessonInText({
               <div className="saved-image-area">
                 <div className="saved-image-preview">
                   <img
-                    src={item.imageUrl} // ✅ this now points to API_BASE/api/media/image/:fileName
+                    src={item.imageUrl} // this now points to API_BASE/api/media/image/:fileName
                     alt={item.content || "uploaded image"}
                     className="saved-image-display"
-                    style={{
-                      maxWidth: "220px",
-                      borderRadius: "8px",
-                      boxShadow: "0 0 5px rgba(0,0,0,0.2)",
-                      objectFit: "contain",
-                    }}
                     onError={(e) => {
                       e.target.src =
                         "https://via.placeholder.com/200?text=Image+Unavailable";

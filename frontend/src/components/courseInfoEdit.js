@@ -88,7 +88,6 @@ export default function CourseInfoEdit() {
         if (item.type === "image" && item.content) {
           const parts = item.imageUrl.split("/");
           const fileName = parts[parts.length - 1];
-          console.log("Mapping image item to API URL:", item.imageUrl, "->", fileName);
           return {
             ...item,
             imageUrl: `${API_BASE}/api/media/image/${encodeURIComponent(fileName)}`,

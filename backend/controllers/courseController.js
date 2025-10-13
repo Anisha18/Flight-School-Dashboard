@@ -581,7 +581,6 @@ exports.deleteLesson = async (req, res) => {
       if (item.type === "image" && item.imageUrl) {
         try {
           await deleteFileFromMinio(path.basename(item.imageUrl));
-          console.log("Deleted inline image:", path.basename(item.imageUrl));
         } catch (e) {
           console.warn("MinIO cleanup (lesson.savedItems):", e.message);
         }
