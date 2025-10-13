@@ -1,27 +1,33 @@
 /**
- * AddModule (Draft-only)
- * ----------------------
- * Creates a LOCAL draft (no API calls). The parent persists drafts
- * when "Save Course" is clicked.
- *
+ * AddModule (Draft or Upload-on-save)
+ * -----------------------------------
  * Props:
  * - visible
- * - courseId                (unused here; kept for signature compatibility)
- * - existingTitles: string[] (to prevent duplicates client-side)
+ * - courseId                 (unused here; kept for signature compatibility)
+ * - existingTitles: string[] (prevent duplicates client-side)
  * - onClose()
- * - onAddDraft({ title, lessonTitle, file })
+ * - onAddDraft({ title, lessonTitle, file }) // file = File OR server-shaped meta
+ *
+ * Optional upload props (to mimic AddLesson's “immediate persist” pattern):
+ * - uploadOnSave?: boolean = false
+ * - uploadUrl?: string = "/api/media/upload"
+ * - getAuthHeaders?: () => Record<string,string> = () => ({})
  */
 
 import { useEffect, useMemo, useState } from "react";
 import "../css/addModule.css";
 
-// Allowed file types
-const ALLOWED_EXT = [".mp4", ".pdf", ".pptx"];
+// Accept ppt as well (backend supports both ppt & pptx)
+const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
 const ALLOWED_MIME = new Set([
   "video/mp4",
   "application/pdf",
+  "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
+const MAX_BYTES = 1024 * 1024 * 1024; // 1GB
+
+const norm = (s) => (s ?? "").normalize?.("NFKC").trim().toLowerCase();
 
 export default function AddModule({
   visible,
@@ -29,6 +35,11 @@ export default function AddModule({
   existingTitles = [],
   onClose,
   onAddDraft,
+
+  // Optional upload controls
+  uploadOnSave = false,
+  uploadUrl = "/api/media/upload",
+  getAuthHeaders = () => ({}),
 }) {
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
@@ -36,7 +47,7 @@ export default function AddModule({
 
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
-  const [serverErr, setServerErr] = useState("");
+  const [banner, setBanner] = useState("");
 
   // Reset state when opening
   useEffect(() => {
@@ -45,33 +56,51 @@ export default function AddModule({
     setLessonTitle("");
     setFile(null);
     setErrors({});
-    setServerErr("");
+    setBanner("");
+    setBusy(false);
   }, [visible]);
 
-  // Duplicate check (case + spacing insensitive)
+  // Duplicate check (case/spacing/Unicode insensitive)
   const titleClash = useMemo(() => {
-    const t = moduleTitle.trim().toLowerCase();
-    return t && existingTitles.some((x) => String(x).trim().toLowerCase() === t);
+    const t = norm(moduleTitle);
+    return t && existingTitles.some((x) => norm(String(x)) === t);
   }, [moduleTitle, existingTitles]);
 
   const validateFile = (f) => {
     if (!f) return { ok: true };
-    const name = f.name.toLowerCase();
+
+    if (typeof f.size === "number" && f.size > MAX_BYTES) {
+      return { ok: false, message: "File exceeds 1GB limit." };
+    }
+
+    const name = f.name?.toLowerCase?.() || "";
     const extOk = ALLOWED_EXT.some((ext) => name.endsWith(ext));
-    const mimeOk = ALLOWED_MIME.has(f.type) || f.type === "";
-    if (!extOk || !mimeOk)
-      return { ok: false, message: "Only .mp4, .pdf, .pptx files are allowed." };
+    const type = f.type || "";
+    const mimeOk = type === "" ? extOk : ALLOWED_MIME.has(type);
+
+    if (!extOk || !mimeOk) {
+      return {
+        ok: false,
+        message: "Only .mp4, .pdf, .ppt, .pptx files are allowed.",
+      };
+    }
     return { ok: true };
   };
 
   const onDrop = (e) => {
     e.preventDefault();
-    const f = e.dataTransfer.files?.[0];
-    if (!f) return;
+    const files = e.dataTransfer.files;
+    if (!files?.length) return;
+    if (files.length > 1) {
+      setErrors((p) => ({ ...p, file: "Please drop a single file." }));
+      setBanner("Please drop a single file.");
+      return;
+    }
+    const f = files[0];
     const v = validateFile(f);
     if (!v.ok) {
       setErrors((prev) => ({ ...prev, file: v.message }));
-      setServerErr(v.message);
+      setBanner(v.message);
       setFile(null);
     } else {
       setErrors((prev) => {
@@ -79,7 +108,7 @@ export default function AddModule({
         delete p.file;
         return p;
       });
-      if (serverErr) setServerErr("");
+      setBanner("");
       setFile(f);
     }
   };
@@ -90,7 +119,7 @@ export default function AddModule({
     const v = validateFile(f);
     if (!v.ok) {
       setErrors((prev) => ({ ...prev, file: v.message }));
-      setServerErr(v.message);
+      setBanner(v.message);
       setFile(null);
     } else {
       setErrors((prev) => {
@@ -98,63 +127,118 @@ export default function AddModule({
         delete p.file;
         return p;
       });
-      if (serverErr) setServerErr("");
+      setBanner("");
       setFile(f);
     }
   };
 
   const validate = () => {
     const e = {};
-    const name = moduleTitle.trim();
-    let banner = "";
+    let b = "";
 
-    if (!name) {
+    if (!norm(moduleTitle)) {
       e.moduleTitle = "Module title is required.";
-      banner = "Module title is required.";
+      b = "Module title is required.";
     } else if (titleClash) {
       e.moduleTitle = "A module with this title already exists in this course.";
-      banner = "A module with this title already exists in this course.";
+      b = "A module with this title already exists in this course.";
     }
 
     if (file) {
       const v = validateFile(file);
       if (!v.ok) {
         e.file = v.message;
-        if (!banner) banner = v.message;
+        if (!b) b = v.message;
       }
     }
 
     setErrors(e);
-    setServerErr(banner);
+    setBanner(b);
     return Object.keys(e).length === 0;
   };
 
-  const handleSave = () => {
-    if (!validate()) return;
-    setBusy(true);
-    onAddDraft?.({
-      title: moduleTitle.trim(),
-      lessonTitle: lessonTitle.trim() || "",
-      file,
+  async function uploadFileIfNeeded(localFile) {
+    if (!uploadOnSave || !localFile) return null;
+
+    const fd = new FormData();
+    fd.append("file", localFile);
+    // If your backend accepts path hints (e.g., folder/objectKey), append here.
+
+    const resp = await fetch(uploadUrl, {
+      method: "POST",
+      headers: { ...getAuthHeaders() }, // DO NOT set Content-Type with FormData
+      body: fd,
     });
-    setBusy(false);
-    onClose?.();
+
+    if (!resp.ok) {
+      const text = await resp.text();
+      throw new Error(text || `Upload failed (${resp.status})`);
+    }
+
+    const json = await resp.json();
+    if (!json?.fileName || !json?.mime) {
+      throw new Error("Upload response missing fileName/mime.");
+    }
+
+    return {
+      fileName: json.fileName,
+      fileUrl: json.fileUrl || "",
+      mime: json.mime,
+      size: json.size ?? localFile.size ?? 0,
+    };
+  }
+
+  const handleSave = async () => {
+    if (!validate()) return;
+    try {
+      setBusy(true);
+
+      let filePayload = null;
+      if (file) {
+        filePayload = await uploadFileIfNeeded(file);
+      }
+
+      onAddDraft?.({
+        title: moduleTitle.trim(),
+        lessonTitle: lessonTitle.trim() || "",
+        // If uploadOnSave === true, pass server-shaped object.
+        // Otherwise keep passing the raw File for parent-side upload.
+        file: filePayload ?? file ?? null,
+      });
+
+      onClose?.();
+    } catch (err) {
+      console.error(err);
+      setBanner(String(err?.message || "Failed to save module."));
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (!visible) return null;
 
+  const canUpload = lessonTitle.trim().length > 0 && !busy;
+
   return (
-    <div className="amodal-backdrop" onClick={onClose}>
+    <div
+      className="amodal-backdrop"
+      onClick={() => !busy && onClose?.()}
+    >
       <div className="amodal" onClick={(e) => e.stopPropagation()}>
         <div className="amodal-head">
           <h3>Add Module</h3>
-          <button className="amodal-close" aria-label="Close" onClick={onClose}>
+          <button
+            className="amodal-close"
+            aria-label="Close"
+            onClick={onClose}
+            disabled={busy}
+          >
             ×
           </button>
         </div>
 
-        {serverErr && (
-          <div className="amodal-alert amodal-alert-error">{serverErr}</div>
+        {banner && (
+          <div className="amodal-alert amodal-alert-error">{banner}</div>
         )}
 
         <div className="amodal-body">
@@ -164,8 +248,7 @@ export default function AddModule({
             placeholder="Eg. Pre Solo"
             value={moduleTitle}
             onChange={(e) => {
-              const v = e.target.value;
-              setModuleTitle(v);
+              setModuleTitle(e.target.value);
               if (errors.moduleTitle) {
                 setErrors((prev) => {
                   const p = { ...prev };
@@ -173,49 +256,76 @@ export default function AddModule({
                   return p;
                 });
               }
-              if (serverErr) setServerErr("");
+              if (banner) setBanner("");
             }}
+            disabled={busy}
           />
 
           <div className="amodal-field-gap" />
 
-          <label className="amodal-label">Lesson Title</label>
+          <label className="amodal-label">Lesson Title (optional)</label>
           <input
             className="amodal-input"
             placeholder="Eg. Medium Level Turns"
             value={lessonTitle}
             onChange={(e) => setLessonTitle(e.target.value)}
+            disabled={busy}
           />
 
           <div className="amodal-field-gap" />
 
           <div className="amodal-upload-outer">
             <div
-              className={`amodal-upload ${errors.file ? "is-invalid" : ""}`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={onDrop}
+              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${!canUpload ? "is-disabled" : ""}`}
+              onDragOver={(e) => canUpload && e.preventDefault()}
+              onDrop={(e) => canUpload && onDrop(e)}
             >
               <div className="amodal-upload-inner">
                 <div className="amodal-upload-title">Drag and Drop</div>
                 <div className="amodal-upload-sub">Or click to upload</div>
                 <div className="amodal-upload-hint">
-                  Accepted File Type: mp4, pdf, pptx
+                  Accepted File Type: mp4, pdf, ppt, pptx (≤ 1GB)
                 </div>
               </div>
+
               <input
                 type="file"
+                key={file ? file.name : "nofile"} // lets users re-pick same file
                 className="amodal-file-input"
                 onChange={onPick}
-                accept=".mp4,.pdf,.pptx"
+                accept=".mp4,.pdf,.ppt,.pptx"
+                disabled={!canUpload} // prevent file pick when disabled
               />
             </div>
 
-            {/* no inline file error */}
+            {file && (
+              <div className="amodal-filechip">
+                <span className="amodal-filechip-name">{file.name}</span>
+                {typeof file.size === "number" && (
+                  <span className="amodal-filechip-size">
+                    {(file.size / 1_048_576).toFixed(1)} MB
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="amodal-filechip-x"
+                  onClick={() => canUpload && setFile(null)}
+                  aria-label="Remove file"
+                  disabled={!canUpload}
+                >
+                  ×
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
         <div className="amodal-actions amodal-actions-equal">
-          <button className="btn btn-outline amodal-btn-equal" onClick={onClose}>
+          <button
+            className="btn btn-outline amodal-btn-equal"
+            onClick={onClose}
+            disabled={busy}
+          >
             Cancel
           </button>
           <button

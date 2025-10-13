@@ -1,25 +1,27 @@
 /**
- * addLesson (Draft-only)
- * ----------------------
- * Local-only popup to stage a new lesson for the currently selected module.
- * Parent persists drafts when "Save Course" is clicked.
+ * addLesson (Draft-only UI)
+ * -------------------------
+ * Parent can still do immediate persist (upload + create) by passing an async onAddDraft.
+ * This component just validates and returns { title, file }.
  */
 
 import { useEffect, useMemo, useState } from "react";
 import "../css/addModule.css"; // reuse same styles
 
-const ALLOWED_EXT = [".mp4", ".pdf", ".pptx"];
+// Accept ppt as well (backend supports both ppt & pptx)
+const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
 const ALLOWED_MIME = new Set([
   "video/mp4",
   "application/pdf",
+  "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 
 export default function AddLesson({
   visible,
-  existingTitles = [],     // lesson titles in this module (persisted + drafts)
+  existingTitles = [], // lesson titles in this module (persisted + drafts)
   onClose,
-  onAddDraft,              // ({ title, file }) => void
+  onAddDraft, // async allowed: ({ title, file }) => Promise<void> | void
 }) {
   const [title, setTitle] = useState("");
   const [file, setFile] = useState(null);
@@ -33,6 +35,7 @@ export default function AddLesson({
     setFile(null);
     setErrors({});
     setBanner("");
+    setBusy(false);
   }, [visible]);
 
   const titleClash = useMemo(() => {
@@ -42,11 +45,24 @@ export default function AddLesson({
 
   const validateFile = (f) => {
     if (!f) return { ok: true };
-    const name = f.name.toLowerCase();
+
+    // 1) Size guard (1GB, matches backend limit)
+    const MAX = 1024 * 1024 * 1024; // 1GB
+    if (typeof f.size === "number" && f.size > MAX) {
+      return { ok: false, message: "File exceeds 1GB limit." };
+    }
+
+    // 2) Extension + MIME checks
+    const name = f.name?.toLowerCase?.() || "";
     const extOk = ALLOWED_EXT.some((ext) => name.endsWith(ext));
-    const mimeOk = ALLOWED_MIME.has(f.type) || f.type === "";
-    if (!extOk || !mimeOk)
-      return { ok: false, message: "Only .mp4, .pdf, .pptx files are allowed." };
+
+    // Some browsers don’t set a reliable mimetype – allow empty type if extension is OK
+    const type = f.type || "";
+    const mimeOk = type === "" ? extOk : ALLOWED_MIME.has(type);
+
+    if (!extOk || !mimeOk) {
+      return { ok: false, message: "Only .mp4, .pdf, .ppt, .pptx files are allowed." };
+    }
     return { ok: true };
   };
 
@@ -60,7 +76,11 @@ export default function AddLesson({
       setBanner(v.message);
       setFile(null);
     } else {
-      setErrors((prev) => { const p = { ...prev }; delete p.file; return p; });
+      setErrors((prev) => {
+        const p = { ...prev };
+        delete p.file;
+        return p;
+      });
       setBanner("");
       setFile(f);
     }
@@ -75,7 +95,11 @@ export default function AddLesson({
       setBanner(v.message);
       setFile(null);
     } else {
-      setErrors((prev) => { const p = { ...prev }; delete p.file; return p; });
+      setErrors((prev) => {
+        const p = { ...prev };
+        delete p.file;
+        return p;
+      });
       setBanner("");
       setFile(f);
     }
@@ -106,22 +130,37 @@ export default function AddLesson({
     return Object.keys(e).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validate()) return;
-    setBusy(true);
-    onAddDraft?.({ title: title.trim(), file });
-    setBusy(false);
-    onClose?.();
+    try {
+      setBusy(true);
+      await onAddDraft?.({ title: title.trim(), file }); // allow async
+      onClose?.();
+    } catch (err) {
+      const msg = err?.message || "Failed to save lesson.";
+      setBanner(msg);
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (!visible) return null;
 
+  const canUpload = title.trim().length > 0 && !busy;
+
   return (
-    <div className="amodal-backdrop" onClick={onClose}>
+    <div className="amodal-backdrop" onClick={() => !busy && onClose?.()}>
       <div className="amodal" onClick={(e) => e.stopPropagation()}>
         <div className="amodal-head">
           <h3>Add Lesson</h3>
-          <button className="amodal-close" aria-label="Close" onClick={onClose}>×</button>
+          <button
+            className="amodal-close"
+            aria-label="Close"
+            onClick={onClose}
+            disabled={busy}
+          >
+            ×
+          </button>
         </div>
 
         {banner && <div className="amodal-alert amodal-alert-error">{banner}</div>}
@@ -135,44 +174,50 @@ export default function AddLesson({
             onChange={(e) => {
               setTitle(e.target.value);
               if (errors.title) {
-                setErrors((p) => { const q = { ...p }; delete q.title; return q; });
+                setErrors((p) => {
+                  const q = { ...p };
+                  delete q.title;
+                  return q;
+                });
               }
               if (banner) setBanner("");
             }}
+            disabled={busy}
           />
 
           <div className="amodal-field-gap" />
 
           <div className="amodal-upload-outer">
             <div
-              className={`amodal-upload ${errors.file ? "is-invalid" : ""}`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={onDrop}
+              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${!canUpload ? "is-disabled" : ""}`}
+              onDragOver={(e) => canUpload && e.preventDefault()}
+              onDrop={(e) => canUpload && onDrop(e)}
             >
               <div className="amodal-upload-inner">
                 <div className="amodal-upload-title">Drag and Drop</div>
                 <div className="amodal-upload-sub">Or click to upload</div>
                 <div className="amodal-upload-hint">
-                  Accepted File Type: mp4, pdf, pptx
+                  Accepted File Type: mp4, pdf, ppt, pptx
                 </div>
               </div>
               <input
                 type="file"
                 className="amodal-file-input"
                 onChange={onPick}
-                accept=".mp4,.pdf,.pptx"
+                accept=".mp4,.pdf,.ppt,.pptx"
+                disabled={!canUpload} // prevent file pick when disabled
               />
             </div>
 
-            {/* no inline error; banner handles it */}
             {file && (
               <div className="amodal-filechip">
                 <span className="amodal-filechip-name">{file.name}</span>
                 <button
                   type="button"
                   className="amodal-filechip-x"
-                  onClick={() => setFile(null)}
+                  onClick={() => !busy && setFile(null)}
                   aria-label="Remove file"
+                  disabled={busy}
                 >
                   ×
                 </button>
@@ -182,8 +227,18 @@ export default function AddLesson({
         </div>
 
         <div className="amodal-actions amodal-actions-equal">
-          <button className="btn btn-outline amodal-btn-equal" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary amodal-btn-equal" onClick={handleSave} disabled={busy}>
+          <button
+            className="btn btn-outline amodal-btn-equal"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button
+            className="btn btn-primary amodal-btn-equal"
+            onClick={handleSave}
+            disabled={busy}
+          >
             {busy ? "Saving…" : "Save"}
           </button>
         </div>
