@@ -56,39 +56,96 @@
   color: #1271ff;
 }
 
-.course-cards-container {
+.course-slider-container {
   display: flex;
+  align-items: center;
   gap: 16px;
-  justify-content: flex-start;
-  align-items: stretch;
   padding: 2px 0;
   padding-left: 6px;
   margin-right: 5px;
+}
+
+.course-slider {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  flex: 1;
+  padding: 8px 0;
+}
+
+.course-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.course-slider {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.course-slider-nav {
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid #1271ff;
+  border-radius: 50%;
+  background-color: white;
+  color: #1271ff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.course-slider-nav:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
+.course-slider-nav:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background-color: #f8fafc;
+  border-color: #dbe7ff;
+  color: #94a3b8;
+}
+
+.course-slider-nav:disabled:hover {
+  background-color: #f8fafc;
+  border-color: #dbe7ff;
+  color: #94a3b8;
+}
+
+.course-slider-nav .material-symbols-outlined {
+  font-size: 20px;
 }
 
 .course-card {
   border: 1.5px solid #1271ff;
   border-radius: 20px;
   padding: 28px 30px;
-  background-color: white;
+  background-color: #1271ff;
   height: 132px;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
-  flex: 1;
+  flex: 0 0 260px;
   min-width: 260px;
   cursor: pointer;
   transition: all 0.3s ease;
   position: relative;
   font: inherit;
-  color: inherit;
+  color: #ffffff;
   text-align: left;
   outline: none;
 }
 
 .course-card--status {
-  flex: 1 1 200px;
-  min-width: 180px;
+  flex: 0 0 260px;
+  min-width: 260px;
+  background-color: #f8fafc;
+  color: #475569;
   justify-content: center;
   align-items: center;
   cursor: default;
@@ -96,6 +153,7 @@
 
 .course-card--error {
   border-color: #d64545;
+  color: #d64545;
 }
 
 .course-card-content {
@@ -113,7 +171,7 @@
   font-family: "Montserrat", sans-serif;
   font-size: 15px;
   font-weight: 500;
-  color: black;
+  color: inherit;
   text-align: left;
   word-wrap: break-word;
   overflow-wrap: break-word;
@@ -121,15 +179,15 @@
 }
 
 .course-card:not(.course-card--status):hover {
-  background-color: #1271ff;
+  background-color: #0f5add;
 }
 
 .course-card:not(.course-card--status):hover .course-card-label {
-  color: white;
+  color: inherit;
 }
 
 .course-card:not(.course-card--status):active {
-  background-color: #1271ff;
+  background-color: #0b49c1;
 }
 
 .mainDashboard .success-modal-backdrop {

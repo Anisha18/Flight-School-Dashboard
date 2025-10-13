@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../css/mainDashboard.css";
 import "../css/studentToolBar.css";
@@ -50,6 +50,8 @@ export default function MainDashboard() {
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState("");
   const [showAllStudents, setShowAllStudents] = useState(false);
+  const [isCourseScrollable, setIsCourseScrollable] = useState(false);
+  const courseSliderRef = useRef(null);
 
   const handleAllocateStudent = () => {
     navigate("/student-groups");
@@ -118,9 +120,37 @@ export default function MainDashboard() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const updateScrollable = () => {
+      if (!courseSliderRef.current) {
+        setIsCourseScrollable(false);
+        return;
+      }
+      const { scrollWidth, clientWidth } = courseSliderRef.current;
+      setIsCourseScrollable(scrollWidth - clientWidth > 4);
+    };
+
+    const timer = requestAnimationFrame(updateScrollable);
+    window.addEventListener("resize", updateScrollable);
+
+    return () => {
+      cancelAnimationFrame(timer);
+      window.removeEventListener("resize", updateScrollable);
+    };
+  }, [courses, coursesLoading, coursesError]);
+
   const handleCourseClick = (courseId) => {
     if (!courseId) return;
     navigate(`/edit-course?id=${courseId}`);
+  };
+
+  const scrollCourses = (direction) => {
+    if (!courseSliderRef.current) return;
+    const scrollAmount = direction === "left" ? -320 : 320;
+    courseSliderRef.current.scrollBy({
+      left: scrollAmount,
+      behavior: "smooth",
+    });
   };
 
   const handleStudentClick = (studentId) => {
@@ -262,40 +292,67 @@ export default function MainDashboard() {
           <div className="course-library-header">
             <h4 className="course-library-title">Course Library</h4>
           </div>
-          
-          <div className="course-cards-container">
-            {coursesLoading && (
-              <div className="course-card course-card--status">
-                <span className="course-card-label">Loading courses…</span>
-              </div>
-            )}
 
-            {!!coursesError && !coursesLoading && (
-              <div className="course-card course-card--status course-card--error">
-                <span className="course-card-label">{coursesError}</span>
-              </div>
-            )}
+          <div className="course-slider-container">
+            <button
+              type="button"
+              className="course-slider-nav"
+              aria-label="Scroll courses left"
+              onClick={() => scrollCourses("left")}
+              disabled={!isCourseScrollable}
+            >
+              <span className="material-symbols-outlined">chevron_left</span>
+            </button>
 
-            {!coursesLoading &&
-              !coursesError &&
-              courses.map((course) => (
-                <button
-                  key={course.id}
-                  type="button"
-                  className="course-card"
-                  onClick={() => handleCourseClick(course.id)}
+            <div className="course-slider" ref={courseSliderRef}>
+              {coursesLoading && (
+                <div className="course-card course-card--status" role="status">
+                  <span className="course-card-label">Loading courses…</span>
+                </div>
+              )}
+
+              {!!coursesError && !coursesLoading && (
+                <div
+                  className="course-card course-card--status course-card--error"
+                  role="alert"
                 >
-                  <div className="course-card-content">
-                    <span className="course-card-label">{course.title}</span>
-                  </div>
-                </button>
-              ))}
+                  <span className="course-card-label">{coursesError}</span>
+                </div>
+              )}
 
-            {!coursesLoading && !coursesError && courses.length === 0 && (
-              <div className="course-card course-card--status">
-                <span className="course-card-label">No courses available.</span>
-              </div>
-            )}
+              {!coursesLoading &&
+                !coursesError &&
+                courses.map((course) => (
+                  <button
+                    key={course.id}
+                    type="button"
+                    className="course-card"
+                    onClick={() => handleCourseClick(course.id)}
+                  >
+                    <div className="course-card-content">
+                      <span className="course-card-label">{course.title}</span>
+                    </div>
+                  </button>
+                ))}
+
+              {!coursesLoading && !coursesError && courses.length === 0 && (
+                <div className="course-card course-card--status">
+                  <span className="course-card-label">
+                    No courses available.
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="course-slider-nav"
+              aria-label="Scroll courses right"
+              onClick={() => scrollCourses("right")}
+              disabled={!isCourseScrollable}
+            >
+              <span className="material-symbols-outlined">chevron_right</span>
+            </button>
           </div>
         </div>
 
