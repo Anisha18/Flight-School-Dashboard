@@ -4,8 +4,9 @@ const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const Enrolment = require("../models/enrolmentModel");
 const User = require("../models/userModel");
+const axios = require("axios");
 const { version } = require("mongoose");
-const { deleteFileFromMinio } = require("../utils/minioUpload"); 
+const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload"); 
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---- Utility: hydrate course with modules + lessons ----
@@ -16,13 +17,9 @@ async function hydrateCourse(courseId) {
 
   if (!course) return null;
 
-  // Extract Module IDs (DBRef or ObjectId)
   const moduleIds = (course.modules || []).map(m => m?.$id || m?.oid || m);
-
-  // Fetch modules
   let modules = await Module.find({ _id: { $in: moduleIds } }).lean();
 
-  // For each module, fetch lessons
   for (let mod of modules) {
     const lessonIds = (mod.lessons || []).map(l => l?.$id || l?.oid || l);
     mod.lessons = await Lesson.find({ _id: { $in: lessonIds } }).lean();
@@ -31,6 +28,23 @@ async function hydrateCourse(courseId) {
   course.modules = modules;
   return course;
 }
+
+// ---- helper: fire-and-forget convertSlides for a lesson ----
+function triggerSlideConversion(req, lessonId) {
+  try {
+    const base = `${req.protocol}://${req.get("host")}`;
+    // Fire-and-forget; don’t await
+    fetch(`${base}/api/media/lesson/${lessonId}/convertSlides`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    }).catch(err => {
+      console.warn("[convertSlides] background trigger failed:", err?.message || err);
+    });
+  } catch (e) {
+    console.warn("[convertSlides] trigger error:", e?.message || e);
+  }
+}
+
 
 // ---- Get course by ID ----
 exports.getCourseById = async (req, res) => {
@@ -160,6 +174,11 @@ exports.createCourse = async (req, res) => {
           media,
         });
 
+        // --- ADDED: trigger slide conversion in background if ppt/pptx ---
+        if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+          triggerSlideConversion(req, createdLesson._id);
+        }
+
         await Module.updateOne(
           { _id: newModule._id },
           { $push: { lessons: createdLesson._id } }
@@ -200,7 +219,6 @@ exports.updateCourse = async (req, res) => {
           .json({ message: "Course title cannot be empty." });
       }
 
-      // Check if another course already has this title
       const existing = await Course.findOne({
         _id: { $ne: id },
         title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" },
@@ -231,7 +249,6 @@ exports.updateCourse = async (req, res) => {
   }
 };
 
-// ---- Delete course (cascade modules + lessons) ----
 // ---- Delete course (cascade modules + lessons, with MinIO cleanup) ----
 exports.deleteCourse = async (req, res) => {
   try {
@@ -365,14 +382,18 @@ exports.addModule = async (req, res) => {
         ) {
           candidate = `${baseLessonTitle} (${i++})`;
         }
-        // eslint-disable-next-line no-param-reassign
-        // use candidate
         const created = await Lesson.create({
           title: candidate,
           moduleId: newModule._id,
           order: 0,
           media,
         });
+
+        // --- ADDED: trigger conversion if ppt/pptx ---
+        if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+          triggerSlideConversion(req, created._id);
+        }
+
         await Module.updateOne(
           { _id: newModule._id },
           { $push: { lessons: created._id } }
@@ -384,6 +405,12 @@ exports.addModule = async (req, res) => {
           order: 0,
           media,
         });
+
+        // --- ADDED: trigger conversion if ppt/pptx ---
+        if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+          triggerSlideConversion(req, created._id);
+        }
+
         await Module.updateOne(
           { _id: newModule._id },
           { $push: { lessons: created._id } }
@@ -479,7 +506,7 @@ exports.updateModuleTitle = async (req, res) => {
   }
 };
 
-// ---- Add a lesson (now supports optional media from MinIO) ----
+// ---- Add a lesson (supports optional media from MinIO) ----
 exports.addLesson = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
@@ -493,7 +520,6 @@ exports.addLesson = async (req, res) => {
       return res.status(400).json({ message: "Lesson title is required." });
     }
 
-    // Duplicate check within this module
     const dup = await Lesson.findOne({
       moduleId: id,
       title: { $regex: `^${escapeRx(trimmed)}$`, $options: "i" },
@@ -509,7 +535,6 @@ exports.addLesson = async (req, res) => {
       });
     }
 
-    // Optional media subdocument (comes from /api/media/upload result)
     let media = null;
     if (file?.fileName && file?.mime) {
       const m = String(file.mime).toLowerCase();
@@ -526,7 +551,7 @@ exports.addLesson = async (req, res) => {
           size: Number(file.size || 0),
           objectKey: file.fileName,      // MinIO object key from /media/upload
           fileUrl: file.fileUrl || "",   // optional (public-read buckets)
-          pages: [],                     // future: per page for slides
+          pages: [],                     // per-slide metadata saved later
         };
       }
     }
@@ -536,8 +561,13 @@ exports.addLesson = async (req, res) => {
       title: trimmed,
       moduleId: id,
       order,
-      media, // attach if present
+      media,
     });
+
+    // --- ADDED: trigger slide conversion in background if ppt/pptx ---
+    if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+      triggerSlideConversion(req, newLesson._id);
+    }
 
     await Module.updateOne({ _id: id }, { $push: { lessons: newLesson._id } });
 
@@ -551,7 +581,7 @@ exports.addLesson = async (req, res) => {
   }
 };
 
-// ---- Delete a lesson (also delete media object in MinIO if present) ----
+// ---- Delete a lesson (also delete media + slide images in MinIO if present) ----
 exports.deleteLesson = async (req, res) => {
   try {
     const { id } = req.params; // lessonId
@@ -559,19 +589,26 @@ exports.deleteLesson = async (req, res) => {
     const lesson = await Lesson.findById(id).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    // Find parent module to hydrate its course
     const moduleDoc = await Module.findById(lesson.moduleId)
       .select("courseId")
       .lean();
     if (!moduleDoc)
       return res.status(404).json({ message: "Parent module not found" });
 
-    // Best-effort cleanup in MinIO
+    // Best-effort cleanup for slide images
+    if (Array.isArray(lesson.media?.pages)) {
+      for (const p of lesson.media.pages) {
+        if (p?.objectKey) {
+          try { await deleteFileFromMinio(p.objectKey); } catch (e) {
+            console.warn("MinIO cleanup slide:", p.objectKey, e.message);
+          }
+        }
+      }
+    }
+    // Best-effort cleanup for original media object
     if (lesson.media?.objectKey) {
-      try {
-        await deleteFileFromMinio(lesson.media.objectKey);
-      } catch (e) {
-        console.warn("MinIO cleanup:", e.message);
+      try { await deleteFileFromMinio(lesson.media.objectKey); } catch (e) {
+        console.warn("MinIO cleanup media:", e.message);
       }
     }
 
@@ -604,7 +641,6 @@ exports.updateLessonTitle = async (req, res) => {
 
     const trimmedTitle = title.trim();
 
-    // Grab the module title and courseId for nicer error/hydrate
     const moduleDoc = await Module.findById(lesson.moduleId)
       .select("title courseId")
       .lean();
@@ -637,7 +673,7 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
-// ---- Get all courses (list view) ----
+// ---- Get all courses ----
 exports.getAllCourses = async (req, res) => {
   try {
     const courses = await Course.find({})
@@ -759,5 +795,64 @@ exports.updateCourseStatus = async (req, res) => {
   } catch (error) {
     console.error("Error updating course status:", error);
     res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+/* ---------------------------
+   NEW: per-slide pages API
+----------------------------*/
+
+// GET /api/course/lessons/:lessonId/pages
+exports.getLessonPages = async (req, res) => {
+  try {
+    const { lessonId } = req.params;
+    const lesson = await Lesson.findById(lessonId).lean();
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const pages = Array.isArray(lesson.media?.pages) ? lesson.media.pages : [];
+    res.status(200).json({ pages });
+  } catch (err) {
+    console.error("getLessonPages error:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
+// PUT /api/course/lessons/:lessonId/pages
+// Body: { pages: [{ index, title, visible, objectKey }] }
+// Only title/visible/order/index/objectKey are honored.
+exports.updateLessonPages = async (req, res) => {
+  try {
+    const { lessonId } = req.params;
+    const { pages } = req.body;
+
+    if (!Array.isArray(pages)) {
+      return res.status(400).json({ message: "pages must be an array" });
+    }
+
+    const lesson = await Lesson.findById(lessonId);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    // Normalize and validate minimal fields
+    const nextPages = pages
+      .map((p, i) => ({
+        index: Number.isFinite(p.index) ? p.index : i,              // 0..N-1
+        title: typeof p.title === "string" ? p.title : `Slide ${i+1}`,
+        visible: typeof p.visible === "boolean" ? p.visible : true,
+        objectKey: typeof p.objectKey === "string" ? p.objectKey : "",
+      }))
+      .filter(p => p.objectKey); // must have objectKey (the image in MinIO)
+
+    // Sort by index to keep stable order
+    nextPages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+
+    // Ensure media exists
+    lesson.media = lesson.media || {};
+    lesson.media.pages = nextPages;
+    await lesson.save();
+
+    res.status(200).json({ ok: true, pages: lesson.media.pages });
+  } catch (err) {
+    console.error("updateLessonPages error:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };

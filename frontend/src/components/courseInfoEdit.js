@@ -1,3 +1,4 @@
+// src/components/CourseInfoEdit.jsx
 import React, { useEffect, useState, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -76,7 +77,6 @@ export default function CourseInfoEdit() {
 
   useEffect(() => {
     if (id) {
-      // eslint-disable-next-line react-hooks/exhaustive-deps
       fetchCourse();
       fetchGroups();
     }
@@ -133,11 +133,11 @@ export default function CourseInfoEdit() {
       throw new Error(err?.message || "Upload failed");
     }
     const data = await res.json();
-    // expecting: { ok:true, file:{ fileName, fileUrl, mime, size, title, uploadedAt, kind? } }
+    // expecting: { file:{ fileName, fileUrl, mime, size, title, uploadedAt } }
     return data.file || null;
   }
 
-  // ---------- SAVE COURSE persists everything (including files) ----------
+  // ---------- SAVE COURSE persists everything (no client PPTX conversion) ----------
   const handleSaveCourse = async () => {
     try {
       // 0) Delete queued lessons (persisted only)
@@ -197,8 +197,12 @@ export default function CourseInfoEdit() {
       // Helper: upload file if present and return meta (or null)
       const uploadIfAny = async (maybeFile) => {
         if (!maybeFile) return null;
-        return await uploadToServer(maybeFile); // returns { fileName, fileUrl, mime, size, ... }
+        return await uploadToServer(maybeFile); // { fileName, fileUrl, mime, size, ... }
       };
+
+      // NOTE: We do NOT convert PPTX client-side anymore.
+      // If a file is ppt/pptx, the backend (LibreOffice/soffice) job
+      // should populate lesson.media.pages after lesson creation.
 
       // 4) Persist draft modules (create), then persist their lessons WITH FILES
       for (const d of draftModules) {
@@ -216,7 +220,7 @@ export default function CourseInfoEdit() {
 
         // Combine lessons from module popup + draftLessonsByModule
         const allDraftLessons = [
-          ...(d.lessons || []), // ⬅ includes first lesson from AddModule (now captured)
+          ...(d.lessons || []),
           ...(draftLessonsByModule[d._id] || []),
         ];
 
@@ -232,10 +236,12 @@ export default function CourseInfoEdit() {
 
         for (const l of uniqueLessons) {
           const fileMeta = await uploadIfAny(l.file);
+          // Create the lesson
           await axios.post(
             `${API_BASE}/api/course/modules/${created._id}/lessons`,
             fileMeta ? { title: l.title.trim(), file: fileMeta } : { title: l.title.trim() }
           );
+          // If ppt/pptx, backend job should convert to PNGs and update pages later.
         }
       }
 
@@ -251,6 +257,7 @@ export default function CourseInfoEdit() {
             `${API_BASE}/api/course/modules/${modId}/lessons`,
             fileMeta ? { title, file: fileMeta } : { title }
           );
+          // If ppt/pptx, backend job should convert to PNGs and update pages later.
         }
       }
 
@@ -643,7 +650,7 @@ export default function CourseInfoEdit() {
           const originalLesson = originalLessons.find(
             (l) => l._id === currentLesson._id
           );
-        if (originalLesson && currentLesson.title !== originalLesson.title) {
+          if (originalLesson && currentLesson.title !== originalLesson.title) {
             lessonTitlesChanged = true;
             break;
           }
@@ -1572,7 +1579,7 @@ export default function CourseInfoEdit() {
 
         {/* ---------- POPUPS ---------- */}
 
-        {/* Add Module popup — now truly draft until Save, and captures lesson + file */}
+        {/* Add Module popup — draft until Save, captures lesson + file */}
         <AddModule
           visible={showAddModule}
           existingTitles={[
