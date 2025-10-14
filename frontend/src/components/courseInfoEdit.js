@@ -157,11 +157,10 @@ export default function CourseInfoEdit() {
     setSlidesState(s => ({ ...s, slides: s.slides.map(x => x.id === id ? { ...x, title: val } : x), dirty: true }));
   }
   function slides_onVisibilityChange(id, v) {
-    // IMPORTANT: do NOT hide image — only apply an overlay in the manager.
     setSlidesState(s => ({
       ...s,
       slides: s.slides.map(x => x.id === id ? { ...x, visible: v } : x),
-      rev: Date.now(), // force re-render so mask updates instantly
+      rev: Date.now(),
       dirty: true
     }));
   }
@@ -286,7 +285,7 @@ export default function CourseInfoEdit() {
         const pages = slidesState.slides.map((s, i) => ({
           index: i,
           title: s.title || `Slide ${i + 1}`,
-          visible: s.visible !== false, // <- persisted visibility only
+          visible: s.visible !== false,
           objectKey: s.objectKey,
         }));
         await axios.put(`${API_BASE}/api/course/lessons/${slidesState.lessonId}/pages`, { pages });
@@ -306,7 +305,6 @@ export default function CourseInfoEdit() {
         setSelectedModule(refreshed || null);
       }
 
-      // Reload slides if this lesson is still open
       if (slidesState.lessonId) {
         await loadLessonSlides(slidesState.lessonId);
       } else {
@@ -321,10 +319,23 @@ export default function CourseInfoEdit() {
     }
   };
 
+  // [NEW] make delete navigate past the unsaved-changes guard
+  const navigationConfirmedRef = useRef(false);
+  const isNavigatingRef = useRef(false);
+
   const handleDeleteCourse = async () => {
-    try { await axios.delete(`${API_BASE}/api/course/${id}`); }
-    catch (err) { console.error("Error deleting course:", err); }
-    finally { navigate(-1); }
+    try {
+      await axios.delete(`${API_BASE}/api/course/${id}`);
+    } catch (err) {
+      console.error("Error deleting course:", err);
+      setErrorMsg({ show: true, text: err?.response?.data?.message || "Failed to delete course" });
+      return;
+    } finally {
+      navigationConfirmedRef.current = true; // skip intercept
+      isNavigatingRef.current = false;
+      setHasChanges(false);
+      navigate("/media"); // explicit destination is safer than -1
+    }
   };
 
   const handleGroupClick = (groupId) => {
@@ -545,7 +556,6 @@ export default function CourseInfoEdit() {
       if (lessonTitlesChanged) break;
     }
 
-    // Only set dirty when user actually changed slides
     const slidesEdited = Boolean(slidesState.dirty);
 
     return (
@@ -589,8 +599,7 @@ export default function CourseInfoEdit() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasChanges]);
 
-  const navigationConfirmedRef = useRef(false);
-  const isNavigatingRef = useRef(false);
+  // intercept navigation for unsaved changes
   useEffect(() => {
     const originalPushState = window.history.pushState;
     const originalReplaceState = window.history.replaceState;
@@ -790,7 +799,7 @@ export default function CourseInfoEdit() {
           </div>
         </div>
 
-        {/* Confirm dialogs (unchanged)… */}
+        {/* Confirm dialogs */}
         {showExitConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -812,6 +821,7 @@ export default function CourseInfoEdit() {
             </div>
           </div>
         )}
+
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -839,6 +849,7 @@ export default function CourseInfoEdit() {
             </div>
           </div>
         )}
+
         {showDeleteLessonConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -877,6 +888,30 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
+        {/* [NEW] Delete Course modal */}
+        {showDeleteCourseConfirm && (
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden>
+                  <span className="material-symbols-outlined">warning</span>
+                </span>
+                Delete Course?
+              </h3>
+              <p>
+                Are you sure you want to delete <strong>{courseTitle}</strong> and all of its modules and lessons? This cannot be undone.
+              </p>
+              <div className="confirm-buttons">
+                <button className="btn cancel-btn" onClick={() => setShowDeleteCourseConfirm(false)}>Cancel</button>
+                <button className="btn confirm-btn" onClick={async () => {
+                  setShowDeleteCourseConfirm(false);
+                  await handleDeleteCourse();
+                }}>Delete</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Access Groups */}
         <div className="access-groups-section-cie">
           <h2 className="section-header-cie">Student Access Groups</h2>
@@ -895,7 +930,7 @@ export default function CourseInfoEdit() {
             </div>
           </div>
         </div>
-        
+
         {/* Modules */}
         <div className="modules-section-cie">
           <div className="course-title-header-cie">
@@ -1007,7 +1042,6 @@ export default function CourseInfoEdit() {
                                   if (selectedLessonForUpload?.lesson?._localUrl) {
                                     try { URL.revokeObjectURL(selectedLessonForUpload.lesson._localUrl); } catch {}
                                   }
-                                  // make temp URL for local drafts
                                   let localUrl = null, localKind = null;
                                   const f = lesson.file;
                                   if (!lesson?.media?.objectKey && typeof File !== "undefined" && f instanceof File) {
