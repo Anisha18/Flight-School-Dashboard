@@ -652,18 +652,27 @@ exports.updateLessonTitle = async (req, res) => {
 // ---- Update lesson content (EditorJS / Saved Items / Image URLs) ----
 exports.updateLessonContent = async (req, res) => {
   try {
-    const lesson = await Lesson.findById(req.params.id);
+    const { id } = req.params;
+    const lesson = await Lesson.findById(id);
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
     const newItems = req.body.savedItems || [];
     const oldItems = lesson.savedItems || [];
 
-    // Delete removed image files from MinIO
+    // --- Identify removed images to delete from MinIO ---
     const removedImages = oldItems
-      .filter((old) => old.type === "image" && old.imageUrl && !newItems.some((n) => n.imageUrl === old.imageUrl))
-      .map((i) => path.basename(i.imageUrl)); // extract objectKey
+      .filter(
+        (old) =>
+          old.type === "image" &&
+          old.imageUrl &&
+          !newItems.some((n) => {
+            const oldName = path.basename(old.imageUrl);
+            const newName = n.imageUrl ? path.basename(n.imageUrl) : "";
+            return oldName === newName;
+          })
+      )
+      .map((i) => path.basename(i.imageUrl));
 
-    // --- Delete removed image files from MinIO ---
     for (const key of removedImages) {
       try {
         await deleteFileFromMinio(key);
@@ -672,13 +681,40 @@ exports.updateLessonContent = async (req, res) => {
       }
     }
 
-    lesson.savedItems = newItems;
+    // --- Build clean savedItems array ---
+    const updatedItems = newItems.map((item) => {
+      // If this is an image coming from localhost preview, skip that and preserve original
+      if (item.type === "image") {
+        const isLocal =
+          item.imageUrl &&
+          (item.imageUrl.startsWith("blob:") ||
+            item.imageUrl.includes("localhost") ||
+            item.imageUrl.startsWith("http://127.0.0.1"));
+
+        if (isLocal) {
+          // Find the matching old item (same content maybe)
+          const match = oldItems.find(
+            (old) =>
+              old.type === "image" &&
+              old.content === item.content &&
+              old.imageUrl &&
+              !old.imageUrl.includes("localhost")
+          );
+          return match
+            ? { ...item, imageUrl: match.imageUrl } // keep old URL
+            : { ...item }; // fallback (in case user forgot to upload)
+        }
+      }
+      return item;
+    });
+
+    lesson.savedItems = updatedItems;
     await lesson.save();
 
     res.json({ message: "Lesson content updated", lesson });
   } catch (err) {
     console.error("Error updating lesson:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };
 
