@@ -1,8 +1,5 @@
-/* LessonSlidesManager */
-
+/* Container */
 .lsm { width: 100%; max-width: 100%; background: #f5f5f5; padding: 16px; border-radius: 8px; box-sizing: border-box; }
-.lsm-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.lsm-heading { margin: 0; font-family: "Montserrat", sans-serif; font-weight: 600; font-size: 16px; }
 
 /* rows list */
 .lsm-list { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
@@ -10,7 +7,7 @@
 /* row */
 .lsm-row { display: flex; align-items: center; gap: 10px; transition: all 0.2s ease; border-radius: 8px; padding: 5px; margin: 2px 0; user-select: none; }
 .lsm-row:hover { background-color: rgba(18, 113, 255, 0.05); }
-.lsm-row.dragging { opacity: 0.5; transform: rotate(2deg); }
+.lsm-row.dragging { opacity: 0.6; transform: scale(.998); }
 
 /* delete btn */
 .lsm-del { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; transition: all 0.3s ease; background: transparent; border: none; }
@@ -31,7 +28,6 @@
 .lsm-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
 .lsm-title-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
 .lsm-title-label { font-family: "Montserrat", sans-serif; font-weight: 500; font-size: 14px; color: #333; white-space: nowrap; }
-
 .lsm-title-input { flex: 1; padding: 8px 12px; border: 2px solid #ddd; border-radius: 6px; font-family: "Montserrat", sans-serif; font-size: 14px; outline: none; transition: border-color 0.3s ease; }
 .lsm-title-input:focus { border-color: #1271ff; box-shadow: 0 0 0 2px rgba(18,113,255,0.2); }
 
@@ -42,41 +38,45 @@
 
 /* preview */
 .lsm-preview { flex: 1; min-height: 120px; display: flex; align-items: center; justify-content: center; }
-.lsm-preview-inner { width: 100%; display: flex; justify-content: center; align-items: center; }
+.lsm-preview-inner { width: 100%; display: flex; justify-content: center; align-items: center; position: relative; }
 .lsm-img { width: 100%; height: auto; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); object-fit: cover; }
 
-.lsm-placeholder { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #999; padding: 30px; }
-.lsm-placeholder .material-symbols-outlined { font-size: 48px; color: #ddd; }
-.lsm-placeholder-text { font-family: "Montserrat", sans-serif; font-size: 14px; font-weight: 500; }
+/* when hidden – keep image but grey it */
+.lsm-row.is-hidden .lsm-preview-inner { filter: grayscale(1) brightness(.9); }
+.lsm-hidden-mask { position:absolute; inset:0; background: rgba(17, 24, 39, 0.12); }
+.lsm-hidden-badge { position:absolute; top:10px; right:10px; background:#111827; color:#fff; border-radius:999px; font-size:12px; padding:4px 10px; display:flex; gap:6px; align-items:center; }
 
-/* status */
-.lsm-status { display: flex; justify-content: flex-end; padding-top: 10px; border-top: 1px solid #eee; }
-.lsm-status-pill { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-family: "Montserrat", sans-serif; font-size: 12px; font-weight: 500; }
-.lsm-status-pill.is-visible { color: #1271ff; }
-.lsm-status-pill.is-hidden { background-color: rgba(156,156,156,0.1); color: #9c9c9c; }
-.lsm-status-pill .material-symbols-outlined { font-size: 16px; }
+/* compact reorder */
+.lsm-reorder-compact { display:flex; align-items:center; gap:6px; }
+.lsm-ord-btn { border:1px solid #d1d5db; background:#fff; border-radius:8px; padding:6px; line-height:0; }
+.lsm-ord-btn:disabled { opacity:.4; cursor:not-allowed; }
+.lsm-move-to { display:inline-flex; align-items:center; gap:6px; margin-left:4px; }
+.lsm-move-to select { padding:6px 8px; border-radius:8px; border:1px solid #d1d5db; }
 
 /* empty */
 .lsm-empty { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
 .lsm-empty-icon { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: black; }
 .lsm-empty-icon .material-symbols-outlined { color: black; font-size: 24px; font-weight: bold; }
-
 .lsm-empty-panel { flex: 1; min-height: 80px; background: #fff; border: 2px solid #ddd; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
 .lsm-empty-text { font-family: "Montserrat", sans-serif; font-size: 14px; color: #333; }
 
-/* basic buttons (if not defined globally) */
-.btn { padding: 8px 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
-.btn-primary { background: #2563eb; color: #fff; border-color: #2563eb; }
-
-/* responsive */
-@media (max-width: 768px) {
-  .lsm { padding: 12px; }
-  .lsm-controls { flex-direction: column; align-items: stretch; gap: 10px; }
-  .lsm-title-wrap { flex-direction: column; min-width: auto; }
+/* lessonSlidesManager.css — replace the global .btn rules with these */
+.lsm .btn { 
+  padding: 8px 12px; 
+  border-radius: 8px; 
+  border: 1px solid #d1d5db; 
+  background: #fff; 
 }
-@media (max-width: 480px) {
-  .lsm-row { gap: 8px; }
-  .lsm-del, .lsm-drag { width: 40px; height: 40px; }
-  .lsm-del .material-symbols-outlined { font-size: 20px; }
-  .lsm-drag .material-symbols-outlined { font-size: 18px; }
+
+.lsm .btn.btn-outline { 
+  background: #fff; 
+}
+
+/* hidden look (keeps preview visible) */
+.lsm-row.is-hidden .lsm-preview-inner { filter: grayscale(1) brightness(.92); }
+.lsm-hidden-mask { position:absolute; inset:0; background: rgba(17,24,39,.12); }
+.lsm-hidden-badge {
+  position:absolute; top:10px; right:10px;
+  background:#111827; color:#fff; border-radius:999px;
+  font-size:12px; padding:4px 10px; display:flex; gap:6px; align-items:center;
 }

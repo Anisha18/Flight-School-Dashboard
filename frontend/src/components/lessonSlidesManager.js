@@ -1,78 +1,89 @@
-// src/components/LessonSlidesManager.js
-import React, { useState, memo } from "react";
+import React, { useRef, useState, memo } from "react";
 import PropTypes from "prop-types";
 import "../css/lessonSlidesManager.css";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
-/**
- * LessonSlidesManager
- * -------------------
- * Pure UI to view/manage rendered slide images (PPT/PPTX only).
- *
- * Props:
- *  - slides: Array<{ id?: string|number, index?: number, imageUrl?: string, title?: string, visible?: boolean, _rev?: number }>
- *  - lessonId?: string
- *  - onTitleChange(id, newTitle)
- *  - onVisibilityChange(id, visible)
- *  - onDelete(id)
- *  - onReorder(fromIndex, toIndex)
- *  - onSave()
- *  - heading?: string
- */
 export default function LessonSlidesManager({
+  kind,
   slides = [],
   lessonId,
   onTitleChange = () => {},
   onVisibilityChange = () => {},
   onDelete = () => {},
   onReorder = () => {},
-  onSave,
-  heading = "Slides",
 }) {
+  const listRef = useRef(null);
+  const isSlidesKind = !kind || kind === "ppt" || kind === "pptx";
+  if (!isSlidesKind) return null;
+
+  // --- DnD helpers
+  const setDragPayload = (dt, index) => {
+    const v = String(index);
+    try { dt.setData("application/x-lsm-index", v); } catch {}
+    try { dt.setData("text/plain", v); } catch {}
+  };
+  const getDragPayload = (dt) => {
+    const a = dt.getData("application/x-lsm-index");
+    if (a) return parseInt(a, 10);
+    const b = dt.getData("text/plain");
+    if (b) return parseInt(b, 10);
+    return NaN;
+  };
+  const handleListDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+  const handleListDrop = (e) => {
+    e.preventDefault();
+    const from = getDragPayload(e.dataTransfer);
+    if (!Number.isInteger(from)) return;
+    const rows = Array.from(listRef.current?.querySelectorAll(".lsm-row") || []);
+    if (rows.length === 0) return;
+    const y = e.clientY;
+    let to = rows.length - 1;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].getBoundingClientRect();
+      const mid = r.top + r.height / 2;
+      if (y < mid) { to = i; break; }
+    }
+    if (from !== to) onReorder(from, to);
+  };
+
   const handleDragStart = (e, index) => {
-    e.dataTransfer.setData("text/plain", String(index));
-    e.dataTransfer.effectAllowed = "move";
+    setDragPayload(e.dataTransfer, index);
     const row = e.currentTarget.closest(".lsm-row");
     if (row) row.classList.add("dragging");
   };
-
   const handleDragEnd = (e) => {
     const row = e.currentTarget.closest(".lsm-row");
     if (row) row.classList.remove("dragging");
   };
-
-  const handleDragOver = (e) => {
+  const handleDropOnRow = (e, dropIndex) => {
+    e.preventDefault();
+    const from = getDragPayload(e.dataTransfer);
+    if (!Number.isInteger(from)) return;
+    if (from !== dropIndex) onReorder(from, dropIndex);
+  };
+  const handleDragOverRow = (e) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
   };
 
-  const handleDrop = (e, dropIndex) => {
-    e.preventDefault();
-    const dragIndex = parseInt(e.dataTransfer.getData("text/plain"), 10);
-    if (Number.isNaN(dragIndex) || dragIndex === dropIndex) return;
-    if (dropIndex < 0 || dropIndex >= slides.length) return;
-    onReorder(dragIndex, dropIndex);
-  };
-
   return (
     <div className="lsm">
-      <div className="lsm-toolbar">
-        <h4 className="lsm-heading">{heading}</h4>
-        {onSave && (
-          <button className="btn btn-primary" onClick={onSave} type="button">
-            Save
-          </button>
-        )}
-      </div>
-
-      <div className="lsm-list">
-        {slides.map((s, index) => {
-          const rowId = s.id ?? index; // stable fallback if no id provided
+      <div
+        className="lsm-list"
+        ref={listRef}
+        onDragOver={handleListDragOver}
+        onDrop={handleListDrop}
+      >
+        {slides.map((s, listIndex) => {
+          const rowId = s.id ?? listIndex;
           return (
             <SlideRow
-              key={`${lessonId || "no-lesson"}-${s.index ?? rowId}`} // stable composite key
-              index={index}
+              key={rowId}
+              index={listIndex}
               rowId={rowId}
               lessonId={lessonId}
               slide={s}
@@ -82,8 +93,9 @@ export default function LessonSlidesManager({
               onReorder={onReorder}
               handleDragStart={handleDragStart}
               handleDragEnd={handleDragEnd}
-              handleDragOver={handleDragOver}
-              handleDrop={handleDrop}
+              handleDragOverRow={handleDragOverRow}
+              handleDropOnRow={handleDropOnRow}
+              total={slides.length}
             />
           );
         })}
@@ -95,7 +107,7 @@ export default function LessonSlidesManager({
             </div>
             <div className="lsm-empty-panel">
               <div className="lsm-empty-text">
-                No slides to display yet. Add a PPTX in “Add Lesson”, then come back here to manage.
+                No slides to display yet.
               </div>
             </div>
           </div>
@@ -116,44 +128,50 @@ const SlideRow = memo(function SlideRow({
   onReorder,
   handleDragStart,
   handleDragEnd,
-  handleDragOver,
-  handleDrop,
+  handleDragOverRow,
+  handleDropOnRow,
+  total,
 }) {
   const [imgError, setImgError] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
 
   const visible = slide.visible !== false;
-  const placeholder = `Slide ${index + 1}`;
+  const placeholder = `Page ${index + 1}`;
 
-  // Prefer server-provided index when available; fall back to current array index.
-  const effectiveIndex = slide.index ?? index;
+  // Use source index if present so previews work BEFORE save re-order persist
+  const effectiveIndex = Number.isFinite(slide.srcIdx) ? slide.srcIdx : index;
 
-  // Stable cache-buster: only changes when parent passes a new revision/etag/updatedAt
   const bust = slide._rev ?? slide.etag ?? slide.updatedAt ?? 0;
+  // --- after effectiveIndex / bust are computed ---
+  const previewUrl = slide.objectKey
+    ? `${API_BASE}/api/media/object/${encodeURIComponent(slide.objectKey)}/stream`
+    : (lessonId != null
+        ? `${API_BASE}/api/media/lesson/${lessonId}/slide/${effectiveIndex}`
+        : null);
 
-  // If caller didn't give imageUrl, build it from server slide stream using effective index.
-  let computedImgUrl =
-    slide.imageUrl ??
-    (lessonId != null && effectiveIndex != null
-      ? `${API_BASE}/api/media/lesson/${lessonId}/slide/${effectiveIndex}${
-          bust ? `?b=${encodeURIComponent(bust)}` : ""
-        }`
-      : null);
-
-  // Local retry helper to bust cache without changing server revision
-  if (computedImgUrl && retryTick > 0) {
-    computedImgUrl += (computedImgUrl.includes("?") ? "&" : "?") + `r=${retryTick}`;
+  // cache-buster so toggle/reorder reflect instantly
+  let computedImgUrl = previewUrl;
+  if (computedImgUrl) {
+    const sep = computedImgUrl.includes("?") ? "&" : "?";
+    const rev = slide._rev ?? slide.etag ?? slide.updatedAt ?? 0;
+    computedImgUrl += `${sep}b=${encodeURIComponent(rev)}`;
+    if (retryTick > 0) computedImgUrl += `&r=${retryTick}`;
   }
+
+  const moveUp = () => onReorder(index, Math.max(0, index - 1));
+  const moveDown = () => onReorder(index, Math.min(total - 1, index + 1));
+  const moveTo = (pos) => {
+    const to = Math.min(Math.max(0, pos), total - 1);
+    if (to !== index) onReorder(index, to);
+  };
 
   return (
     <div
-      className="lsm-row"
+      className={`lsm-row ${visible ? "" : "is-hidden"}`}
       data-index={index}
-      onDragOver={handleDragOver}
-      onDrop={(e) => handleDrop(e, index)}
+      onDragOver={handleDragOverRow}
+      onDrop={(e) => handleDropOnRow(e, index)}
     >
-      {/* Delete */}
       <button
         type="button"
         className="lsm-del"
@@ -170,36 +188,18 @@ const SlideRow = memo(function SlideRow({
         <span className="material-symbols-outlined">remove</span>
       </button>
 
-      {/* Drag handle */}
       <div
         className="lsm-drag"
         role="button"
         tabIndex={0}
         aria-label="Reorder slide"
-        aria-grabbed={isDragging ? "true" : "false"}
         draggable
-        onDragStart={(e) => {
-          setIsDragging(true);
-          handleDragStart(e, index);
-        }}
-        onDragEnd={(e) => {
-          setIsDragging(false);
-          handleDragEnd(e);
-        }}
+        onDragStart={(e) => handleDragStart(e, index)}
+        onDragEnd={handleDragEnd}
         onKeyDown={(e) => {
-          // keyboard fallback (Alt+ArrowUp/Down)
           if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
             e.preventDefault();
-            const to =
-              e.key === "ArrowUp"
-                ? Math.max(0, index - 1)
-                : Math.min(
-                    Number(
-                      e.currentTarget?.closest(".lsm-list")?.children?.length ?? 1
-                    ) - 1,
-                    index + 1
-                  );
-            if (to !== index) onReorder(index, to);
+            e.key === "ArrowUp" ? moveUp() : moveDown();
           }
         }}
         title="Drag to reorder (Alt+↑/↓ to move)"
@@ -207,7 +207,6 @@ const SlideRow = memo(function SlideRow({
         <span className="material-symbols-outlined">drag_indicator</span>
       </div>
 
-      {/* Slide panel */}
       <div className="lsm-panel">
         <div className="lsm-controls">
           <div className="lsm-title-wrap">
@@ -215,23 +214,13 @@ const SlideRow = memo(function SlideRow({
             <input
               type="text"
               className="lsm-title-input"
-              value={slide.title ?? ""} // controlled
+              value={slide.title ?? ""}
               onChange={(e) => onTitleChange(rowId, e.target.value)}
               placeholder={`${placeholder} title…`}
             />
           </div>
 
-          <div
-            className="lsm-vis-wrap"
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === " " || e.key === "Enter") {
-                e.preventDefault();
-                onVisibilityChange(rowId, !visible);
-              }
-            }}
-          >
+          <div className="lsm-vis-wrap">
             <label className="lsm-vis-label">
               <input
                 type="checkbox"
@@ -242,26 +231,56 @@ const SlideRow = memo(function SlideRow({
               <span className="lsm-vis-text">Show this slide</span>
             </label>
           </div>
+
+          <div className="lsm-reorder-compact">
+            <button className="lsm-ord-btn" onClick={moveUp} disabled={index === 0} title="Move up">
+              <span className="material-symbols-outlined">arrow_upward</span>
+            </button>
+            <button
+              className="lsm-ord-btn"
+              onClick={moveDown}
+              disabled={index === total - 1}
+              title="Move down"
+            >
+              <span className="material-symbols-outlined">arrow_downward</span>
+            </button>
+            <label className="lsm-move-to">
+              <span>Pos</span>
+              <select value={index} onChange={(e) => moveTo(parseInt(e.target.value, 10))}>
+                {Array.from({ length: total }, (_, i) => (
+                  <option key={i} value={i}>
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         <div
           className="lsm-preview"
           onDragStart={(e) => {
-            // prevent the preview image becoming the drag "ghost"
             if (e.target.tagName === "IMG") e.preventDefault();
           }}
         >
           {computedImgUrl && !imgError ? (
             <div className="lsm-preview-inner">
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
               <img
                 src={computedImgUrl}
                 className="lsm-img"
-                alt={slide.title || `Slide ${effectiveIndex + 1}`}
+                alt={slide.title || `Slide ${index + 1}`}
                 onError={() => setImgError(true)}
                 draggable={false}
               />
-              {visible === false && <div className="lsm-hidden-mask">Hidden</div>}
+              {visible === false && (
+                <>
+                  <div className="lsm-hidden-mask" />
+                  <div className="lsm-hidden-badge">
+                    <span className="material-symbols-outlined">visibility_off</span>
+                    Hidden
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className="lsm-placeholder">
@@ -272,7 +291,6 @@ const SlideRow = memo(function SlideRow({
                   type="button"
                   className="btn btn-outline"
                   onClick={() => {
-                    // Clear error and nudge local cache-buster
                     setImgError(false);
                     setRetryTick((x) => x + 1);
                   }}
@@ -283,31 +301,21 @@ const SlideRow = memo(function SlideRow({
             </div>
           )}
         </div>
-
-        <div className="lsm-status">
-          <span
-            className={`lsm-status-pill ${visible ? "is-visible" : "is-hidden"}`}
-            aria-pressed={visible ? "true" : "false"}
-          >
-            <span className="material-symbols-outlined">
-              {visible ? "visibility" : "visibility_off"}
-            </span>
-            {visible ? "Visible" : "Hidden"}
-          </span>
-        </div>
       </div>
     </div>
   );
 });
 
 LessonSlidesManager.propTypes = {
+  kind: PropTypes.string,
   slides: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-      index: PropTypes.number,
+      srcIdx: PropTypes.number,            // original source index for preview
       imageUrl: PropTypes.string,
       title: PropTypes.string,
       visible: PropTypes.bool,
+      objectKey: PropTypes.string,
       _rev: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
       etag: PropTypes.string,
       updatedAt: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
@@ -318,6 +326,4 @@ LessonSlidesManager.propTypes = {
   onVisibilityChange: PropTypes.func,
   onDelete: PropTypes.func,
   onReorder: PropTypes.func,
-  onSave: PropTypes.func,
-  heading: PropTypes.string,
 };

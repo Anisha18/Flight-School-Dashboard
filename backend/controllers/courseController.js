@@ -4,9 +4,8 @@ const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const Enrolment = require("../models/enrolmentModel");
 const User = require("../models/userModel");
-const axios = require("axios");
 const { version } = require("mongoose");
-const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload"); 
+const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload");
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---- Utility: hydrate course with modules + lessons ----
@@ -302,7 +301,7 @@ exports.deleteCourse = async (req, res) => {
 exports.addModule = async (req, res) => {
   try {
     const { id } = req.params; // courseId
-    const { title, lessonTitle, file } = req.body; 
+    const { title, lessonTitle, file } = req.body;
     // file?: { fileName, fileUrl, mime, size }  // comes from /api/media/upload
 
     if (!title || !title.trim()) {
@@ -802,12 +801,18 @@ exports.updateCourseStatus = async (req, res) => {
    NEW: per-slide pages API
 ----------------------------*/
 
-// GET /api/course/lessons/:lessonId/pages
+// GET /api/course/lessons/:lessonId/pages  — **ppt/pptx only**
 exports.getLessonPages = async (req, res) => {
   try {
     const { lessonId } = req.params;
     const lesson = await Lesson.findById(lessonId).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const kind = String(lesson.media?.kind || "").toLowerCase();
+    if (!["ppt", "pptx"].includes(kind)) {
+      // PDFs and MP4s don’t expose page controls
+      return res.status(400).json({ message: "Pages are available only for PPT/PPTX lessons" });
+    }
 
     const pages = Array.isArray(lesson.media?.pages) ? lesson.media.pages : [];
     res.status(200).json({ pages });
@@ -817,9 +822,9 @@ exports.getLessonPages = async (req, res) => {
   }
 };
 
-// PUT /api/course/lessons/:lessonId/pages
+
+// PUT /api/course/lessons/:lessonId/pages — **ppt/pptx only**
 // Body: { pages: [{ index, title, visible, objectKey }] }
-// Only title/visible/order/index/objectKey are honored.
 exports.updateLessonPages = async (req, res) => {
   try {
     const { lessonId } = req.params;
@@ -832,20 +837,24 @@ exports.updateLessonPages = async (req, res) => {
     const lesson = await Lesson.findById(lessonId);
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    // Normalize and validate minimal fields
+    const kind = String(lesson.media?.kind || "").toLowerCase();
+    if (!["ppt", "pptx"].includes(kind)) {
+      return res.status(400).json({ message: "Pages can be updated only for PPT/PPTX lessons" });
+    }
+
+    const prefix = `lessons/${lessonId}/slides/`;
+
     const nextPages = pages
       .map((p, i) => ({
-        index: Number.isFinite(p.index) ? p.index : i,              // 0..N-1
+        index: Number.isFinite(p.index) ? p.index : i,
         title: typeof p.title === "string" ? p.title : `Slide ${i+1}`,
         visible: typeof p.visible === "boolean" ? p.visible : true,
         objectKey: typeof p.objectKey === "string" ? p.objectKey : "",
       }))
-      .filter(p => p.objectKey); // must have objectKey (the image in MinIO)
+      .filter(p => p.objectKey && p.objectKey.startsWith(prefix));
 
-    // Sort by index to keep stable order
     nextPages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 
-    // Ensure media exists
     lesson.media = lesson.media || {};
     lesson.media.pages = nextPages;
     await lesson.save();

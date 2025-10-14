@@ -20,4 +20,8 @@ router.delete("/media", mediaController.deleteObject);
 router.get("/media/lesson/:lessonId/stream", mediaController.streamLessonMedia);
 router.get("/media/lesson/:lessonId/slide/:index", mediaController.streamLessonSlide);
 
+// Stream by exact MinIO objectKey (works even if the slide is hidden)
+router.get("/media/object/:key/stream", mediaController.streamByObjectKey);
+
+
 module.exports = router;
