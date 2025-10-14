@@ -659,19 +659,19 @@ exports.updateLessonContent = async (req, res) => {
     const newItems = req.body.savedItems || [];
     const oldItems = lesson.savedItems || [];
 
-    // --- Identify removed images to delete from MinIO ---
+    // --- Identify removed images (by MinIO object key / filename) ---
     const removedImages = oldItems
       .filter(
         (old) =>
           old.type === "image" &&
           old.imageUrl &&
           !newItems.some((n) => {
-            const oldName = path.basename(old.imageUrl);
-            const newName = n.imageUrl ? path.basename(n.imageUrl) : "";
-            return oldName === newName;
+            const oldKey = path.basename(old.imageUrl.split("?")[0]); // strip query params
+            const newKey = n.imageUrl ? path.basename(n.imageUrl.split("?")[0]) : "";
+            return oldKey === newKey;
           })
       )
-      .map((i) => path.basename(i.imageUrl));
+      .map((i) => path.basename(i.imageUrl.split("?")[0]));
 
     for (const key of removedImages) {
       try {
@@ -683,28 +683,35 @@ exports.updateLessonContent = async (req, res) => {
 
     // --- Build clean savedItems array ---
     const updatedItems = newItems.map((item) => {
-      // If this is an image coming from localhost preview, skip that and preserve original
-      if (item.type === "image") {
+      if (item.type === "image" && item.imageUrl) {
+        const url = item.imageUrl;
         const isLocal =
-          item.imageUrl &&
-          (item.imageUrl.startsWith("blob:") ||
-            item.imageUrl.includes("localhost") ||
-            item.imageUrl.startsWith("http://127.0.0.1"));
+          url.startsWith("blob:") ||
+          url.includes("localhost") ||
+          url.startsWith("http://127.0.0.1");
 
-        if (isLocal) {
-          // Find the matching old item (same content maybe)
-          const match = oldItems.find(
-            (old) =>
-              old.type === "image" &&
-              old.content === item.content &&
-              old.imageUrl &&
-              !old.imageUrl.includes("localhost")
+        // For deployment: allow pre-signed URLs, skip overwriting if same file
+        const newKey = path.basename(url.split("?")[0]);
+
+        const match = oldItems.find((old) => {
+          const oldKey = old.imageUrl
+            ? path.basename(old.imageUrl.split("?")[0])
+            : null;
+          return (
+            old.type === "image" &&
+            oldKey === newKey &&
+            old.imageUrl &&
+            !old.imageUrl.includes("localhost")
           );
-          return match
-            ? { ...item, imageUrl: match.imageUrl } // keep old URL
-            : { ...item }; // fallback (in case user forgot to upload)
+        });
+
+        if (isLocal && match) {
+          return { ...item, imageUrl: match.imageUrl }; // keep old presigned or public MinIO URL
         }
+
+        return item;
       }
+
       return item;
     });
 
