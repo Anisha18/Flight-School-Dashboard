@@ -110,6 +110,29 @@
   left: 0; width: 30%;
   animation: lsm-ind 1.3s infinite ease-in-out;
 }
+
+/* allow drop-line indicator */
+.lsm-row { position: relative; }
+
+/* blue line showing where the slide will drop (before this row) */
+.lsm-row.lsm-drop-before::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -4px;
+  height: 4px;
+  border-radius: 2px;
+  background: #1271ff;
+  pointer-events: none;
+}
+
+.lsm-progress-surface { pointer-events: auto; position: relative; z-index: 2; }
+
+.lsm .btn { pointer-events: auto; }
+
+.lsm-progress, .lsm-progress-bar { pointer-events: none; }
+
 @keyframes lsm-ind {
   0% { left: -30%; width: 30%; }
   50% { left: 35%; width: 30%; }

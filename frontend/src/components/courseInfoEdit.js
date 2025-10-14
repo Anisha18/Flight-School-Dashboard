@@ -62,7 +62,7 @@ export default function CourseInfoEdit() {
   const [textInputValue, setTextInputValue] = useState("");
   const [savedItems, setSavedItems] = useState([]);
 
-  // Slides state (now includes `dirty` to control Save button)
+  // Slides state (single active lesson view)
   const [slidesState, setSlidesState] = useState({
     lessonId: null,
     slides: [],
@@ -71,6 +71,9 @@ export default function CourseInfoEdit() {
     dirty: false,
   });
   const [slidesBusy, setSlidesBusy] = useState(false);
+
+  // Cache: lessonId -> { slides, originalKeys:Set, rev, dirty }
+  const [slidesDrafts, setSlidesDrafts] = useState({});
 
   // --- Conversion polling state (for progress bar + auto-refresh) ---
   const [conversionStatus, setConversionStatus] = useState({
@@ -87,7 +90,6 @@ export default function CourseInfoEdit() {
       fetchCourse();
       fetchGroups();
     }
-    // cleanup on unmount
     return () => {
       if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
       lastLessonPolledRef.current = null;
@@ -139,10 +141,18 @@ export default function CourseInfoEdit() {
     return data.file || null;
   }
 
-  // ---------- Slides (LOCAL) ----------
-  async function loadLessonSlides(lessonId) {
+  // ---------- Slides (LOCAL + CACHE) ----------
+  async function loadLessonSlides(lessonId, { preferCache = true } = {}) {
     setSlidesBusy(true);
     try {
+      // 1) Use cached drafts if available
+      if (preferCache && slidesDrafts[lessonId]) {
+        const cached = slidesDrafts[lessonId];
+        setSlidesState({ lessonId, ...cached, rev: Date.now() });
+        return cached.slides.length;
+      }
+
+      // 2) Load from server
       const { data } = await axios.get(`${API_BASE}/api/course/lessons/${lessonId}/pages`);
       const pages = Array.isArray(data?.pages) ? data.pages : [];
       const slides = pages.map((p, i) => ({
@@ -152,18 +162,21 @@ export default function CourseInfoEdit() {
         visible: p.visible !== false,
         objectKey: p.objectKey || "",
       }));
-      setSlidesState({
-        lessonId,
+      const next = {
         slides,
         originalKeys: new Set(slides.map(s => s.objectKey).filter(Boolean)),
         rev: Date.now(),
         dirty: false, // freshly loaded
-      });
+      };
+      setSlidesDrafts(prev => ({ ...prev, [lessonId]: { ...next } }));
+      setSlidesState({ lessonId, ...next });
       return slides.length;
     } catch (e) {
       console.error("loadLessonSlides", e);
       setErrorMsg({ show: true, text: "Failed to load slides." });
-      setSlidesState({ lessonId, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+      const empty = { slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false };
+      setSlidesDrafts(prev => ({ ...prev, [lessonId]: { ...empty } }));
+      setSlidesState({ lessonId, ...empty });
       return 0;
     } finally {
       setSlidesBusy(false);
@@ -171,25 +184,37 @@ export default function CourseInfoEdit() {
   }
 
   function slides_onTitleChange(id, val) {
-    setSlidesState(s => ({ ...s, slides: s.slides.map(x => x.id === id ? { ...x, title: val } : x), dirty: true }));
+    setSlidesState(s => {
+      const slides = s.slides.map(x => x.id === id ? { ...x, title: val } : x);
+      const next = { ...s, slides, dirty: true };
+      setSlidesDrafts(prev => ({ ...prev, [s.lessonId]: { slides, originalKeys: s.originalKeys, rev: next.rev, dirty: true } }));
+      return next;
+    });
   }
   function slides_onVisibilityChange(id, v) {
-    setSlidesState(s => ({
-      ...s,
-      slides: s.slides.map(x => x.id === id ? { ...x, visible: v } : x),
-      rev: Date.now(),
-      dirty: true
-    }));
+    setSlidesState(s => {
+      const slides = s.slides.map(x => x.id === id ? { ...x, visible: v } : x);
+      const next = { ...s, slides, rev: Date.now(), dirty: true };
+      setSlidesDrafts(prev => ({ ...prev, [s.lessonId]: { slides, originalKeys: s.originalKeys, rev: next.rev, dirty: true } }));
+      return next;
+    });
   }
   function slides_onDelete(id) {
-    setSlidesState(s => ({ ...s, slides: s.slides.filter(x => x.id !== id), rev: Date.now(), dirty: true }));
+    setSlidesState(s => {
+      const slides = s.slides.filter(x => x.id !== id);
+      const next = { ...s, slides, rev: Date.now(), dirty: true };
+      setSlidesDrafts(prev => ({ ...prev, [s.lessonId]: { slides, originalKeys: s.originalKeys, rev: next.rev, dirty: true } }));
+      return next;
+    });
   }
   function slides_onReorder(from, to) {
     setSlidesState(s => {
       const arr = [...s.slides];
       const [it] = arr.splice(from, 1);
       arr.splice(to, 0, it);
-      return { ...s, slides: arr, rev: Date.now(), dirty: true };
+      const next = { ...s, slides: arr, rev: Date.now(), dirty: true };
+      setSlidesDrafts(prev => ({ ...prev, [s.lessonId]: { slides: arr, originalKeys: s.originalKeys, rev: next.rev, dirty: true } }));
+      return next;
     });
   }
 
@@ -203,7 +228,6 @@ export default function CourseInfoEdit() {
         message: data?.message || "",
       });
     } catch {
-      // endpoint may not exist — show indeterminate
       setConversionStatus((s) => (s.state === "idle" ? { state: "processing", progress: null, message: "" } : s));
     }
   };
@@ -221,10 +245,9 @@ export default function CourseInfoEdit() {
 
       pollTriesRef.current += 1;
 
-      // try to get real % (best-effort)
       fetchConversionStatus(lessonId).catch(() => {});
 
-      const count = await loadLessonSlides(lessonId);
+      const count = await loadLessonSlides(lessonId, { preferCache: false });
       if (count > 0) {
         setConversionStatus({ state: "done", progress: 100, message: "" });
         lastLessonPolledRef.current = null;
@@ -244,7 +267,7 @@ export default function CourseInfoEdit() {
     tick();
   };
 
-  // Auto-load slides when a PPT/PPTX lesson is opened
+  // Auto-load slides when a PPT/PPTX lesson is opened (prefer cached)
   useEffect(() => {
     const l = selectedLessonForUpload?.lesson;
     if (!l) return;
@@ -252,7 +275,7 @@ export default function CourseInfoEdit() {
     const isId = /^[a-f0-9]{24}$/i.test(String(l._id || ""));
     if ((k === "ppt" || k === "pptx") && isId && slidesState.lessonId !== l._id) {
       (async () => {
-        const count = await loadLessonSlides(l._id);
+        const count = await loadLessonSlides(l._id, { preferCache: true });
         if (count === 0) {
           startSlidesPolling(l._id);
         } else {
@@ -354,21 +377,22 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // Persist slides only if edited
-      if (slidesState.lessonId && slidesState.dirty) {
-        const currentKeys = new Set(slidesState.slides.map(s => s.objectKey).filter(Boolean));
-        const removed = [...slidesState.originalKeys].filter(k => k && !currentKeys.has(k));
+      // Persist slides for every lesson that has dirty drafts
+      for (const [lessonId, draft] of Object.entries(slidesDrafts)) {
+        if (!draft?.dirty) continue;
+        const currentKeys = new Set(draft.slides.map(s => s.objectKey).filter(Boolean));
+        const removed = [...draft.originalKeys].filter(k => k && !currentKeys.has(k));
         for (const key of removed) {
           try { await axios.delete(`${API_BASE}/api/media/${encodeURIComponent(key)}`); }
           catch (e) { console.warn("Failed to delete slide object:", key, e?.response?.data?.message || e.message); }
         }
-        const pages = slidesState.slides.map((s, i) => ({
+        const pages = draft.slides.map((s, i) => ({
           index: i,
           title: s.title || `Slide ${i + 1}`,
-          visible: s.visible !== false, // <- persisted visibility only
+          visible: s.visible !== false,
           objectKey: s.objectKey,
         }));
-        await axios.put(`${API_BASE}/api/course/lessons/${slidesState.lessonId}/pages`, { pages });
+        await axios.put(`${API_BASE}/api/course/lessons/${lessonId}/pages`, { pages });
       }
 
       const latestCourse = await fetchCourse();
@@ -385,11 +409,18 @@ export default function CourseInfoEdit() {
         setSelectedModule(refreshed || null);
       }
 
-      // Reload slides if this lesson is still open
-      if (slidesState.lessonId) {
-        await loadLessonSlides(slidesState.lessonId);
-      } else {
-        setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+      // mark all slide drafts as clean and update originals
+      setSlidesDrafts(prev => {
+        const n = { ...prev };
+        for (const k of Object.keys(n)) {
+          const ok = new Set(n[k].slides.map(s => s.objectKey).filter(Boolean));
+          n[k] = { ...n[k], dirty: false, originalKeys: ok };
+        }
+        return n;
+      });
+      if (slidesState.lessonId && slidesDrafts[slidesState.lessonId]) {
+        const cached = slidesDrafts[slidesState.lessonId];
+        setSlidesState({ lessonId: slidesState.lessonId, ...cached, rev: Date.now(), dirty: false });
       }
 
       setHasChanges(false);
@@ -555,9 +586,8 @@ export default function CourseInfoEdit() {
     setShowCourseTitleDelete(false);
     setCourseTitleInEdit(false);
     setSelectedLessonForUpload(null);
-    setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+    // keep slides state & cache to preserve edits
 
-    // stop any ongoing poll
     if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
     lastLessonPolledRef.current = null;
     setConversionStatus({ state: "idle", progress: null, message: "" });
@@ -629,8 +659,9 @@ export default function CourseInfoEdit() {
       if (lessonTitlesChanged) break;
     }
 
-    // Only set dirty when user actually changed slides
-    const slidesEdited = Boolean(slidesState.dirty);
+    // Any dirty slide drafts anywhere
+    const slidesEdited =
+      slidesState.dirty || Object.values(slidesDrafts).some(d => d?.dirty);
 
     return (
       titleChanged ||
@@ -663,6 +694,7 @@ export default function CourseInfoEdit() {
     originalCourse,
     course,
     slidesState.dirty,
+    slidesDrafts,
   ]);
 
   useEffect(() => {
@@ -782,11 +814,10 @@ export default function CourseInfoEdit() {
               onVisibilityChange={slides_onVisibilityChange}
               onDelete={slides_onDelete}
               onReorder={slides_onReorder}
-              // new: progress + manual retry
               conversionStatus={conversionStatus}
               onRetryConversionCheck={async () => {
                 if (!slidesState.lessonId) return;
-                const count = await loadLessonSlides(slidesState.lessonId);
+                const count = await loadLessonSlides(slidesState.lessonId, { preferCache: false });
                 if (count === 0) startSlidesPolling(slidesState.lessonId);
               }}
             />
@@ -978,9 +1009,19 @@ export default function CourseInfoEdit() {
                   }
                   setSelectedModule(prev => prev ? { ...prev, lessons: (prev.lessons || []).filter(l => String(l._id) !== String(lesson._id)) } : prev);
                   setSelectedLessonForUpload(null);
+
+                  // Drop slide drafts for this lesson
+                  setSlidesDrafts(prev => {
+                    const n = { ...prev };
+                    delete n[String(lesson._id)];
+                    return n;
+                  });
+                  if (slidesState.lessonId === String(lesson._id)) {
+                    setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+                  }
+
                   setSelectedLessonForDeletion(null);
                   setShowDeleteLessonConfirm(false);
-                  setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
                 }}>Delete</button>
               </div>
             </div>
@@ -1049,7 +1090,7 @@ export default function CourseInfoEdit() {
                             try { URL.revokeObjectURL(selectedLessonForUpload.lesson._localUrl); } catch {}
                           }
                           setSelectedLessonForUpload(null);
-                          setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+                          // keep slides drafts; just stop polling
                           if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
                           lastLessonPolledRef.current = null;
                           setConversionStatus({ state: "idle", progress: null, message: "" });
@@ -1140,12 +1181,12 @@ export default function CourseInfoEdit() {
                                   const k = (lesson?.media?.kind || localKind || "").toLowerCase();
                                   if ((k === "ppt" || k === "pptx") && /^[a-f0-9]{24}$/i.test(String(lesson._id || ""))) {
                                     (async () => {
-                                      const count = await loadLessonSlides(lesson._id);
+                                      const count = await loadLessonSlides(lesson._id, { preferCache: true });
                                       if (count === 0) startSlidesPolling(lesson._id);
                                       else setConversionStatus({ state: "done", progress: 100, message: "" });
                                     })();
                                   } else {
-                                    setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+                                    // keep slides cache as-is; just reset progress UI
                                     setConversionStatus({ state: "idle", progress: null, message: "" });
                                   }
                                 }}
