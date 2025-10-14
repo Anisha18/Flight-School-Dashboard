@@ -80,3 +80,38 @@
   background:#111827; color:#fff; border-radius:999px;
   font-size:12px; padding:4px 10px; display:flex; gap:6px; align-items:center;
 }
+
+/* progress panel */
+.lsm-empty-col { display:flex; flex-direction:column; gap:10px; align-items:center; width:100%; }
+.lsm-empty-title { font-family:"Montserrat", sans-serif; font-weight:600; font-size:16px; color:#111; }
+.lsm-empty-sub { font-family:"Montserrat", sans-serif; font-size:13px; color:#444; text-align:center; }
+
+.lsm-empty-actions { margin-top:4px; }
+
+.lsm-progress {
+  width: 100%;
+  max-width: 520px;
+  height: 10px;
+  border-radius: 999px;
+  background: #eee;
+  overflow: hidden;
+  position: relative;
+}
+.lsm-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #1271ff;
+  transition: width .35s ease;
+}
+
+/* indeterminate animation */
+.lsm-progress--indeterminate .lsm-progress-bar {
+  position: absolute;
+  left: 0; width: 30%;
+  animation: lsm-ind 1.3s infinite ease-in-out;
+}
+@keyframes lsm-ind {
+  0% { left: -30%; width: 30%; }
+  50% { left: 35%; width: 30%; }
+  100% { left: 100%; width: 30%; }
+}

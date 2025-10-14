@@ -1,3 +1,4 @@
+// src/components/lessonSlidesManager.jsx
 import React, { useRef, useState, memo } from "react";
 import PropTypes from "prop-types";
 import "../css/lessonSlidesManager.css";
@@ -12,12 +13,14 @@ export default function LessonSlidesManager({
   onVisibilityChange = () => {},
   onDelete = () => {},
   onReorder = () => {},
+  conversionStatus = { state: "idle", progress: null, message: "" },
+  onRetryConversionCheck = () => {},
 }) {
   const listRef = useRef(null);
   const isSlidesKind = !kind || kind === "ppt" || kind === "pptx";
   if (!isSlidesKind) return null;
 
-  // --- DnD helpers
+  // --- DnD helpers 
   const setDragPayload = (dt, index) => {
     const v = String(index);
     try { dt.setData("application/x-lsm-index", v); } catch {}
@@ -30,10 +33,7 @@ export default function LessonSlidesManager({
     if (b) return parseInt(b, 10);
     return NaN;
   };
-  const handleListDragOver = (e) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  };
+  const handleListDragOver = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; };
   const handleListDrop = (e) => {
     e.preventDefault();
     const from = getDragPayload(e.dataTransfer);
@@ -49,7 +49,6 @@ export default function LessonSlidesManager({
     }
     if (from !== to) onReorder(from, to);
   };
-
   const handleDragStart = (e, index) => {
     setDragPayload(e.dataTransfer, index);
     const row = e.currentTarget.closest(".lsm-row");
@@ -59,16 +58,10 @@ export default function LessonSlidesManager({
     const row = e.currentTarget.closest(".lsm-row");
     if (row) row.classList.remove("dragging");
   };
-  const handleDropOnRow = (e, dropIndex) => {
-    e.preventDefault();
-    const from = getDragPayload(e.dataTransfer);
-    if (!Number.isInteger(from)) return;
-    if (from !== dropIndex) onReorder(from, dropIndex);
-  };
-  const handleDragOverRow = (e) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  };
+  const handleDropOnRow = (e, dropIndex) => { e.preventDefault(); const from = getDragPayload(e.dataTransfer); if (!Number.isInteger(from)) return; if (from !== dropIndex) onReorder(from, dropIndex); };
+  const handleDragOverRow = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; };
+
+  const showProgress = slides.length === 0 && (kind === "ppt" || kind === "pptx");
 
   return (
     <div className="lsm">
@@ -78,6 +71,44 @@ export default function LessonSlidesManager({
         onDragOver={handleListDragOver}
         onDrop={handleListDrop}
       >
+        {/* Progress / empty */}
+        {showProgress && (
+          <div className="lsm-empty">
+            <div className="lsm-empty-icon">
+              <span className="material-symbols-outlined">hourglass_top</span>
+            </div>
+            <div className="lsm-empty-panel">
+              <div className="lsm-empty-col">
+                <div className="lsm-empty-title">Converting slides…</div>
+
+                {/* Determinate if % is known, otherwise indeterminate */}
+                {typeof conversionStatus.progress === "number" ? (
+                  <div className="lsm-progress">
+                    <div className="lsm-progress-bar" style={{ width: `${conversionStatus.progress}%` }} />
+                  </div>
+                ) : (
+                  <div className="lsm-progress lsm-progress--indeterminate">
+                    <div className="lsm-progress-bar" />
+                  </div>
+                )}
+
+                <div className="lsm-empty-sub">
+                  {conversionStatus.state === "error"
+                    ? (conversionStatus.message || "Still converting in the background.")
+                    : (conversionStatus.message || "We’ll refresh automatically. You can continue editing.")}
+                </div>
+
+                <div className="lsm-empty-actions">
+                  <button className="btn" onClick={onRetryConversionCheck}>
+                    Retry Now
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Slides */}
         {slides.map((s, listIndex) => {
           const rowId = s.id ?? listIndex;
           return (
@@ -100,15 +131,14 @@ export default function LessonSlidesManager({
           );
         })}
 
-        {slides.length === 0 && (
+        {/* If not converting and still no slides (unlikely), show the old empty */}
+        {!showProgress && slides.length === 0 && (
           <div className="lsm-empty">
             <div className="lsm-empty-icon">
               <span className="material-symbols-outlined">slideshow</span>
             </div>
             <div className="lsm-empty-panel">
-              <div className="lsm-empty-text">
-                No slides to display yet.
-              </div>
+              <div className="lsm-empty-text">No slides to display yet.</div>
             </div>
           </div>
         )}
@@ -138,22 +168,19 @@ const SlideRow = memo(function SlideRow({
   const visible = slide.visible !== false;
   const placeholder = `Page ${index + 1}`;
 
-  // Use source index if present so previews work BEFORE save re-order persist
   const effectiveIndex = Number.isFinite(slide.srcIdx) ? slide.srcIdx : index;
-
   const bust = slide._rev ?? slide.etag ?? slide.updatedAt ?? 0;
-  // --- after effectiveIndex / bust are computed ---
+
   const previewUrl = slide.objectKey
     ? `${API_BASE}/api/media/object/${encodeURIComponent(slide.objectKey)}/stream`
     : (lessonId != null
         ? `${API_BASE}/api/media/lesson/${lessonId}/slide/${effectiveIndex}`
         : null);
 
-  // cache-buster so toggle/reorder reflect instantly
   let computedImgUrl = previewUrl;
   if (computedImgUrl) {
     const sep = computedImgUrl.includes("?") ? "&" : "?";
-    const rev = slide._rev ?? slide.etag ?? slide.updatedAt ?? 0;
+    const rev = bust;
     computedImgUrl += `${sep}b=${encodeURIComponent(rev)}`;
     if (retryTick > 0) computedImgUrl += `&r=${retryTick}`;
   }
@@ -178,12 +205,7 @@ const SlideRow = memo(function SlideRow({
         title="Delete slide"
         aria-label={`Delete ${placeholder}`}
         onClick={() => onDelete(rowId)}
-        onKeyDown={(e) => {
-          if (e.key === "Delete" || e.key === "Backspace") {
-            e.preventDefault();
-            onDelete(rowId);
-          }
-        }}
+        onKeyDown={(e) => { if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); onDelete(rowId); } }}
       >
         <span className="material-symbols-outlined">remove</span>
       </button>
@@ -236,33 +258,21 @@ const SlideRow = memo(function SlideRow({
             <button className="lsm-ord-btn" onClick={moveUp} disabled={index === 0} title="Move up">
               <span className="material-symbols-outlined">arrow_upward</span>
             </button>
-            <button
-              className="lsm-ord-btn"
-              onClick={moveDown}
-              disabled={index === total - 1}
-              title="Move down"
-            >
+            <button className="lsm-ord-btn" onClick={moveDown} disabled={index === total - 1} title="Move down">
               <span className="material-symbols-outlined">arrow_downward</span>
             </button>
             <label className="lsm-move-to">
               <span>Pos</span>
               <select value={index} onChange={(e) => moveTo(parseInt(e.target.value, 10))}>
                 {Array.from({ length: total }, (_, i) => (
-                  <option key={i} value={i}>
-                    {i + 1}
-                  </option>
+                  <option key={i} value={i}>{i + 1}</option>
                 ))}
               </select>
             </label>
           </div>
         </div>
 
-        <div
-          className="lsm-preview"
-          onDragStart={(e) => {
-            if (e.target.tagName === "IMG") e.preventDefault();
-          }}
-        >
+        <div className="lsm-preview" onDragStart={(e) => { if (e.target.tagName === "IMG") e.preventDefault(); }}>
           {computedImgUrl && !imgError ? (
             <div className="lsm-preview-inner">
               <img
@@ -272,7 +282,7 @@ const SlideRow = memo(function SlideRow({
                 onError={() => setImgError(true)}
                 draggable={false}
               />
-              {visible === false && (
+              {slide.visible === false && (
                 <>
                   <div className="lsm-hidden-mask" />
                   <div className="lsm-hidden-badge">
@@ -287,14 +297,7 @@ const SlideRow = memo(function SlideRow({
               <span className="material-symbols-outlined">image_not_supported</span>
               <span className="lsm-placeholder-text">{placeholder}</span>
               {computedImgUrl && (
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => {
-                    setImgError(false);
-                    setRetryTick((x) => x + 1);
-                  }}
-                >
+                <button type="button" className="btn btn-outline" onClick={() => { setImgError(false); setRetryTick((x) => x + 1); }}>
                   Retry
                 </button>
               )}
@@ -308,22 +311,26 @@ const SlideRow = memo(function SlideRow({
 
 LessonSlidesManager.propTypes = {
   kind: PropTypes.string,
-  slides: PropTypes.arrayOf(
-    PropTypes.shape({
-      id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-      srcIdx: PropTypes.number,            // original source index for preview
-      imageUrl: PropTypes.string,
-      title: PropTypes.string,
-      visible: PropTypes.bool,
-      objectKey: PropTypes.string,
-      _rev: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-      etag: PropTypes.string,
-      updatedAt: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-    })
-  ),
+  slides: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    srcIdx: PropTypes.number,
+    imageUrl: PropTypes.string,
+    title: PropTypes.string,
+    visible: PropTypes.bool,
+    objectKey: PropTypes.string,
+    _rev: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    etag: PropTypes.string,
+    updatedAt: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  })),
   lessonId: PropTypes.string,
   onTitleChange: PropTypes.func,
   onVisibilityChange: PropTypes.func,
   onDelete: PropTypes.func,
   onReorder: PropTypes.func,
+  conversionStatus: PropTypes.shape({
+    state: PropTypes.string,     // 'idle'|'processing'|'done'|'error'
+    progress: PropTypes.number,  // 0..100 | null
+    message: PropTypes.string,
+  }),
+  onRetryConversionCheck: PropTypes.func,
 };

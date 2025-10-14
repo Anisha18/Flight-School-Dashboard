@@ -72,11 +72,26 @@ export default function CourseInfoEdit() {
   });
   const [slidesBusy, setSlidesBusy] = useState(false);
 
+  // --- Conversion polling state (for progress bar + auto-refresh) ---
+  const [conversionStatus, setConversionStatus] = useState({
+    state: "idle", // 'idle' | 'processing' | 'done' | 'error'
+    progress: null, // number | null
+    message: "",
+  });
+  const pollTimerRef = useRef(null);
+  const pollTriesRef = useRef(0);
+  const lastLessonPolledRef = useRef(null);
+
   useEffect(() => {
     if (id) {
       fetchCourse();
       fetchGroups();
     }
+    // cleanup on unmount
+    return () => {
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      lastLessonPolledRef.current = null;
+    };
   }, [id]);
 
   const handleBackClick = () => {
@@ -144,10 +159,12 @@ export default function CourseInfoEdit() {
         rev: Date.now(),
         dirty: false, // freshly loaded
       });
+      return slides.length;
     } catch (e) {
       console.error("loadLessonSlides", e);
       setErrorMsg({ show: true, text: "Failed to load slides." });
       setSlidesState({ lessonId, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+      return 0;
     } finally {
       setSlidesBusy(false);
     }
@@ -176,6 +193,57 @@ export default function CourseInfoEdit() {
     });
   }
 
+  // ---- Conversion status (optional endpoint). Safe if 404. ----
+  const fetchConversionStatus = async (lessonId) => {
+    try {
+      const { data } = await axios.get(`${API_BASE}/api/media/lesson/${lessonId}/convertStatus`);
+      setConversionStatus({
+        state: data?.status || "processing",
+        progress: typeof data?.progress === "number" ? Math.max(0, Math.min(100, data.progress)) : null,
+        message: data?.message || "",
+      });
+    } catch {
+      // endpoint may not exist — show indeterminate
+      setConversionStatus((s) => (s.state === "idle" ? { state: "processing", progress: null, message: "" } : s));
+    }
+  };
+
+  // ---- Start polling until slides arrive (or timeout) ----
+  const startSlidesPolling = async (lessonId) => {
+    setConversionStatus({ state: "processing", progress: null, message: "" });
+    pollTriesRef.current = 0;
+    lastLessonPolledRef.current = lessonId;
+
+    if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+
+    const tick = async () => {
+      if (!lastLessonPolledRef.current || lastLessonPolledRef.current !== lessonId) return;
+
+      pollTriesRef.current += 1;
+
+      // try to get real % (best-effort)
+      fetchConversionStatus(lessonId).catch(() => {});
+
+      const count = await loadLessonSlides(lessonId);
+      if (count > 0) {
+        setConversionStatus({ state: "done", progress: 100, message: "" });
+        lastLessonPolledRef.current = null;
+        return;
+      }
+
+      const delays = [2000, 2000, 3000, 5000, 8000];
+      const d = delays[Math.min(delays.length - 1, pollTriesRef.current - 1)];
+      if (pollTriesRef.current >= 20) {
+        setConversionStatus({ state: "error", progress: null, message: "Still converting in the background." });
+        lastLessonPolledRef.current = null;
+        return;
+      }
+      pollTimerRef.current = setTimeout(tick, d);
+    };
+
+    tick();
+  };
+
   // Auto-load slides when a PPT/PPTX lesson is opened
   useEffect(() => {
     const l = selectedLessonForUpload?.lesson;
@@ -183,9 +251,21 @@ export default function CourseInfoEdit() {
     const k = (l?.media?.kind || l?._localKind || "").toLowerCase();
     const isId = /^[a-f0-9]{24}$/i.test(String(l._id || ""));
     if ((k === "ppt" || k === "pptx") && isId && slidesState.lessonId !== l._id) {
-      loadLessonSlides(l._id);
+      (async () => {
+        const count = await loadLessonSlides(l._id);
+        if (count === 0) {
+          startSlidesPolling(l._id);
+        } else {
+          setConversionStatus({ state: "done", progress: 100, message: "" });
+        }
+      })();
     }
-  }, [selectedLessonForUpload?.lesson?._id]); // eslint-disable-line
+    return () => {
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      lastLessonPolledRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLessonForUpload?.lesson?._id]);
 
   // ---------- SAVE ----------
   const handleSaveCourse = async () => {
@@ -285,7 +365,7 @@ export default function CourseInfoEdit() {
         const pages = slidesState.slides.map((s, i) => ({
           index: i,
           title: s.title || `Slide ${i + 1}`,
-          visible: s.visible !== false,
+          visible: s.visible !== false, // <- persisted visibility only
           objectKey: s.objectKey,
         }));
         await axios.put(`${API_BASE}/api/course/lessons/${slidesState.lessonId}/pages`, { pages });
@@ -305,6 +385,7 @@ export default function CourseInfoEdit() {
         setSelectedModule(refreshed || null);
       }
 
+      // Reload slides if this lesson is still open
       if (slidesState.lessonId) {
         await loadLessonSlides(slidesState.lessonId);
       } else {
@@ -319,23 +400,10 @@ export default function CourseInfoEdit() {
     }
   };
 
-  // [NEW] make delete navigate past the unsaved-changes guard
-  const navigationConfirmedRef = useRef(false);
-  const isNavigatingRef = useRef(false);
-
   const handleDeleteCourse = async () => {
-    try {
-      await axios.delete(`${API_BASE}/api/course/${id}`);
-    } catch (err) {
-      console.error("Error deleting course:", err);
-      setErrorMsg({ show: true, text: err?.response?.data?.message || "Failed to delete course" });
-      return;
-    } finally {
-      navigationConfirmedRef.current = true; // skip intercept
-      isNavigatingRef.current = false;
-      setHasChanges(false);
-      navigate("/media"); // explicit destination is safer than -1
-    }
+    try { await axios.delete(`${API_BASE}/api/course/${id}`); }
+    catch (err) { console.error("Error deleting course:", err); }
+    finally { navigate(-1); }
   };
 
   const handleGroupClick = (groupId) => {
@@ -488,6 +556,11 @@ export default function CourseInfoEdit() {
     setCourseTitleInEdit(false);
     setSelectedLessonForUpload(null);
     setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+
+    // stop any ongoing poll
+    if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+    lastLessonPolledRef.current = null;
+    setConversionStatus({ state: "idle", progress: null, message: "" });
   };
 
   const [showCourseTitleDelete, setShowCourseTitleDelete] = useState(false);
@@ -556,6 +629,7 @@ export default function CourseInfoEdit() {
       if (lessonTitlesChanged) break;
     }
 
+    // Only set dirty when user actually changed slides
     const slidesEdited = Boolean(slidesState.dirty);
 
     return (
@@ -599,7 +673,8 @@ export default function CourseInfoEdit() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasChanges]);
 
-  // intercept navigation for unsaved changes
+  const navigationConfirmedRef = useRef(false);
+  const isNavigatingRef = useRef(false);
   useEffect(() => {
     const originalPushState = window.history.pushState;
     const originalReplaceState = window.history.replaceState;
@@ -707,6 +782,13 @@ export default function CourseInfoEdit() {
               onVisibilityChange={slides_onVisibilityChange}
               onDelete={slides_onDelete}
               onReorder={slides_onReorder}
+              // new: progress + manual retry
+              conversionStatus={conversionStatus}
+              onRetryConversionCheck={async () => {
+                if (!slidesState.lessonId) return;
+                const count = await loadLessonSlides(slidesState.lessonId);
+                if (count === 0) startSlidesPolling(slidesState.lessonId);
+              }}
             />
           )}
         </div>
@@ -822,6 +904,23 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
+        {/* Delete course confirm */}
+        {showDeleteCourseConfirm && (
+          <div className="confirm-overlay">
+            <div className="confirm-modal">
+              <h3 className="confirm-title">
+                <span className="confirm-icon" aria-hidden><span className="material-symbols-outlined">warning</span></span>
+                Delete Course?
+              </h3>
+              <p>This will delete the course and all its modules and lessons. This action cannot be undone.</p>
+              <div className="confirm-buttons">
+                <button className="btn cancel-btn" onClick={() => setShowDeleteCourseConfirm(false)}>Cancel</button>
+                <button className="btn confirm-btn" onClick={handleDeleteCourse}>Delete</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {showDeleteModuleConfirm && (
           <div className="confirm-overlay">
             <div className="confirm-modal">
@@ -888,30 +987,6 @@ export default function CourseInfoEdit() {
           </div>
         )}
 
-        {/* [NEW] Delete Course modal */}
-        {showDeleteCourseConfirm && (
-          <div className="confirm-overlay">
-            <div className="confirm-modal">
-              <h3 className="confirm-title">
-                <span className="confirm-icon" aria-hidden>
-                  <span className="material-symbols-outlined">warning</span>
-                </span>
-                Delete Course?
-              </h3>
-              <p>
-                Are you sure you want to delete <strong>{courseTitle}</strong> and all of its modules and lessons? This cannot be undone.
-              </p>
-              <div className="confirm-buttons">
-                <button className="btn cancel-btn" onClick={() => setShowDeleteCourseConfirm(false)}>Cancel</button>
-                <button className="btn confirm-btn" onClick={async () => {
-                  setShowDeleteCourseConfirm(false);
-                  await handleDeleteCourse();
-                }}>Delete</button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Access Groups */}
         <div className="access-groups-section-cie">
           <h2 className="section-header-cie">Student Access Groups</h2>
@@ -930,7 +1005,7 @@ export default function CourseInfoEdit() {
             </div>
           </div>
         </div>
-
+        
         {/* Modules */}
         <div className="modules-section-cie">
           <div className="course-title-header-cie">
@@ -975,6 +1050,9 @@ export default function CourseInfoEdit() {
                           }
                           setSelectedLessonForUpload(null);
                           setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+                          if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+                          lastLessonPolledRef.current = null;
+                          setConversionStatus({ state: "idle", progress: null, message: "" });
                         }}>
                         Back to Lessons
                       </button>
@@ -1042,6 +1120,7 @@ export default function CourseInfoEdit() {
                                   if (selectedLessonForUpload?.lesson?._localUrl) {
                                     try { URL.revokeObjectURL(selectedLessonForUpload.lesson._localUrl); } catch {}
                                   }
+                                  // make temp URL for local drafts
                                   let localUrl = null, localKind = null;
                                   const f = lesson.file;
                                   if (!lesson?.media?.objectKey && typeof File !== "undefined" && f instanceof File) {
@@ -1060,9 +1139,14 @@ export default function CourseInfoEdit() {
 
                                   const k = (lesson?.media?.kind || localKind || "").toLowerCase();
                                   if ((k === "ppt" || k === "pptx") && /^[a-f0-9]{24}$/i.test(String(lesson._id || ""))) {
-                                    loadLessonSlides(lesson._id);
+                                    (async () => {
+                                      const count = await loadLessonSlides(lesson._id);
+                                      if (count === 0) startSlidesPolling(lesson._id);
+                                      else setConversionStatus({ state: "done", progress: 100, message: "" });
+                                    })();
                                   } else {
                                     setSlidesState({ lessonId: null, slides: [], originalKeys: new Set(), rev: Date.now(), dirty: false });
+                                    setConversionStatus({ state: "idle", progress: null, message: "" });
                                   }
                                 }}
                                 style={{ cursor: "pointer" }}>
