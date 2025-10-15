@@ -406,3 +406,19 @@
   color: #1271ff;
   transform: translateY(3px) scale(0.98);
 }
+/* Dropzone look/feel, does not take over the page */
+.upload-dropzone-ncc {
+  width: 100%;
+  min-height: 14px;
+  padding: 20px;
+  border: 2px dashed #b8c1cc;
+  border-radius: 12px;
+  background: #f9fbfd;
+  cursor: pointer;
+  text-align: center;
+}
+
+.disabled-upload {
+  opacity: 0.5;         /* Greyed out */
+  pointer-events: none;  /* Prevent clicks & drag events */
+}

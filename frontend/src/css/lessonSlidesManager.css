@@ -1,0 +1,140 @@
+/* Container */
+.lsm { width: 100%; max-width: 100%; background: #f5f5f5; padding: 16px; border-radius: 8px; box-sizing: border-box; }
+
+/* rows list */
+.lsm-list { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+
+/* row */
+.lsm-row { display: flex; align-items: center; gap: 10px; transition: all 0.2s ease; border-radius: 8px; padding: 5px; margin: 2px 0; user-select: none; }
+.lsm-row:hover { background-color: rgba(18, 113, 255, 0.05); }
+.lsm-row.dragging { opacity: 0.6; transform: scale(.998); }
+
+/* delete btn */
+.lsm-del { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; transition: all 0.3s ease; background: transparent; border: none; }
+.lsm-del .material-symbols-outlined { color: #ff4d4f; font-size: 24px; font-weight: bold; }
+.lsm-del:hover { background-color: rgba(255, 77, 79, 0.1); }
+.lsm-del:hover .material-symbols-outlined { transform: scale(1.2); }
+
+/* drag handle */
+.lsm-drag { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: grab; color: #999; transition: all 0.2s ease; border-radius: 4px; flex-shrink: 0; }
+.lsm-drag:hover { color: #1271ff; background-color: rgba(18,113,255,0.1); }
+.lsm-drag:active { cursor: grabbing; background-color: rgba(18,113,255,0.2); }
+.lsm-drag .material-symbols-outlined { font-size: 20px; font-weight: 500; }
+
+/* slide panel */
+.lsm-panel { flex: 1; background: #fff; border: 2px solid #ddd; border-radius: 8px; padding: 15px; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 15px; }
+
+/* controls */
+.lsm-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
+.lsm-title-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
+.lsm-title-label { font-family: "Montserrat", sans-serif; font-weight: 500; font-size: 14px; color: #333; white-space: nowrap; }
+.lsm-title-input { flex: 1; padding: 8px 12px; border: 2px solid #ddd; border-radius: 6px; font-family: "Montserrat", sans-serif; font-size: 14px; outline: none; transition: border-color 0.3s ease; }
+.lsm-title-input:focus { border-color: #1271ff; box-shadow: 0 0 0 2px rgba(18,113,255,0.2); }
+
+.lsm-vis-wrap { display: flex; align-items: center; }
+.lsm-vis-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-family: "Montserrat", sans-serif; font-size: 14px; color: #333; }
+.lsm-vis-checkbox { width: 18px; height: 18px; cursor: pointer; accent-color: #1271ff; }
+.lsm-vis-text { user-select: none; }
+
+/* preview */
+.lsm-preview { flex: 1; min-height: 120px; display: flex; align-items: center; justify-content: center; }
+.lsm-preview-inner { width: 100%; display: flex; justify-content: center; align-items: center; position: relative; }
+.lsm-img { width: 100%; height: auto; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); object-fit: cover; }
+
+/* when hidden – keep image but grey it */
+.lsm-row.is-hidden .lsm-preview-inner { filter: grayscale(1) brightness(.9); }
+.lsm-hidden-mask { position:absolute; inset:0; background: rgba(17, 24, 39, 0.12); }
+.lsm-hidden-badge { position:absolute; top:10px; right:10px; background:#111827; color:#fff; border-radius:999px; font-size:12px; padding:4px 10px; display:flex; gap:6px; align-items:center; }
+
+/* compact reorder */
+.lsm-reorder-compact { display:flex; align-items:center; gap:6px; }
+.lsm-ord-btn { border:1px solid #d1d5db; background:#fff; border-radius:8px; padding:6px; line-height:0; }
+.lsm-ord-btn:disabled { opacity:.4; cursor:not-allowed; }
+.lsm-move-to { display:inline-flex; align-items:center; gap:6px; margin-left:4px; }
+.lsm-move-to select { padding:6px 8px; border-radius:8px; border:1px solid #d1d5db; }
+
+/* empty */
+.lsm-empty { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
+.lsm-empty-icon { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: black; }
+.lsm-empty-icon .material-symbols-outlined { color: black; font-size: 24px; font-weight: bold; }
+.lsm-empty-panel { flex: 1; min-height: 80px; background: #fff; border: 2px solid #ddd; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+.lsm-empty-text { font-family: "Montserrat", sans-serif; font-size: 14px; color: #333; }
+
+/* lessonSlidesManager.css — replace the global .btn rules with these */
+.lsm .btn { 
+  padding: 8px 12px; 
+  border-radius: 8px; 
+  border: 1px solid #d1d5db; 
+  background: #fff; 
+}
+
+.lsm .btn.btn-outline { 
+  background: #fff; 
+}
+
+/* hidden look (keeps preview visible) */
+.lsm-row.is-hidden .lsm-preview-inner { filter: grayscale(1) brightness(.92); }
+.lsm-hidden-mask { position:absolute; inset:0; background: rgba(17,24,39,.12); }
+.lsm-hidden-badge {
+  position:absolute; top:10px; right:10px;
+  background:#111827; color:#fff; border-radius:999px;
+  font-size:12px; padding:4px 10px; display:flex; gap:6px; align-items:center;
+}
+
+/* progress panel */
+.lsm-empty-col { display:flex; flex-direction:column; gap:10px; align-items:center; width:100%; }
+.lsm-empty-title { font-family:"Montserrat", sans-serif; font-weight:600; font-size:16px; color:#111; }
+.lsm-empty-sub { font-family:"Montserrat", sans-serif; font-size:13px; color:#444; text-align:center; }
+
+.lsm-empty-actions { margin-top:4px; }
+
+.lsm-progress {
+  width: 100%;
+  max-width: 520px;
+  height: 10px;
+  border-radius: 999px;
+  background: #eee;
+  overflow: hidden;
+  position: relative;
+}
+.lsm-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #1271ff;
+  transition: width .35s ease;
+}
+
+/* indeterminate animation */
+.lsm-progress--indeterminate .lsm-progress-bar {
+  position: absolute;
+  left: 0; width: 30%;
+  animation: lsm-ind 1.3s infinite ease-in-out;
+}
+
+/* allow drop-line indicator */
+.lsm-row { position: relative; }
+
+/* blue line showing where the slide will drop (before this row) */
+.lsm-row.lsm-drop-before::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -4px;
+  height: 4px;
+  border-radius: 2px;
+  background: #1271ff;
+  pointer-events: none;
+}
+
+.lsm-progress-surface { pointer-events: auto; position: relative; z-index: 2; }
+
+.lsm .btn { pointer-events: auto; }
+
+.lsm-progress, .lsm-progress-bar { pointer-events: none; }
+
+@keyframes lsm-ind {
+  0% { left: -30%; width: 30%; }
+  50% { left: 35%; width: 30%; }
+  100% { left: 100%; width: 30%; }
+}

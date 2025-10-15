@@ -1,3 +1,4 @@
+// routes/course.js
 const express = require("express");
 const router = express.Router();
 const courseController = require("../controllers/courseController");
@@ -22,5 +23,9 @@ router.put("/module/:id", courseController.updateModuleTitle); // update module 
 router.post("/modules/:id/lessons", courseController.addLesson); // add lesson to module
 router.delete("/lessons/:id", courseController.deleteLesson); // delete lesson
 router.put("/lessons/:id", courseController.updateLessonTitle); // update lesson title
+
+// Per-slide pages (NO extra /api or /course prefix here)
+router.get("/lessons/:lessonId/pages", courseController.getLessonPages);   // GET /api/course/lessons/:lessonId/pages
+router.put("/lessons/:lessonId/pages", courseController.updateLessonPages);// PUT /api/course/lessons/:lessonId/pages
 
 module.exports = router;
