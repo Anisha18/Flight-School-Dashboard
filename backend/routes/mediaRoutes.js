@@ -24,4 +24,29 @@ router.get("/media/lesson/:lessonId/slide/:index", mediaController.streamLessonS
 router.get("/media/object/:key/stream", mediaController.streamByObjectKey);
 
 
+router.get(/^\/media\/stream\/(.+)$/, async (req, res) => {
+  try {
+    const { minioClient, bucketName } = require("../utils/minioUpload");
+    // The (.+) capture gives us req.params[0]
+    const objectKey = decodeURIComponent(req.params[0]);
+    console.log(`[stream-any] Fetching from MinIO: ${objectKey}`);
+
+    const stream = await minioClient.getObject(bucketName, objectKey);
+
+    // Detect content type
+    if (objectKey.endsWith(".png")) res.type("image/png");
+    else if (objectKey.endsWith(".jpg") || objectKey.endsWith(".jpeg"))
+      res.type("image/jpeg");
+    else if (objectKey.endsWith(".pdf")) res.type("application/pdf");
+    else res.type("application/octet-stream");
+
+    stream.pipe(res);
+  } catch (err) {
+    console.error("[stream-any] error:", err.message);
+    res.status(404).json({ message: "File not found" });
+  }
+});
+
+
+
 module.exports = router;

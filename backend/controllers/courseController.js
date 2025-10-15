@@ -7,6 +7,10 @@ const User = require("../models/userModel");
 const { version } = require("mongoose");
 const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload");
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const pdfPoppler = require("pdf-poppler");
+const os = require("os");
+const path = require("path");
+const fs = require("fs");
 
 /* ---------------------------
    MinIO helpers (NEW)
@@ -847,22 +851,81 @@ exports.updateCourseStatus = async (req, res) => {
 exports.getLessonPages = async (req, res) => {
   try {
     const { lessonId } = req.params;
+    console.log(`[getLessonPages] Request received for lessonId: ${lessonId}`);
+
     const lesson = await Lesson.findById(lessonId).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
     const kind = String(lesson.media?.kind || "").toLowerCase();
-    if (!["ppt", "pptx"].includes(kind)) {
-      // PDFs and MP4s don’t expose page controls
-      return res.status(400).json({ message: "Pages are available only for PPT/PPTX lessons" });
+    console.log(`[getLessonPages] Lesson media kind: ${kind}`);
+
+    /* --------------------------------------------------------------------
+       🧩 HANDLE PDF LESSONS — PURE JS VERSION
+       -------------------------------------------------------------------- */
+    if (kind === "pdf") {
+      const fileName = path.basename(lesson.media.objectKey);
+      const tmpDir = path.join(os.tmpdir(), lessonId);
+      fs.mkdirSync(tmpDir, { recursive: true });
+      const tmpPdf = path.join(tmpDir, fileName);
+
+      console.log(`[getLessonPages] ⬇️ Downloading PDF from MinIO: ${lesson.media.objectKey}`);
+      await minioClient.fGetObject(bucketName, lesson.media.objectKey, tmpPdf);
+
+      // return cached pages if exist
+      if (Array.isArray(lesson.media.pages) && lesson.media.pages.length > 0) {
+        console.log(`[getLessonPages] ✅ Already stored ${lesson.media.pages.length} pages.`);
+        return res.json({ pages: lesson.media.pages });
+      }
+
+      console.log(`[getLessonPages] 🧩 Converting PDF with pdf-poppler...`);
+      const outputDir = path.join(tmpDir, "converted");
+      fs.mkdirSync(outputDir, { recursive: true });
+
+      const options = {
+        format: "png",
+        out_dir: outputDir,
+        out_prefix: `page`,
+        page: null, // all pages
+      };
+
+      await pdfPoppler.convert(tmpPdf, options);
+
+      // collect converted files
+      const files = fs.readdirSync(outputDir).filter(f => f.endsWith(".png"));
+      const pages = [];
+
+      for (let i = 0; i < files.length; i++) {
+        const localFile = path.join(outputDir, files[i]);
+        const objectKey = `lessons/${lessonId}/${files[i]}`;
+        await minioClient.fPutObject(bucketName, objectKey, localFile);
+        pages.push({ title: `Page ${i + 1}`, objectKey });
+      }
+
+      await Lesson.findByIdAndUpdate(lessonId, { "media.pages": pages });
+      console.log(`[getLessonPages] ✅ Uploaded ${pages.length} pages to MinIO.`);
+
+      return res.json({ pages });
     }
 
-    const pages = Array.isArray(lesson.media?.pages) ? lesson.media.pages : [];
-    res.status(200).json({ pages });
+    /* --------------------------------------------------------------------
+       🧩 HANDLE POWERPOINT LESSONS
+       -------------------------------------------------------------------- */
+    if (["ppt", "pptx"].includes(kind)) {
+      const pages = Array.isArray(lesson.media?.pages)
+        ? lesson.media.pages
+        : [];
+      console.log(`[getLessonPages] ✅ Returning ${pages.length} PowerPoint slides.`);
+      return res.json({ pages });
+    }
+
+    console.warn(`[getLessonPages] ⚠️ No page extraction available for kind "${kind}"`);
+    return res.json({ pages: [] });
   } catch (err) {
-    console.error("getLessonPages error:", err);
+    console.error("❌ getLessonPages error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
+
 
 // PUT /api/course/lessons/:lessonId/pages — **ppt/pptx only**
 // Body: { pages: [{ index, title, visible, objectKey }] }

@@ -314,8 +314,17 @@ async function deleteObject(req, res) {
  */
 async function streamLessonMedia(req, res) {
   try {
+    // --- CORS FIX ---
+    // Allow access from any origin. This is necessary when the frontend is on a different 
+    // port or domain than the backend (e.g., http://localhost:3000 fetching from http://localhost:3001).
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, HEAD");
+    res.setHeader("Access-Control-Allow-Headers", "Range, Content-Type, Authorization");
+    // --- END CORS FIX ---
+
     const { lessonId } = req.params;
-    const lesson = await Lesson.findById(lessonId).lean();
+    // NOTE: Lesson is assumed to be imported from "../models/lessonModel"
+    const lesson = await Lesson.findById(lessonId).lean(); 
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
     const objectKey = lesson?.media?.objectKey;
@@ -324,6 +333,7 @@ async function streamLessonMedia(req, res) {
       return res.status(404).json({ message: "Media not found for this lesson" });
     }
 
+    // NOTE: minioClient and bucketName are assumed to be available in the controller's scope
     const stat = await minioClient.statObject(bucketName, objectKey);
     const totalSize = Number(stat.size || 0);
 
@@ -356,12 +366,14 @@ async function streamLessonMedia(req, res) {
     }
 
     if (mime === "application/pdf") {
+      // PDF-specific headers for browser inline display
       res.setHeader("Content-Type", mime);
       res.setHeader("Content-Disposition", 'inline; filename="lesson.pdf"');
     } else if (
       mime === "application/vnd.ms-powerpoint" ||
       mime === "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     ) {
+      // PPT/PPTX specific headers
       res.setHeader("Content-Type", mime);
       res.setHeader("Content-Disposition", 'attachment; filename="lesson.pptx"');
     } else {
@@ -382,10 +394,23 @@ async function streamLessonMedia(req, res) {
   } catch (e) {
     console.error("streamLessonMedia error:", e);
     if (!res.headersSent) {
-      res.status(500).json({ message: "Server error", error: e.message });
+      // If headers haven't been sent, the error happened during lookup (statObject)
+      // or initial file opening (getObject). Returning JSON here breaks media viewers.
+      // We check for a common MinIO "Not Found" error to return 404, otherwise 500.
+      const isNotFoundError = e.message?.toLowerCase().includes('not found') || 
+                              (e.code && e.code === 'NoSuchKey');
+      
+      if (isNotFoundError) {
+        // Return a simple 404 plain text response
+        return res.status(404).end("Media file not found in storage.");
+      }
+
+      // Return a 500 plain text response for other server errors
+      return res.status(500).end("Server error during media stream setup.");
     }
   }
 }
+
 
 /**
  * GET /api/media/lesson/:lessonId/slide/:index
@@ -404,8 +429,8 @@ async function streamLessonSlide(req, res) {
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
     const kind = String(lesson.media?.kind || "").toLowerCase();
-    if (!["ppt", "pptx"].includes(kind)) {
-      return res.status(400).json({ message: "Slides are available only for PPT/PPTX lessons" });
+    if (!["ppt", "pptx", "pdf"].includes(kind)) {
+      return res.status(400).json({ message: "Slides are only available for PDF or PPT/PPTX lessons" });
     }
 
     const pages = Array.isArray(lesson.media?.pages) ? lesson.media.pages : [];
@@ -417,7 +442,6 @@ async function streamLessonSlide(req, res) {
       return res.status(404).json({ message: "Slide object missing" });
     }
 
-    // Stream PNG; disable caching so UI sees immediate updates during reorder/toggle
     res.setHeader("Content-Type", "image/png");
     res.setHeader("Cache-Control", "no-store, max-age=0");
 
@@ -434,6 +458,7 @@ async function streamLessonSlide(req, res) {
     }
   }
 }
+
 
 /**
  * GET /api/media/object/:key/stream
