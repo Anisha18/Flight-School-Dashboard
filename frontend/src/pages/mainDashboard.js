@@ -8,6 +8,13 @@ import AddStudent from "../components/addStudent";
 import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
+const DEFAULT_COURSES = [
+  { id: "default-rpl-preflight-briefs", title: "RPL Preflight Briefs" },
+  { id: "default-mecir-refresher", title: "MECIR Refresher" },
+  { id: "default-ppl-refresher", title: "PPL Refresher" },
+  { id: "default-cpl-refresher", title: "CPL Refresher" },
+  { id: "default-tailwheel", title: "Tailwheel" },
+];
 
 function toTitleCase(str = "") {
   return str
@@ -22,6 +29,12 @@ function mapApiStudent(s) {
   const first = toTitleCase(s.firstName || "");
   const last = toTitleCase(s.lastName || "");
   const name = [first, last].filter(Boolean).join(" ") || "Unknown";
+  const enrollmentTimestamp = s.mostRecentEnrollmentDate
+    ? Date.parse(s.mostRecentEnrollmentDate)
+    : Number.NaN;
+  const safeEnrollmentTimestamp = Number.isFinite(enrollmentTimestamp)
+    ? enrollmentTimestamp
+    : 0;
 
   return {
     id: s.userId || s._id, 
@@ -32,6 +45,8 @@ function mapApiStudent(s) {
     weakestArea: s.weakestArea || "-",
     examReadiness: s.examReadiness || "-",
     mostRecentExamResults: s.mostRecentExamResults || "-",
+    mostRecentEnrollmentDate: s.mostRecentEnrollmentDate || null,
+    mostRecentEnrollmentTimestamp: safeEnrollmentTimestamp,
   };
 }
 
@@ -46,7 +61,7 @@ export default function MainDashboard() {
 
   const [open, setOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
-  const [courses, setCourses] = useState([]);
+  const [courses, setCourses] = useState(() => [...DEFAULT_COURSES]);
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState("");
   const [showAllStudents, setShowAllStudents] = useState(false);
@@ -100,16 +115,29 @@ export default function MainDashboard() {
         });
 
         const list = Array.isArray(res.data) ? res.data : [];
-        setCourses(
-          list.map((course) => ({
-            id: course._id || course.id,
-            title: course.title || course.name || "Untitled Course",
-          }))
+        const mapped = list.map((course) => ({
+          id: course._id || course.id,
+          title: course.title || course.name || "Untitled Course",
+        }));
+
+        const normalizedDefaults = new Map(
+          DEFAULT_COURSES.map((course) => [
+            (course.title || "").toLowerCase(),
+            course,
+          ])
         );
+
+        mapped.forEach((course) => {
+          const key = (course.title || "").toLowerCase();
+          normalizedDefaults.set(key, course);
+        });
+
+        setCourses(Array.from(normalizedDefaults.values()));
       } catch (e) {
         if (e.name !== "CanceledError" && e.name !== "AbortError") {
           console.error(e);
           setCoursesError("Failed to load courses.");
+          setCourses([...DEFAULT_COURSES]);
         }
       } finally {
         setCoursesLoading(false);
@@ -172,7 +200,7 @@ export default function MainDashboard() {
   };
 
   const filteredStudents = useMemo(() => {
-    let list = students;
+    let list = [...students];
 
     if (selectedFilter) {
       const f = String(selectedFilter).toLowerCase();
@@ -186,16 +214,22 @@ export default function MainDashboard() {
       list = list.filter((s) => String(s.name).toLowerCase().includes(q));
     }
 
+    list.sort(
+      (a, b) =>
+        (b.mostRecentEnrollmentTimestamp || 0) -
+        (a.mostRecentEnrollmentTimestamp || 0)
+    );
+
     return list;
   }, [students, selectedFilter, searchTerm]);
 
   const enrolledCount = students.length;
   const displayedStudents = useMemo(
     () =>
-      showAllStudents ? filteredStudents : filteredStudents.slice(0, 4),
+      showAllStudents ? filteredStudents : filteredStudents.slice(0, 2),
     [showAllStudents, filteredStudents]
   );
-  const hasMoreStudents = filteredStudents.length > 4;
+  const hasMoreStudents = filteredStudents.length > 2;
 
   useEffect(() => {
     setShowAllStudents(false);
@@ -222,7 +256,7 @@ export default function MainDashboard() {
         </div>
         
         <div className="student-dashboard-container">
-          <div className="toolbar-container" style={{ display: "flex", gap: "16px" }}>
+          <div className="toolbar-container" style={{ display: "flex", gap: "8px" }}>
             <div
               className="toolbar-section bordered-section toolbar-section--search"
               style={{ border: "1.5px solid #ffffffff" }}
@@ -289,40 +323,24 @@ export default function MainDashboard() {
         </div>
 
         <div className="course-library-section">
-          <div className="course-library-header">
-            <h4 className="course-library-title">Course Library</h4>
-          </div>
+          <div className="course-library-box">
+            <div className="course-library-header">
+              <h4 className="course-library-title">Course Library</h4>
+            </div>
 
-          <div className="course-slider-container">
-            <button
-              type="button"
-              className="course-slider-nav"
-              aria-label="Scroll courses left"
-              onClick={() => scrollCourses("left")}
-              disabled={!isCourseScrollable}
-            >
-              <span className="material-symbols-outlined">chevron_left</span>
-            </button>
+            <div className="course-slider-container">
+              <button
+                type="button"
+                className="course-slider-nav"
+                aria-label="Scroll courses left"
+                onClick={() => scrollCourses("left")}
+                disabled={!isCourseScrollable}
+              >
+                <span className="material-symbols-outlined">chevron_left</span>
+              </button>
 
-            <div className="course-slider" ref={courseSliderRef}>
-              {coursesLoading && (
-                <div className="course-card course-card--status" role="status">
-                  <span className="course-card-label">Loading courses…</span>
-                </div>
-              )}
-
-              {!!coursesError && !coursesLoading && (
-                <div
-                  className="course-card course-card--status course-card--error"
-                  role="alert"
-                >
-                  <span className="course-card-label">{coursesError}</span>
-                </div>
-              )}
-
-              {!coursesLoading &&
-                !coursesError &&
-                courses.map((course) => (
+              <div className="course-slider" ref={courseSliderRef}>
+                {courses.map((course) => (
                   <button
                     key={course.id}
                     type="button"
@@ -335,24 +353,40 @@ export default function MainDashboard() {
                   </button>
                 ))}
 
-              {!coursesLoading && !coursesError && courses.length === 0 && (
-                <div className="course-card course-card--status">
-                  <span className="course-card-label">
-                    No courses available.
-                  </span>
-                </div>
-              )}
-            </div>
+                {coursesLoading && (
+                  <div className="course-card course-card--status" role="status">
+                    <span className="course-card-label">Loading courses…</span>
+                  </div>
+                )}
 
-            <button
-              type="button"
-              className="course-slider-nav"
-              aria-label="Scroll courses right"
-              onClick={() => scrollCourses("right")}
-              disabled={!isCourseScrollable}
-            >
-              <span className="material-symbols-outlined">chevron_right</span>
-            </button>
+                {!!coursesError && (
+                  <div
+                    className="course-card course-card--status course-card--error"
+                    role="alert"
+                  >
+                    <span className="course-card-label">{coursesError}</span>
+                  </div>
+                )}
+
+                {!coursesLoading && !coursesError && courses.length === 0 && (
+                  <div className="course-card course-card--status">
+                    <span className="course-card-label">
+                      No courses available.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="course-slider-nav"
+                aria-label="Scroll courses right"
+                onClick={() => scrollCourses("right")}
+                disabled={!isCourseScrollable}
+              >
+                <span className="material-symbols-outlined">chevron_right</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -473,7 +507,7 @@ export default function MainDashboard() {
                             >
                               {showAllStudents
                                 ? "Show Less"
-                                : "View More Students"}
+                                : "Student Dashboard"}
                             </button>
                           </div>
                         </td>

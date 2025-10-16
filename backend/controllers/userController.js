@@ -354,7 +354,10 @@ exports.listStudents = async (req, res, next) => {
             },
             { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
             {
-              $project: { shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] } }
+              $project: {
+                shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] },
+                createdDate: 1
+              }
             }
           ],
           as: "mostRecentEnrollment"
@@ -368,10 +371,24 @@ exports.listStudents = async (req, res, next) => {
               { $arrayElemAt: ["$mostRecentEnrollment.shortTitle", 0] },
               "-"
             ]
+          },
+          mostRecentEnrollmentDate: {
+            $cond: [
+              { $gt: [{ $size: "$mostRecentEnrollment" }, 0] },
+              { $arrayElemAt: ["$mostRecentEnrollment.createdDate", 0] },
+              null
+            ]
           }
         }
       },
-      { $project: { _id: 0, userId: "$_id", mostRecentEnrollment: 1 } }
+      {
+        $project: {
+          _id: 0,
+          userId: "$_id",
+          mostRecentEnrollment: 1,
+          mostRecentEnrollmentDate: 1
+        }
+      }
     ]);
 
     // ----------------------------
@@ -389,6 +406,7 @@ exports.listStudents = async (req, res, next) => {
         return {
           ...s,
           mostRecentEnrollment: enroll.mostRecentEnrollment || "-",
+          mostRecentEnrollmentDate: enroll.mostRecentEnrollmentDate || null,
           mostRecentExamResults: exam.mostRecentExamResults || "-",
           examReadiness: exam.examReadiness || "Low",
           weakestArea
