@@ -178,6 +178,7 @@ exports.listStudents = async (req, res, next) => {
           firstName: { $first: "$firstName" },
           lastName: { $first: "$lastName" },
           email:     { $first: "$email" }, 
+          createdAt: { $first: "$createdAt" },
           // ---- groups: { $first: "$groups" }, // <-- keep array of group ObjectIds
           totalLessons: { $sum: "$totalLessons" },
           completedLessonsCount: { $sum: "$completedLessonsCount" },
@@ -246,6 +247,7 @@ exports.listStudents = async (req, res, next) => {
           firstName: 1,
           lastName: 1,
           email: 1, 
+          createdAt: 1,
           groups: 1,
           overallTheoryCompleted: 1
         }

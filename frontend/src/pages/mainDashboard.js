@@ -8,14 +8,6 @@ import AddStudent from "../components/addStudent";
 import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
-const DEFAULT_COURSES = [
-  { id: "default-rpl-preflight-briefs", title: "RPL Preflight Briefs" },
-  { id: "default-mecir-refresher", title: "MECIR Refresher" },
-  { id: "default-ppl-refresher", title: "PPL Refresher" },
-  { id: "default-cpl-refresher", title: "CPL Refresher" },
-  { id: "default-tailwheel", title: "Tailwheel" },
-];
-
 function toTitleCase(str = "") {
   return str
     .toLowerCase()
@@ -35,6 +27,10 @@ function mapApiStudent(s) {
   const safeEnrollmentTimestamp = Number.isFinite(enrollmentTimestamp)
     ? enrollmentTimestamp
     : 0;
+  const createdTimestamp = s.createdAt ? Date.parse(s.createdAt) : Number.NaN;
+  const safeCreatedTimestamp = Number.isFinite(createdTimestamp)
+    ? createdTimestamp
+    : 0;
 
   return {
     id: s.userId || s._id, 
@@ -46,6 +42,8 @@ function mapApiStudent(s) {
     examReadiness: s.examReadiness || "-",
     mostRecentExamResults: s.mostRecentExamResults || "-",
     mostRecentEnrollmentDate: s.mostRecentEnrollmentDate || null,
+    createdAt: s.createdAt || null,
+    creationTimestamp: safeCreatedTimestamp,
     mostRecentEnrollmentTimestamp: safeEnrollmentTimestamp,
   };
 }
@@ -61,7 +59,7 @@ export default function MainDashboard() {
 
   const [open, setOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
-  const [courses, setCourses] = useState(() => [...DEFAULT_COURSES]);
+  const [courses, setCourses] = useState([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState("");
   const [showAllStudents, setShowAllStudents] = useState(false);
@@ -115,29 +113,16 @@ export default function MainDashboard() {
         });
 
         const list = Array.isArray(res.data) ? res.data : [];
-        const mapped = list.map((course) => ({
-          id: course._id || course.id,
-          title: course.title || course.name || "Untitled Course",
-        }));
-
-        const normalizedDefaults = new Map(
-          DEFAULT_COURSES.map((course) => [
-            (course.title || "").toLowerCase(),
-            course,
-          ])
+        setCourses(
+          list.map((course) => ({
+            id: course._id || course.id,
+            title: course.title || course.name || "Untitled Course",
+          }))
         );
-
-        mapped.forEach((course) => {
-          const key = (course.title || "").toLowerCase();
-          normalizedDefaults.set(key, course);
-        });
-
-        setCourses(Array.from(normalizedDefaults.values()));
       } catch (e) {
         if (e.name !== "CanceledError" && e.name !== "AbortError") {
           console.error(e);
           setCoursesError("Failed to load courses.");
-          setCourses([...DEFAULT_COURSES]);
         }
       } finally {
         setCoursesLoading(false);
@@ -214,11 +199,15 @@ export default function MainDashboard() {
       list = list.filter((s) => String(s.name).toLowerCase().includes(q));
     }
 
-    list.sort(
-      (a, b) =>
+    list.sort((a, b) => {
+      const createdDelta =
+        (b.creationTimestamp || 0) - (a.creationTimestamp || 0);
+      if (createdDelta !== 0) return createdDelta;
+      return (
         (b.mostRecentEnrollmentTimestamp || 0) -
         (a.mostRecentEnrollmentTimestamp || 0)
-    );
+      );
+    });
 
     return list;
   }, [students, selectedFilter, searchTerm]);
@@ -226,10 +215,10 @@ export default function MainDashboard() {
   const enrolledCount = students.length;
   const displayedStudents = useMemo(
     () =>
-      showAllStudents ? filteredStudents : filteredStudents.slice(0, 2),
+      showAllStudents ? filteredStudents : filteredStudents.slice(0, 3),
     [showAllStudents, filteredStudents]
   );
-  const hasMoreStudents = filteredStudents.length > 2;
+  const hasMoreStudents = filteredStudents.length > 3;
 
   useEffect(() => {
     setShowAllStudents(false);
@@ -498,16 +487,10 @@ export default function MainDashboard() {
                           <div className="button-container">
                             <button
                               type="button"
-                              onClick={() => setShowAllStudents((prev) => !prev)}
-                              aria-label={
-                                showAllStudents
-                                  ? "Show fewer students"
-                                  : "View more students"
-                              }
+                              onClick={() => navigate("/students")}
+                              aria-label="Open student dashboard"
                             >
-                              {showAllStudents
-                                ? "Show Less"
-                                : "Student Dashboard"}
+                              Student Dashboard
                             </button>
                           </div>
                         </td>
