@@ -154,6 +154,15 @@ export default function CourseInfoEdit() {
       return;
     }
 
+    // Persisted lessons: restore any cached unsaved content before DB data
+    if (!l.isDraft && draftContentByLesson[l._id]) {
+      const cached = draftContentByLesson[l._id];
+      setSavedItems(cached);
+      savedItemsBaselineRef.current[l._id] = makeSavedItemsSnapshot(cached);
+      markLessonDirty(l._id, true); // has unsaved edits
+      return;
+    }
+
     const items = (l.savedItems || []).map((item) => {
       if (item?.type === "image" && typeof item.imageUrl === "string") {
         const parts = item.imageUrl.split("/");
@@ -568,6 +577,24 @@ export default function CourseInfoEdit() {
           await axios.put(`${API_BASE}/api/course/lessons/${realId}/content`, { savedItems: ready });
         } catch (err) {
           console.error("Failed to persist draft lesson content:", draftId, "→", realId, err);
+        }
+      }
+
+      // 5.c Persist cached manual content for *persisted* lessons (non-drafts)
+      for (const [lessonId, items] of Object.entries(draftContentByLesson)) {
+        const isPersistedId = /^[a-f0-9]{24}$/i.test(lessonId);
+        if (!isPersistedId) continue; // skip drafts (already handled above)
+        if (!items || items.length === 0) continue;
+
+        try {
+          const ready = (
+            await Promise.all(items.map((it, idx) => materializeSavedItem(it, idx)))
+          ).filter(Boolean);
+          await axios.put(`${API_BASE}/api/course/lessons/${lessonId}/content`, {
+            savedItems: ready,
+          });
+        } catch (err) {
+          console.error("Failed to persist cached manual content for persisted lesson:", lessonId, err);
         }
       }
 
@@ -1728,13 +1755,10 @@ export default function CourseInfoEdit() {
                                   order: prev.length,
                                 },
                               ];
-                              // also cache for draft lessons live
-                              if (selectedLessonForUpload?.lesson?.isDraft) {
-                                setDraftContentByLesson((m) => ({
-                                  ...m,
-                                  [selectedLessonForUpload.lesson._id]: next,
-                                }));
-                              }
+                              setDraftContentByLesson((m) => ({
+                                ...m,
+                                [selectedLessonForUpload.lesson._id]: next,
+                              }));
                               // mark lesson content dirty
                               markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                               return next;
@@ -1749,12 +1773,10 @@ export default function CourseInfoEdit() {
                           onDeleteSavedItem={(index) => {
                             setSavedItems((prev) => {
                               const next = prev.filter((_, i) => i !== index);
-                              if (selectedLessonForUpload?.lesson?.isDraft) {
-                                setDraftContentByLesson((m) => ({
-                                  ...m,
-                                  [selectedLessonForUpload.lesson._id]: next,
-                                }));
-                              }
+                              setDraftContentByLesson((m) => ({
+                                ...m,
+                                [selectedLessonForUpload.lesson._id]: next,
+                              }));
                               markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                               return next;
                             });
@@ -1767,12 +1789,10 @@ export default function CourseInfoEdit() {
                               arr.splice(dragIndex, 1);
                               arr.splice(dropIndex, 0, item);
                               const next = arr.map((it, i) => ({ ...it, order: i }));
-                              if (selectedLessonForUpload?.lesson?.isDraft) {
-                                setDraftContentByLesson((m) => ({
-                                  ...m,
-                                  [selectedLessonForUpload.lesson._id]: next,
-                                }));
-                              }
+                              setDraftContentByLesson((m) => ({
+                                ...m,
+                                [selectedLessonForUpload.lesson._id]: next,
+                              }));
                               markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                               return next;
                             });
@@ -1783,12 +1803,10 @@ export default function CourseInfoEdit() {
                             if (text) {
                               setSavedItems((prev) => {
                                 const next = [...prev, { type: "text", content: text, order: prev.length }];
-                                if (selectedLessonForUpload?.lesson?.isDraft) {
-                                  setDraftContentByLesson((m) => ({
-                                    ...m,
-                                    [selectedLessonForUpload.lesson._id]: next,
-                                  }));
-                                }
+                                setDraftContentByLesson((m) => ({
+                                  ...m,
+                                  [selectedLessonForUpload.lesson._id]: next,
+                                }));
                                 markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                                 return next;
                               });
