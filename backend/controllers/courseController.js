@@ -723,6 +723,33 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
+function extractObjectKey(maybeUrlOrKey) {
+  try {
+    if (!maybeUrlOrKey) return null;
+
+    // CASE 1: full URL (e.g. http://localhost:3001/api/media/image/<key>)
+    if (/^https?:\/\//i.test(maybeUrlOrKey)) {
+      const u = new URL(maybeUrlOrKey);
+      // remove '/api/media/image/' prefix if present
+      const key = u.pathname.replace(/^\/+|\/+$/g, ""); // trim slashes
+      const after = key.replace(/^api\/media\/image\//, ""); // strip prefix
+      return decodeURIComponent(after);
+    }
+
+    // CASE 2: direct API path like /api/media/image/<key>
+    if (maybeUrlOrKey.startsWith("/api/media/image/")) {
+      return decodeURIComponent(maybeUrlOrKey.replace(/^\/?api\/media\/image\//, ""));
+    }
+
+    // CASE 3: already plain key
+    return path.basename(maybeUrlOrKey);
+  } catch (e) {
+    console.warn("extractObjectKey parse failed:", maybeUrlOrKey, e.message);
+    return String(maybeUrlOrKey);
+  }
+}
+
+
 exports.updateLessonContent = async (req, res) => {
   try {
     const { id } = req.params;
@@ -756,11 +783,14 @@ exports.updateLessonContent = async (req, res) => {
 
     const removedKeys = [...oldImageKeys].filter((k) => !newImageKeys.has(k));
 
-    for (const key of removedKeys) {
+    for (const origKey of removedKeys) {
+      const objectKey = extractObjectKey(origKey); // convert URL → actual objectKey
+      if (!objectKey) continue;
       try {
-        await deleteFileFromMinio(key);
+        await deleteFileFromMinio(objectKey);
+        console.log("Deleted from MinIO:", objectKey);
       } catch (e) {
-        console.warn("MinIO cleanup (updateLessonContent):", key, e.message);
+        console.warn("MinIO cleanup (updateLessonContent) failed for:", objectKey, e?.message || e);
       }
     }
 

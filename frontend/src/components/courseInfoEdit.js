@@ -91,6 +91,37 @@ export default function CourseInfoEdit() {
   const pollTriesRef = useRef(0);
   const lastLessonPolledRef = useRef(null);
 
+  // baseline snapshots for a lesson -> stringified minimal representation
+  const savedItemsBaselineRef = useRef({}); // { [lessonId]: snapshotString }
+
+  // set of lessonIds that have content edits that need saving
+  const contentDirtyLessonsRef = useRef(new Set());
+  const [contentDirtyCount, setContentDirtyCount] = useState(0);
+
+  function makeSavedItemsSnapshot(items) {
+    // normalize to a minimal comparable fingerprint:
+    // for images use the objectKey (last part of url) or file name for local File
+    const arr = (items || []).map(it => {
+      if (!it) return null;
+      if (it.type === "image") {
+        // if imageUrl is blob: -> file preview; prefer file.name
+        const fileName = it.file?.name || (typeof it.imageUrl === "string"
+          ? decodeURIComponent(String(it.imageUrl).split("/").pop() || "")
+          : "");
+        return { type: "image", key: fileName, content: it.content || "" };
+      }
+      return { type: "text", content: String(it.content || "") };
+    }).filter(Boolean);
+    return JSON.stringify(arr);
+  }
+
+  function markLessonDirty(lessonId, dirty = true) {
+    if (!lessonId) return;
+    if (dirty) contentDirtyLessonsRef.current.add(String(lessonId));
+    else contentDirtyLessonsRef.current.delete(String(lessonId));
+    setContentDirtyCount(contentDirtyLessonsRef.current.size);
+  }
+
   useEffect(() => {
     if (id) {
       fetchCourse();
@@ -113,7 +144,13 @@ export default function CourseInfoEdit() {
     }
 
     if (l.isDraft) {
-      setSavedItems(draftContentByLesson[l._id] || []);
+      const cached = draftContentByLesson[l._id] || [];
+      setSavedItems(cached);
+
+      // create baseline for this draft lesson
+      savedItemsBaselineRef.current[l._id] = makeSavedItemsSnapshot(cached);
+      // compare and mark dirty accordingly (usually false when just loaded)
+      markLessonDirty(l._id, false);
       return;
     }
 
@@ -128,7 +165,13 @@ export default function CourseInfoEdit() {
       }
       return item;
     });
+
     setSavedItems(items);
+
+    // set baseline snapshot so loading doesn't count as an edit
+    savedItemsBaselineRef.current[l._id] = makeSavedItemsSnapshot(items);
+    markLessonDirty(l._id, false);
+
   }, [selectedLessonForUpload, draftContentByLesson]);
 
   const handleBackClick = () => {
@@ -551,6 +594,49 @@ export default function CourseInfoEdit() {
 
       // 7) Refresh & clear drafts/edits
       const latestCourse = await fetchCourse();
+
+      // after latestCourse fetched and setCourse() inside fetchCourse has run...
+      // If a lesson was open, replace it with the persisted lesson object from the server
+      if (selectedLessonForUpload?.lesson?._id) {
+        const openLessonId = String(selectedLessonForUpload.lesson._id);
+        // find the refreshed lesson in the latest course
+        let refreshedLesson = null;
+        for (const m of latestCourse.modules || []) {
+          const found = (m.lessons || []).find((l) => String(l._id) === openLessonId);
+          if (found) {
+            refreshedLesson = { ...found };
+            break;
+          }
+        }
+        if (refreshedLesson) {
+          // ensure image URLs are normalized the same way your existing useEffect expects
+          const items = (refreshedLesson.savedItems || []).map((it) => {
+            if (it?.type === "image" && typeof it.imageUrl === "string") {
+              const parts = String(it.imageUrl).split("/");
+              const key = decodeURIComponent(parts[parts.length - 1] || "");
+              return {
+                ...it,
+                imageUrl: `${API_BASE}/api/media/image/${encodeURIComponent(key)}`,
+              };
+            }
+            return it;
+          });
+          // update selectedLessonForUpload and live savedItems so the open view refreshes
+          setSelectedLessonForUpload({
+            lesson: { ...refreshedLesson },
+            moduleId: selectedModule?._id || null,
+          });
+          setSavedItems(items);
+          // reset baseline for the lesson (so loading isn't treated as dirty)
+          savedItemsBaselineRef.current[openLessonId] = makeSavedItemsSnapshot(items);
+          // ensure the lesson is not marked dirty after the successful save
+          markLessonDirty(openLessonId, false);
+        } else {
+          // if the lesson no longer exists (deleted), close the detail view
+          setSelectedLessonForUpload(null);
+        }
+      }
+
       setDraftModules([]);
       setDraftLessonsByModule({});
       setModulesInEdit({});
@@ -586,6 +672,10 @@ export default function CourseInfoEdit() {
       }
 
       setHasChanges(false);
+      // clear per-lesson content dirty markers
+      contentDirtyLessonsRef.current.clear();
+      setContentDirtyCount(0);
+      savedItemsBaselineRef.current = {}; // optional: clear baselines so subsequent opens create fresh baselines
       setSuccessMsg({ show: true, text: "Course saved successfully!" });
     } catch (err) {
       console.error("Save failed:", err?.response?.data || err);
@@ -944,11 +1034,7 @@ export default function CourseInfoEdit() {
     const slidesEdited =
       slidesState.dirty || Object.values(slidesDrafts).some((d) => d?.dirty);
 
-    const manualContentEdited =
-      savedItems.length > 0 ||
-      showTextInput ||
-      textInputValue.length > 0 ||
-      Object.values(draftContentByLesson).some((arr) => (arr || []).length > 0);
+    const manualContentEdited = contentDirtyCount > 0 || slidesEdited;
 
     return (
       titleChanged ||
@@ -1649,6 +1735,8 @@ export default function CourseInfoEdit() {
                                   [selectedLessonForUpload.lesson._id]: next,
                                 }));
                               }
+                              // mark lesson content dirty
+                              markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                               return next;
                             });
                             setHasChanges(true);
@@ -1667,6 +1755,7 @@ export default function CourseInfoEdit() {
                                   [selectedLessonForUpload.lesson._id]: next,
                                 }));
                               }
+                              markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                               return next;
                             });
                             setHasChanges(true);
@@ -1684,6 +1773,7 @@ export default function CourseInfoEdit() {
                                   [selectedLessonForUpload.lesson._id]: next,
                                 }));
                               }
+                              markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                               return next;
                             });
                             setHasChanges(true);
@@ -1699,6 +1789,7 @@ export default function CourseInfoEdit() {
                                     [selectedLessonForUpload.lesson._id]: next,
                                   }));
                                 }
+                                markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
                                 return next;
                               });
                               setHasChanges(true);
