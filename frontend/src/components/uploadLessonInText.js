@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import "../css/uploadLessonInText.css";
 
 export default function UploadLessonInText({
@@ -14,6 +14,8 @@ export default function UploadLessonInText({
   onDeleteSavedItem,
   onReorderSavedItems,
 }) {
+  const fileInputRef = useRef(null);
+
   const handleDragStart = (e, index) => {
     e.dataTransfer.setData("text/plain", index.toString());
     e.dataTransfer.effectAllowed = "move";
@@ -33,18 +35,18 @@ export default function UploadLessonInText({
 
   const handleDrop = (e, dropIndex) => {
     e.preventDefault();
-    const dragIndex = parseInt(e.dataTransfer.getData("text/plain"));
+    const dragIndex = parseInt(e.dataTransfer.getData("text/plain"), 10);
     if (dragIndex !== dropIndex && onReorderSavedItems) {
       onReorderSavedItems(dragIndex, dropIndex);
     }
   };
 
-  // This hidden input is triggered when the user clicks the Upload Image option
+  // Hidden input is triggered when the user clicks "Upload Image"
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (file) {
       const localUrl = URL.createObjectURL(file);
-      onUploadImage(file, localUrl); // send file and preview up
+      onUploadImage?.(file, localUrl); // send file and preview up
       e.target.value = "";
     }
   };
@@ -85,11 +87,11 @@ export default function UploadLessonInText({
               <div className="saved-image-area">
                 <div className="saved-image-preview">
                   <img
-                    src={item.imageUrl} // this now points to API_BASE/api/media/image/:fileName
+                    src={item.imageUrl}
                     alt={item.content || "uploaded image"}
                     className="saved-image-display"
                     onError={(e) => {
-                      e.target.src =
+                      e.currentTarget.src =
                         "https://via.placeholder.com/200?text=Image+Unavailable";
                     }}
                   />
@@ -125,7 +127,7 @@ export default function UploadLessonInText({
             </div>
           </div>
         ) : (
-          // ---------------- Default upload options (unchanged UI) ----------------
+          // ---------------- Default upload options ----------------
           <div className="upload-lesson-row">
             <div className="upload-lesson-icon">
               <span className="material-symbols-outlined">add</span>
@@ -138,7 +140,7 @@ export default function UploadLessonInText({
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
                     onClick={
                       !disabled
-                        ? () => document.getElementById("hidden-file-input").click()
+                        ? () => fileInputRef.current?.click()
                         : undefined
                     }
                     disabled={disabled}
@@ -148,7 +150,7 @@ export default function UploadLessonInText({
                   </button>
 
                   <input
-                    id="hidden-file-input"
+                    ref={fileInputRef}
                     type="file"
                     accept="image/*"
                     style={{ display: "none" }}

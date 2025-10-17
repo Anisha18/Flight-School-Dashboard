@@ -3,6 +3,7 @@ const Course = require("../models/courseModel");
 const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const Enrolment = require("../models/enrolmentModel");
+const mongoose = require("mongoose");
 const User = require("../models/userModel");
 const { version } = require("mongoose");
 const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload");
@@ -722,76 +723,78 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
-// ---- Update lesson content (EditorJS / Saved Items / Image URLs) ----
 exports.updateLessonContent = async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Draft guard: do not allow DB writes for draft IDs
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        code: "DRAFT_LESSON_NOT_PERSISTED",
+        message:
+          "This is a draft lesson. Keep edits on the client and finalize them on Save Course.",
+      });
+    }
+
     const lesson = await Lesson.findById(id);
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    const newItems = req.body.savedItems || [];
-    const oldItems = lesson.savedItems || [];
+    const newItems = Array.isArray(req.body.savedItems) ? req.body.savedItems : [];
+    const oldItems = Array.isArray(lesson.savedItems) ? lesson.savedItems : [];
 
-    // --- Identify removed images (by MinIO object key / filename) ---
-    const removedImages = oldItems
-      .filter(
-        (old) =>
-          old.type === "image" &&
-          old.imageUrl &&
-          !newItems.some((n) => {
-            const oldKey = path.basename(old.imageUrl.split("?")[0]); // strip query params
-            const newKey = n.imageUrl ? path.basename(n.imageUrl.split("?")[0]) : "";
-            return oldKey === newKey;
-          })
-      )
-      .map((i) => path.basename(i.imageUrl.split("?")[0]));
+    // === imageUrl now stores the MinIO objectKey (full key) ===
+    const oldImageKeys = new Set(
+      oldItems
+        .filter((o) => o?.type === "image" && typeof o.imageUrl === "string" && o.imageUrl)
+        .map((o) => o.imageUrl)
+    );
+    const newImageKeys = new Set(
+      newItems
+        .filter((n) => n?.type === "image" && typeof n.imageUrl === "string" && n.imageUrl)
+        .map((n) => n.imageUrl)
+    );
 
-    for (const key of removedImages) {
+    const removedKeys = [...oldImageKeys].filter((k) => !newImageKeys.has(k));
+
+    for (const key of removedKeys) {
       try {
         await deleteFileFromMinio(key);
       } catch (e) {
-        console.warn("MinIO cleanup (updateLessonContent):", e.message);
+        console.warn("MinIO cleanup (updateLessonContent):", key, e.message);
       }
     }
 
-    // --- Build clean savedItems array ---
-    const updatedItems = newItems.map((item) => {
-      if (item.type === "image" && item.imageUrl) {
-        const url = item.imageUrl;
-        const isLocal =
-          url.startsWith("blob:") ||
-          url.includes("localhost") ||
-          url.startsWith("http://127.0.0.1");
+    // Normalize & validate incoming items against current schema
+    const updatedItems = newItems
+      .map((item, idx) => {
+        const isImage = item?.type === "image";
+        const isText = !isImage;
 
-        // For deployment: allow pre-signed URLs, skip overwriting if same file
-        const newKey = path.basename(url.split("?")[0]);
+        const base = {
+          type: isImage ? "image" : "text",
+          content: typeof item?.content === "string" ? item.content : "",
+          // imageUrl now MUST be the MinIO objectKey (e.g., "uploads/abc123.png")
+          imageUrl:
+            isImage && typeof item?.imageUrl === "string" && item.imageUrl && !item.imageUrl.startsWith("blob:")
+              ? item.imageUrl
+              : undefined,
+          order: Number.isFinite(item?.order) ? item.order : idx,
+        };
 
-        const match = oldItems.find((old) => {
-          const oldKey = old.imageUrl
-            ? path.basename(old.imageUrl.split("?")[0])
-            : null;
-          return (
-            old.type === "image" &&
-            oldKey === newKey &&
-            old.imageUrl &&
-            !old.imageUrl.includes("localhost")
-          );
-        });
-
-        if (isLocal && match) {
-          return { ...item, imageUrl: match.imageUrl }; // keep old presigned or public MinIO URL
+        if (isText) {
+          if (!base.content.trim()) return null;
+          delete base.imageUrl;
+        } else {
+          if (!base.imageUrl) return null; // drop images without a server key
         }
-
-        return item;
-      }
-
-      return item;
-    });
+        return base;
+      })
+      .filter(Boolean);
 
     lesson.savedItems = updatedItems;
     await lesson.save();
 
-    res.json({ message: "Lesson content updated", lesson });
+    return res.json({ message: "Lesson content updated", lesson });
   } catch (err) {
     console.error("Error updating lesson:", err);
     res.status(500).json({ message: "Server error", error: err.message });
