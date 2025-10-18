@@ -354,7 +354,10 @@ exports.listStudents = async (req, res, next) => {
             },
             { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
             {
-              $project: { shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] } }
+              $project: {
+                shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] },
+                createdDate: 1
+              }
             }
           ],
           as: "mostRecentEnrollment"
@@ -371,7 +374,14 @@ exports.listStudents = async (req, res, next) => {
           }
         }
       },
-      { $project: { _id: 0, userId: "$_id", mostRecentEnrollment: 1 } }
+      {
+        $project: {
+          _id: 0,
+          userId: "$_id",
+          mostRecentEnrollment: 1,
+          mostRecentEnrollmentDate: 1
+        }
+      }
     ]);
 
     // ----------------------------

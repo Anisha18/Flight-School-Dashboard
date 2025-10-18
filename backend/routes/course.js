@@ -7,9 +7,10 @@ const courseController = require("../controllers/courseController");
 router.get("/library-lite", courseController.listForLibraryLite);
 
 // Courses
-router.get("/:id", courseController.getCourseById);
-router.post("/", courseController.createCourse);
+router.get("/basic", courseController.getCoursesBasic);
 router.get("/", courseController.getAllCourses);
+router.post("/", courseController.createCourse);
+router.get("/:id", courseController.getCourseById);
 router.put("/:id", courseController.updateCourse);
 router.delete("/:id", courseController.deleteCourse);
 router.put("/:id/status", courseController.updateCourseStatus);
