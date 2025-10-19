@@ -3,7 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import StudentDashboard from "./pages/studentDashboard";
 import StudentDetail from "./pages/studentDetail";
 import StudentGroup from "./pages/studentGroup";
-import Dashboard from "./pages/dashboard";
+import MainDashboard from "./pages/mainDashboard";
 import MediaLibrary from "./pages/mediaLibrary";
 import NewCourseCreate from "./components/newCourseCreate";
 import CourseInfoEdit from "./components/courseInfoEdit";
@@ -17,7 +17,7 @@ function App() {
       <main className="main-content">
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard" element={<MainDashboard />} />
           <Route path="/students" element={<StudentDashboard />} />
           <Route path="/students/:id" element={<StudentDetail />} />
           <Route path="/student-groups" element={<StudentGroup />} />

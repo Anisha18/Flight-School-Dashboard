@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import "../css/uploadLessonInText.css";
 
 export default function UploadLessonInText({
@@ -14,22 +14,18 @@ export default function UploadLessonInText({
   onDeleteSavedItem,
   onReorderSavedItems,
 }) {
+  const fileInputRef = useRef(null);
+
   const handleDragStart = (e, index) => {
     e.dataTransfer.setData("text/plain", index.toString());
     e.dataTransfer.effectAllowed = "move";
-    // Find the saved-content-row element
-    const row = e.target.closest('.saved-content-row');
-    if (row) {
-      row.classList.add("dragging");
-    }
+    const row = e.target.closest(".saved-content-row");
+    if (row) row.classList.add("dragging");
   };
 
   const handleDragEnd = (e) => {
-    // Find the saved-content-row element
-    const row = e.target.closest('.saved-content-row');
-    if (row) {
-      row.classList.remove("dragging");
-    }
+    const row = e.target.closest(".saved-content-row");
+    if (row) row.classList.remove("dragging");
   };
 
   const handleDragOver = (e) => {
@@ -39,62 +35,74 @@ export default function UploadLessonInText({
 
   const handleDrop = (e, dropIndex) => {
     e.preventDefault();
-    const dragIndex = parseInt(e.dataTransfer.getData("text/plain"));
-
+    const dragIndex = parseInt(e.dataTransfer.getData("text/plain"), 10);
     if (dragIndex !== dropIndex && onReorderSavedItems) {
       onReorderSavedItems(dragIndex, dropIndex);
+    }
+  };
+
+  // Hidden input is triggered when the user clicks "Upload Image"
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const localUrl = URL.createObjectURL(file);
+      onUploadImage?.(file, localUrl); // send file and preview up
+      e.target.value = "";
     }
   };
 
   return (
     <div className="upload-lesson-container">
       <div className="upload-lesson-content-wrapper">
-        {/* Saved content display (texts and images in chronological order) */}
+        {/* ---------------- Saved items (preview section) ---------------- */}
         {savedItems.map((item, index) => (
           <div
             key={`${item.type}-${index}`}
             className="saved-content-row"
+            draggable
+            onDragStart={(e) => handleDragStart(e, index)}
+            onDragEnd={handleDragEnd}
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, index)}
           >
-            <div className="saved-content-delete-btn" onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}>
+            {/* Delete button */}
+            <div
+              className="saved-content-delete-btn"
+              onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}
+            >
               <span className="material-symbols-outlined">remove</span>
             </div>
-            <div
-              className="drag-handle"
-              draggable
-              onDragStart={(e) => handleDragStart(e, index)}
-              onDragEnd={handleDragEnd}
-            >
+
+            {/* Drag handle */}
+            <div className="drag-handle">
               <span className="material-symbols-outlined">drag_indicator</span>
             </div>
-            {item.type === 'text' ? (
+
+            {/* Content preview */}
+            {item.type === "text" ? (
               <div className="saved-text-area">
                 <div className="saved-text-content">{item.content}</div>
               </div>
             ) : (
               <div className="saved-image-area">
-                {item.imageUrl ? (
-                  <div className="saved-image-preview">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.content}
-                      className="saved-image-display"
-                    />
-                  </div>
-                ) : (
-                  <div className="saved-image-content">
-                    <span className="material-symbols-outlined">image</span>
-                    <span className="saved-image-label">{item.content}</span>
-                  </div>
-                )}
+                <div className="saved-image-preview">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.content || "uploaded image"}
+                    className="saved-image-display"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        "https://via.placeholder.com/200?text=Image+Unavailable";
+                    }}
+                  />
+                </div>
               </div>
             )}
           </div>
         ))}
 
+        {/* ---------------- Text input (when adding context) ---------------- */}
         {showTextInput ? (
-          // Text input mode
           <div className="upload-lesson-area text-input-mode">
             <div className="text-input-container">
               <textarea
@@ -119,7 +127,7 @@ export default function UploadLessonInText({
             </div>
           </div>
         ) : (
-          // Button options mode
+          // ---------------- Default upload options ----------------
           <div className="upload-lesson-row">
             <div className="upload-lesson-icon">
               <span className="material-symbols-outlined">add</span>
@@ -127,17 +135,31 @@ export default function UploadLessonInText({
             <div className="upload-lesson-area">
               <div className="upload-lesson-content">
                 <div className="upload-options">
+                  {/* Upload Image */}
                   <button
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
-                    onClick={!disabled ? onUploadImage : undefined}
+                    onClick={
+                      !disabled
+                        ? () => fileInputRef.current?.click()
+                        : undefined
+                    }
                     disabled={disabled}
                   >
                     <span className="material-symbols-outlined">image</span>
                     Upload Image
                   </button>
 
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    onChange={handleFileChange}
+                  />
+
                   <div className="option-divider">/</div>
 
+                  {/* Add Context */}
                   <button
                     className={`upload-option-btn ${disabled ? "disabled" : ""}`}
                     onClick={!disabled ? onAddContext : undefined}

@@ -13,10 +13,15 @@ const minioClient = new Minio.Client({
 const bucketName = process.env.MINIO_BUCKET || "aviationacademy";
 
 const allowedFileTypes = new Set([
-  "application/pdf",
-  "video/mp4",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  'application/pdf',
+  'video/mp4',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'image/jpg',
 ]);
 
 const MAX_UPLOAD_BYTES = Number(

@@ -3,6 +3,7 @@ const Course = require("../models/courseModel");
 const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const Enrolment = require("../models/enrolmentModel");
+const mongoose = require("mongoose");
 const User = require("../models/userModel");
 const { version } = require("mongoose");
 const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload");
@@ -653,6 +654,17 @@ exports.deleteLesson = async (req, res) => {
     // Best-effort cleanup for ALL slide images + original media (NEW unified helper)
     await cleanupLessonMediaBlobs(lesson);
 
+    // Delete inline image files
+    for (const item of lesson.savedItems || []) {
+      if (item.type === "image" && item.imageUrl) {
+        try {
+          await deleteFileFromMinio(path.basename(item.imageUrl));
+        } catch (e) {
+          console.warn("MinIO cleanup (lesson.savedItems):", e.message);
+        }
+      }
+    }
+
     await Lesson.findByIdAndDelete(id);
     await Module.updateOne(
       { _id: lesson.moduleId },
@@ -714,17 +726,135 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
+function extractObjectKey(maybeUrlOrKey) {
+  try {
+    if (!maybeUrlOrKey) return null;
+
+    // CASE 1: full URL (e.g. http://localhost:3001/api/media/image/<key>)
+    if (/^https?:\/\//i.test(maybeUrlOrKey)) {
+      const u = new URL(maybeUrlOrKey);
+      // remove '/api/media/image/' prefix if present
+      const key = u.pathname.replace(/^\/+|\/+$/g, ""); // trim slashes
+      const after = key.replace(/^api\/media\/image\//, ""); // strip prefix
+      return decodeURIComponent(after);
+    }
+
+    // CASE 2: direct API path like /api/media/image/<key>
+    if (maybeUrlOrKey.startsWith("/api/media/image/")) {
+      return decodeURIComponent(maybeUrlOrKey.replace(/^\/?api\/media\/image\//, ""));
+    }
+
+    // CASE 3: already plain key
+    return path.basename(maybeUrlOrKey);
+  } catch (e) {
+    console.warn("extractObjectKey parse failed:", maybeUrlOrKey, e.message);
+    return String(maybeUrlOrKey);
+  }
+}
+
+
+exports.updateLessonContent = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Draft guard: do not allow DB writes for draft IDs
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        code: "DRAFT_LESSON_NOT_PERSISTED",
+        message:
+          "This is a draft lesson. Keep edits on the client and finalize them on Save Course.",
+      });
+    }
+
+    const lesson = await Lesson.findById(id);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const newItems = Array.isArray(req.body.savedItems) ? req.body.savedItems : [];
+    const oldItems = Array.isArray(lesson.savedItems) ? lesson.savedItems : [];
+
+    // === imageUrl now stores the MinIO objectKey (full key) ===
+    const oldImageKeys = new Set(
+      oldItems
+        .filter((o) => o?.type === "image" && typeof o.imageUrl === "string" && o.imageUrl)
+        .map((o) => o.imageUrl)
+    );
+    const newImageKeys = new Set(
+      newItems
+        .filter((n) => n?.type === "image" && typeof n.imageUrl === "string" && n.imageUrl)
+        .map((n) => n.imageUrl)
+    );
+
+    const removedKeys = [...oldImageKeys].filter((k) => !newImageKeys.has(k));
+
+    for (const origKey of removedKeys) {
+      const objectKey = extractObjectKey(origKey); // convert URL → actual objectKey
+      if (!objectKey) continue;
+      try {
+        await deleteFileFromMinio(objectKey);
+        console.log("Deleted from MinIO:", objectKey);
+      } catch (e) {
+        console.warn("MinIO cleanup (updateLessonContent) failed for:", objectKey, e?.message || e);
+      }
+    }
+
+    // Normalize & validate incoming items against current schema
+    const updatedItems = newItems
+      .map((item, idx) => {
+        const isImage = item?.type === "image";
+        const isText = !isImage;
+
+        const base = {
+          type: isImage ? "image" : "text",
+          content: typeof item?.content === "string" ? item.content : "",
+          // imageUrl now MUST be the MinIO objectKey (e.g., "uploads/abc123.png")
+          imageUrl:
+            isImage && typeof item?.imageUrl === "string" && item.imageUrl && !item.imageUrl.startsWith("blob:")
+              ? item.imageUrl
+              : undefined,
+          order: Number.isFinite(item?.order) ? item.order : idx,
+        };
+
+        if (isText) {
+          if (!base.content.trim()) return null;
+          delete base.imageUrl;
+        } else {
+          if (!base.imageUrl) return null; // drop images without a server key
+        }
+        return base;
+      })
+      .filter(Boolean);
+
+    lesson.savedItems = updatedItems;
+    await lesson.save();
+
+    return res.json({ message: "Lesson content updated", lesson });
+  } catch (err) {
+    console.error("Error updating lesson:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
+// ---- Get all courses (list view) ----
 /* ---------------------------
    Library endpoints
 ----------------------------*/
-
-// ---- Get all courses ----
 exports.getAllCourses = async (req, res) => {
   try {
     const courses = await Course.find({})
       .populate("accessGroups", "_id name")
       .lean();
 
+    res.status(200).json(courses);
+  } catch (error) {
+    console.error("Error fetching courses:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// ---- Get courses with only id and title ----
+exports.getCoursesBasic = async (req, res) => {
+  try {
+    const courses = await Course.find({}, "_id title").lean();
     res.status(200).json(courses);
   } catch (error) {
     console.error("Error fetching courses:", error);

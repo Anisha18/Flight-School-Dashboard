@@ -9,6 +9,45 @@ const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
 );
 
+// Helper component to display manual content
+const ManualContentDisplay = ({ savedItems }) => {
+  if (!savedItems || savedItems.length === 0) {
+    return <p>No manual text or image content.</p>;
+  }
+
+  return (
+    <div className="manual-content-list-pc">
+      {savedItems.map((item, index) => (
+        <div key={index} className={`manual-item-pc manual-item-${item.type}`}>
+          {item.type === "text" ? (
+            // Display text item
+            <div className="manual-text-pc">
+              <p>{item.content}</p>
+            </div>
+          ) : item.type === "image" ? (
+            // Display image item
+            <div className="manual-image-pc">
+              <img
+                // The URL is already constructed to point to the correct endpoint 
+                // in CourseInfoEdit, so we can use it directly.
+                src={item.imageUrl} 
+                alt={item.content || `Image ${index + 1}`}
+                onError={(e) => {
+                  e.currentTarget.src =
+                    "https://via.placeholder.com/200?text=Image+Unavailable";
+                }}
+              />
+              {item.content && (
+                <span className="image-caption-pc">{item.content}</span>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export default function PreviewCourse() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -20,6 +59,8 @@ export default function PreviewCourse() {
   const [selectedLesson, setSelectedLesson] = useState(null);
   const [completedLessons, setCompletedLessons] = useState({});
   const [lessonSlides, setLessonSlides] = useState([]);
+  // State for manual content
+  const [lessonContent, setLessonContent] = useState(null); 
 
   const handleBackClick = () => navigate(`/edit-course?id=${courseId}`);
 
@@ -44,12 +85,15 @@ export default function PreviewCourse() {
     if (courseId) fetchCourse();
   }, [courseId]);
 
-  // Select lesson and load its pages if PDF/PPT
+  // Select lesson and load its pages if PDF/PPT or manual content
   const handleLessonSelect = async (lesson) => {
     setSelectedLesson(lesson);
     setLessonSlides([]);
-    const kind = lesson.media?.kind?.toLowerCase();
+    setLessonContent(null); // Clear previous content
 
+    const kind = lesson.media?.kind?.toLowerCase();
+    
+    // 1. Handle PDF/PPT slides
     if (["ppt", "pptx", "pdf"].includes(kind)) {
       try {
         const res = await axios.get(
@@ -59,6 +103,26 @@ export default function PreviewCourse() {
       } catch (e) {
         console.warn("Pages not available yet:", e.message);
       }
+      return; // If it's a media lesson, we stop here (slides will render)
+    }
+
+    // 2. Handle Manual Content (savedItems)
+    // Normalize image URLs as done in CourseInfoEdit.jsx to ensure the full URL is available
+    if (Array.isArray(lesson.savedItems) && lesson.savedItems.length > 0) {
+        const items = lesson.savedItems.map((item) => {
+            if (item?.type === "image" && typeof item.imageUrl === "string") {
+                const parts = item.imageUrl.split("/");
+                const key = decodeURIComponent(parts[parts.length - 1] || "");
+                return {
+                    ...item,
+                    imageUrl: `${API_BASE}/api/media/image/${encodeURIComponent(key)}`,
+                };
+            }
+            return item;
+        });
+        setLessonContent(items);
+    } else {
+        setLessonContent([]);
     }
   };
 
@@ -84,63 +148,68 @@ export default function PreviewCourse() {
     }
 
     const media = selectedLesson.media;
-    if (!media)
-      return (
-        <div className="lesson-content-display-pc">
-          <p>No media uploaded for this lesson.</p>
-        </div>
-      );
+    const kind = media?.kind?.toLowerCase();
 
-    const kind = media.kind?.toLowerCase();
-    const streamUrl = `${API_BASE}/api/media/lesson/${selectedLesson._id}/stream`;
+    // 1. Handle Media (Video, Slides)
+    if (media) {
+      const streamUrl = `${API_BASE}/api/media/lesson/${selectedLesson._id}/stream`;
 
-    // MP4 Video
-    if (kind === "mp4") {
-      return (
-        <div className="lesson-content-display-pc">
-          <video
-            controls
-            width="100%"
-            style={{ borderRadius: "8px", marginTop: "10px" }}
-          >
-            <source src={streamUrl} type="video/mp4" />
-            Your browser does not support the video tag.
-          </video>
-        </div>
-      );
-    }
+      // MP4 Video
+      if (kind === "mp4") {
+        return (
+          <div className="lesson-content-display-pc">
+            <video
+              controls
+              width="100%"
+              style={{ borderRadius: "8px", marginTop: "10px" }}
+            >
+              <source src={streamUrl} type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
+          </div>
+        );
+      }
 
-    // PDF / PPT slides as images
-    if (["pdf", "ppt", "pptx"].includes(kind)) {
-      return (
-        <div className="lesson-content-display-pc">
-          {lessonSlides.length > 0 ? (
-            <div className="slides-grid">
-              {lessonSlides.map((s, i) => (
-                <div key={i} className="slide-container">
-                  <div className="slide-title">
-                    {s.title || `Page ${i + 1}`}
+      // PDF / PPT slides as images
+      if (["pdf", "ppt", "pptx"].includes(kind)) {
+        return (
+          <div className="lesson-content-display-pc">
+            {lessonSlides.length > 0 ? (
+              <div className="slides-grid">
+                {lessonSlides.map((s, i) => (
+                  <div key={s.objectKey || i} className="slide-container">
+                    <div className="slide-title">
+                      {s.title || `Page ${i + 1}`}
+                    </div>
+                    <img
+                      src={`${API_BASE}/api/media/stream/${s.objectKey}`}
+                      alt={s.title || `Page ${i + 1}`}
+                      className="slide-image"
+                    />
                   </div>
-                  <img
-  src={`${API_BASE}/api/media/stream/${s.objectKey}`}
-  alt={s.title || `Page ${i + 1}`}
-  className="slide-image"
-/>
-
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p>Pages are being generated... please check later.</p>
-          )}
-        </div>
-      );
+                ))}
+              </div>
+            ) : (
+              <p>Pages are being generated... please check later.</p>
+            )}
+          </div>
+        );
+      }
     }
 
-    // Text fallback
+    // 2. Handle Manual Content (Text/Images from savedItems)
+    if (lessonContent) {
+        return (
+            <div className="lesson-content-display-pc">
+                <ManualContentDisplay savedItems={lessonContent} />
+            </div>
+        );
+    }
+
+    // 3. Fallback (No media or saved items)
     return (
       <div className="lesson-content-display-pc">
-        <p>{selectedLesson.description || "No text content for this lesson."}</p>
+        <p>No content has been uploaded for this lesson.</p>
       </div>
     );
   };
