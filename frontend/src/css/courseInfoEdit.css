@@ -550,3 +550,27 @@
 .lesson-detail-view-cie {
   width: 100%;
 }
+
+/* --- Upload File Button (Lesson Detail View) --- */
+.upload-file-btn-cie {
+  font-size: 14px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: none;
+  margin-bottom: 10px;
+  align-self: flex-start;
+  transition: all 0.2s ease;
+}
+
+/* Active state — blue button (matches Save Course) */
+.upload-file-btn-cie.active {
+  background-color: #007bff;
+  color: #fff;
+  cursor: pointer;
+}
+
+.upload-file-btn-cie.active:hover {
+  background-color: #006ae0;
+}
+
+
