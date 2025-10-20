@@ -57,14 +57,13 @@ export default function CourseInfoEdit() {
   const editOriginalTitleRef = useRef({});
   const lessonEditOriginalTitleRef = useRef({});
 
-  const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
+  const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] =
+    useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
 
   // ---------------- DRAFT CONTENT (images + text for *draft* lessons) ----------------
-  // Cache manual content for draft lessons so it persists within the edit session.
-  // Keyed by the temporary draft lesson ID.
   const [draftContentByLesson, setDraftContentByLesson] = useState({});
 
   // ---------------- Manual content for the currently open lesson ----------------
@@ -91,7 +90,7 @@ export default function CourseInfoEdit() {
   // --- Conversion polling state (for progress bar + auto-refresh) ---
   const [conversionStatus, setConversionStatus] = useState({
     state: "idle", // 'idle' | 'processing' | 'done' | 'error'
-    progress: null, // number | null
+    progress: null,
     message: "",
   });
   const pollTimerRef = useRef(null);
@@ -106,13 +105,10 @@ export default function CourseInfoEdit() {
   const [contentDirtyCount, setContentDirtyCount] = useState(0);
 
   function makeSavedItemsSnapshot(items) {
-    // normalize to a minimal comparable fingerprint:
-    // for images use the objectKey (last part of url) or file name for local File
     const arr = (items || [])
       .map((it) => {
         if (!it) return null;
         if (it.type === "image") {
-          // if imageUrl is blob: -> file preview; prefer file.name
           const fileName =
             it.file?.name ||
             (typeof it.imageUrl === "string"
@@ -145,8 +141,6 @@ export default function CourseInfoEdit() {
   }, [id]);
 
   // When opening a lesson without media (manual content flow):
-  // - existing lesson → normalize its savedItems to /api/media/image/:key
-  // - draft lesson → load from draftContentByLesson cache
   useEffect(() => {
     const l = selectedLessonForUpload?.lesson;
     if (!l) {
@@ -157,10 +151,7 @@ export default function CourseInfoEdit() {
     if (l.isDraft) {
       const cached = draftContentByLesson[l._id] || [];
       setSavedItems(cached);
-
-      // create baseline for this draft lesson
       savedItemsBaselineRef.current[l._id] = makeSavedItemsSnapshot(cached);
-      // compare and mark dirty accordingly (usually false when just loaded)
       markLessonDirty(l._id, false);
       return;
     }
@@ -170,7 +161,7 @@ export default function CourseInfoEdit() {
       const cached = draftContentByLesson[l._id];
       setSavedItems(cached);
       savedItemsBaselineRef.current[l._id] = makeSavedItemsSnapshot(cached);
-      markLessonDirty(l._id, true); // has unsaved edits
+      markLessonDirty(l._id, true);
       return;
     }
 
@@ -187,8 +178,6 @@ export default function CourseInfoEdit() {
     });
 
     setSavedItems(items);
-
-    // set baseline snapshot so loading doesn't count as an edit
     savedItemsBaselineRef.current[l._id] = makeSavedItemsSnapshot(items);
     markLessonDirty(l._id, false);
   }, [selectedLessonForUpload, draftContentByLesson]);
@@ -326,9 +315,7 @@ export default function CourseInfoEdit() {
 
   function slides_onTitleChange(id, val) {
     setSlidesState((s) => {
-      const slides = s.slides.map((x) =>
-        x.id === id ? { ...x, title: val } : x
-      );
+      const slides = s.slides.map((x) => (x.id === id ? { ...x, title: val } : x));
       const next = { ...s, slides, dirty: true };
       setSlidesDrafts((prev) => ({
         ...prev,
@@ -344,9 +331,7 @@ export default function CourseInfoEdit() {
   }
   function slides_onVisibilityChange(id, v) {
     setSlidesState((s) => {
-      const slides = s.slides.map((x) =>
-        x.id === id ? { ...x, visible: v } : x
-      );
+      const slides = s.slides.map((x) => (x.id === id ? { ...x, visible: v } : x));
       const next = { ...s, slides, rev: Date.now(), dirty: true };
       setSlidesDrafts((prev) => ({
         ...prev,
@@ -465,11 +450,7 @@ export default function CourseInfoEdit() {
     if (!l) return;
     const k = (l?.media?.kind || l?._localKind || "").toLowerCase();
     const isId = /^[a-f0-9]{24}$/i.test(String(l._id || ""));
-    if (
-      (k === "ppt" || k === "pptx") &&
-      isId &&
-      slidesState.lessonId !== l._id
-    ) {
+    if ((k === "ppt" || k === "pptx") && isId && slidesState.lessonId !== l._id) {
       (async () => {
         const count = await loadLessonSlides(l._id, { preferCache: true });
         if (count === 0) {
@@ -542,15 +523,14 @@ export default function CourseInfoEdit() {
       // --- 4) Create NEW modules/lessons and build a draft→real lesson map ---
       const uploadIfAny = async (maybeFile) =>
         maybeFile ? await uploadToServer(maybeFile) : null;
-      const draftLessonIdToRealId = {}; // <<<<<< KEY MAP
+      const draftLessonIdToRealId = {};
 
-      // 4.a Draft modules → POST module, then POST their draft lessons
+      // 4.a Draft modules
       for (const d of draftModules) {
         await axios.post(`${API_BASE}/api/course/${id}/modules`, {
           title: d.title,
         });
 
-        // fetch latest to find created module id
         const latest = (await axios.get(`${API_BASE}/api/course/${id}`)).data;
         const created = (latest?.modules || []).find(
           (m) =>
@@ -567,9 +547,7 @@ export default function CourseInfoEdit() {
         const seen = new Set();
         const uniqueLessons = [];
         for (const l of allDraftLessons) {
-          const key = String(l.title || "")
-            .trim()
-            .toLowerCase();
+          const key = String(l.title || "").trim().toLowerCase();
           if (!key || seen.has(key)) continue;
           seen.add(key);
           uniqueLessons.push(l);
@@ -579,14 +557,10 @@ export default function CourseInfoEdit() {
           const fileMeta = await uploadIfAny(l.file);
           await axios.post(
             `${API_BASE}/api/course/modules/${created._id}/lessons`,
-            fileMeta
-              ? { title: l.title.trim(), file: fileMeta }
-              : { title: l.title.trim() }
+            fileMeta ? { title: l.title.trim(), file: fileMeta } : { title: l.title.trim() }
           );
 
-          // re-fetch module to find the created lesson id (unique titles per module)
-          const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`))
-            .data;
+          const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`)).data;
           const createdModuleNow = (latest2?.modules || []).find(
             (m) => String(m._id) === String(created._id)
           );
@@ -602,7 +576,7 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 4.b Draft lessons under existing modules → POST and map ids
+      // 4.b Draft lessons under existing modules
       for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
         const belongsToDraftModule = draftModules.some((m) => m._id === modId);
         if (belongsToDraftModule) continue;
@@ -615,7 +589,6 @@ export default function CourseInfoEdit() {
             fileMeta ? { title, file: fileMeta } : { title }
           );
 
-          // fetch latest to resolve lesson id by title under that module
           const latest = (await axios.get(`${API_BASE}/api/course/${id}`)).data;
           const mod = (latest?.modules || []).find(
             (m) => String(m._id) === String(modId)
@@ -652,8 +625,7 @@ export default function CourseInfoEdit() {
           console.error("Failed to update existing lesson savedItems:", err);
           setErrorMsg({
             show: true,
-            text:
-              err?.response?.data?.message || "Failed to save lesson content",
+            text: err?.response?.data?.message || "Failed to save lesson content",
           });
         }
       }
@@ -664,7 +636,7 @@ export default function CourseInfoEdit() {
       );
       for (const draftId of draftIdsWithContent) {
         const realId = draftLessonIdToRealId[draftId];
-        if (!realId) continue; // lesson might not have been created (shouldn't happen)
+        if (!realId) continue;
         const items = draftContentByLesson[draftId] || [];
         const ready = (
           await Promise.all(items.map((it, i) => materializeSavedItem(it, i)))
@@ -687,7 +659,7 @@ export default function CourseInfoEdit() {
       // 5.c Persist cached manual content for *persisted* lessons (non-drafts)
       for (const [lessonId, items] of Object.entries(draftContentByLesson)) {
         const isPersistedId = /^[a-f0-9]{24}$/i.test(lessonId);
-        if (!isPersistedId) continue; // skip drafts (already handled above)
+        if (!isPersistedId) continue;
         if (!items || items.length === 0) continue;
 
         try {
@@ -696,12 +668,9 @@ export default function CourseInfoEdit() {
               items.map((it, idx) => materializeSavedItem(it, idx))
             )
           ).filter(Boolean);
-          await axios.put(
-            `${API_BASE}/api/course/lessons/${lessonId}/content`,
-            {
-              savedItems: ready,
-            }
-          );
+          await axios.put(`${API_BASE}/api/course/lessons/${lessonId}/content`, {
+            savedItems: ready,
+          });
         } catch (err) {
           console.error(
             "Failed to persist cached manual content for persisted lesson:",
@@ -747,11 +716,9 @@ export default function CourseInfoEdit() {
       // 7) Refresh & clear drafts/edits
       const latestCourse = await fetchCourse();
 
-      // after latestCourse fetched and setCourse() inside fetchCourse has run...
-      // If a lesson was open, replace it with the persisted lesson object from the server
+      // after latestCourse fetched and setCourse()
       if (selectedLessonForUpload?.lesson?._id) {
         const openLessonId = String(selectedLessonForUpload.lesson._id);
-        // find the refreshed lesson in the latest course
         let refreshedLesson = null;
         for (const m of latestCourse.modules || []) {
           const found = (m.lessons || []).find(
@@ -763,7 +730,6 @@ export default function CourseInfoEdit() {
           }
         }
         if (refreshedLesson) {
-          // ensure image URLs are normalized the same way your existing useEffect expects
           const items = (refreshedLesson.savedItems || []).map((it) => {
             if (it?.type === "image" && typeof it.imageUrl === "string") {
               const parts = String(it.imageUrl).split("/");
@@ -777,19 +743,15 @@ export default function CourseInfoEdit() {
             }
             return it;
           });
-          // update selectedLessonForUpload and live savedItems so the open view refreshes
           setSelectedLessonForUpload({
             lesson: { ...refreshedLesson },
             moduleId: selectedModule?._id || null,
           });
           setSavedItems(items);
-          // reset baseline for the lesson (so loading isn't treated as dirty)
           savedItemsBaselineRef.current[openLessonId] =
             makeSavedItemsSnapshot(items);
-          // ensure the lesson is not marked dirty after the successful save
           markLessonDirty(openLessonId, false);
         } else {
-          // if the lesson no longer exists (deleted), close the detail view
           setSelectedLessonForUpload(null);
         }
       }
@@ -802,7 +764,6 @@ export default function CourseInfoEdit() {
       setPendingDeleteLessons([]);
       lessonEditOriginalTitleRef.current = {};
 
-      // clear draft content cache once persisted
       setDraftContentByLesson({});
 
       if (selectedModule?._id) {
@@ -833,10 +794,9 @@ export default function CourseInfoEdit() {
       }
 
       setHasChanges(false);
-      // clear per-lesson content dirty markers
       contentDirtyLessonsRef.current.clear();
       setContentDirtyCount(0);
-      savedItemsBaselineRef.current = {}; // optional: clear baselines so subsequent opens create fresh baselines
+      savedItemsBaselineRef.current = {};
       setSuccessMsg({ show: true, text: "Course saved successfully!" });
     } catch (err) {
       console.error("Save failed:", err?.response?.data || err);
@@ -850,18 +810,14 @@ export default function CourseInfoEdit() {
   // Preview Course - auto-save before navigation
   const handlePreviewCourse = async () => {
     try {
-      // If there are changes, save them first
       if (hasChanges) {
         console.log("Auto-saving changes before preview...");
         await handleSaveCourse();
-
-        // Wait a moment for the save to complete and state to update
         setTimeout(() => {
           console.log("Navigate to preview course:", id);
           navigate(`/previewCourse?id=${id}`);
         }, 100);
       } else {
-        // No changes, go directly to preview
         console.log("Navigate to preview course:", id);
         navigate(`/previewCourse?id=${id}`);
       }
@@ -925,9 +881,7 @@ export default function CourseInfoEdit() {
     const conflict = allModulesForCheck.find(
       (m) =>
         String(m._id) !== String(moduleId) &&
-        String(m.title || "")
-          .trim()
-          .toLowerCase() === norm
+        String(m.title || "").trim().toLowerCase() === norm
     );
     if (conflict) {
       setErrorMsg({
@@ -1018,9 +972,7 @@ export default function CourseInfoEdit() {
     const conflict = inModule.find(
       (l) =>
         String(l._id) !== String(lessonId) &&
-        String(l.title || "")
-          .trim()
-          .toLowerCase() === norm
+        String(l.title || "").trim().toLowerCase() === norm
     );
     if (conflict) {
       setErrorMsg({
@@ -1124,7 +1076,6 @@ export default function CourseInfoEdit() {
   };
 
   const handleCancelInline = () => {
-    // If we are leaving a *draft* lesson, cache its current content
     if (selectedLessonForUpload?.lesson?.isDraft) {
       const draftId = selectedLessonForUpload.lesson._id;
       setDraftContentByLesson((prev) => ({ ...prev, [draftId]: savedItems }));
@@ -1276,7 +1227,7 @@ export default function CourseInfoEdit() {
     savedItems,
     showTextInput,
     textInputValue,
-    draftContentByLesson, // track draft content edits too
+    draftContentByLesson,
   ]);
 
   useEffect(() => {
@@ -1344,7 +1295,8 @@ export default function CourseInfoEdit() {
 
   // ---------- Media preview ----------
   const renderLessonMedia = (lesson) => {
-    if (!lesson?.media?.objectKey && lesson?._localUrl) {
+    // Always prefer local preview if present (even when server media exists)
+    if (lesson?._localUrl) {
       const k = (lesson?._localKind || "").toLowerCase();
       if (k === "pdf") {
         return (
@@ -1658,10 +1610,7 @@ export default function CourseInfoEdit() {
                 >
                   Cancel
                 </button>
-                <button
-                  className="btn confirm-btn"
-                  onClick={handleDeleteCourse}
-                >
+                <button className="btn confirm-btn" onClick={handleDeleteCourse}>
                   Delete
                 </button>
               </div>
@@ -1703,7 +1652,6 @@ export default function CourseInfoEdit() {
                         return n;
                       });
                       setDraftContentByLesson((prev) => {
-                        // purge cached content for lessons in this draft module
                         const n = { ...prev };
                         (selectedModule.lessons || []).forEach(
                           (l) => delete n[l._id]
@@ -1894,9 +1842,7 @@ export default function CourseInfoEdit() {
 
           {selectedModule ? (
             <div className="module-detail-view-cie">
-              <div
-                style={{ display: "flex", gap: "15px", alignItems: "center" }}
-              >
+              <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
                 <div className="title-input-container-cie">
                   <input
                     type="text"
@@ -1956,7 +1902,6 @@ export default function CourseInfoEdit() {
                       <button
                         className="cancel-course-btn-cie"
                         onClick={() => {
-                          // If leaving a draft lesson detail, cache its current content
                           if (selectedLessonForUpload?.lesson?.isDraft) {
                             setDraftContentByLesson((prev) => ({
                               ...prev,
@@ -2035,7 +1980,6 @@ export default function CourseInfoEdit() {
                                   ...m,
                                   [selectedLessonForUpload.lesson._id]: next,
                                 }));
-                                // mark lesson content dirty
                                 markLessonDirty(
                                   selectedLessonForUpload?.lesson?._id,
                                   true
@@ -2199,8 +2143,7 @@ export default function CourseInfoEdit() {
                                       localUrl = URL.createObjectURL(f);
                                     } catch {}
                                     const name = (f.name || "").toLowerCase();
-                                    if (name.endsWith(".pdf"))
-                                      localKind = "pdf";
+                                    if (name.endsWith(".pdf")) localKind = "pdf";
                                     else if (name.endsWith(".mp4"))
                                       localKind = "mp4";
                                     else if (name.endsWith(".ppt"))
@@ -2232,12 +2175,9 @@ export default function CourseInfoEdit() {
                                     (async () => {
                                       const count = await loadLessonSlides(
                                         lesson._id,
-                                        {
-                                          preferCache: true,
-                                        }
+                                        { preferCache: true }
                                       );
-                                      if (count === 0)
-                                        startSlidesPolling(lesson._id);
+                                      if (count === 0) startSlidesPolling(lesson._id);
                                       else
                                         setConversionStatus({
                                           state: "done",
@@ -2444,7 +2384,6 @@ export default function CourseInfoEdit() {
 
         <AddLesson
           visible={showAddLesson}
-          // If a lesson is currently open (editing mode), prefill its title (non-editable)
           prefilledTitle={selectedLessonForUpload?.lesson?.title || ""}
           disableTitleEdit={!!selectedLessonForUpload?.lesson?.title}
           existingTitles={[
@@ -2499,6 +2438,7 @@ export default function CourseInfoEdit() {
             setSuccessMsg({ show: true, text: "Lesson added (draft)" });
           }}
         />
+
         <UploadFileModal
           visible={showUploadFileModal}
           lessonTitle={selectedLessonForUpload?.lesson?.title || ""}
@@ -2508,11 +2448,33 @@ export default function CourseInfoEdit() {
 
             const lessonId = selectedLessonForUpload.lesson._id;
 
+            // build local blob preview + keep existing isDraft flag
+            const prevLocalUrl = selectedLessonForUpload.lesson._localUrl;
+            if (prevLocalUrl) {
+              try {
+                URL.revokeObjectURL(prevLocalUrl);
+              } catch {}
+            }
+            const localUrl = URL.createObjectURL(file);
+            const lower = (file?.name || "").toLowerCase();
+            const localKind =
+              lower.endsWith(".pdf")
+                ? "pdf"
+                : lower.endsWith(".mp4")
+                ? "mp4"
+                : lower.endsWith(".ppt")
+                ? "ppt"
+                : lower.endsWith(".pptx")
+                ? "pptx"
+                : "";
+
             const updatedLesson = {
               ...selectedLessonForUpload.lesson,
               file,
+              _localUrl: localUrl, // << instant preview
+              _localKind: localKind,
               _willConvertSlides,
-              isDraft: true,
+              isDraft: !!selectedLessonForUpload.lesson.isDraft, 
               title: selectedLessonForUpload.lesson.title || file.name,
             };
 
@@ -2570,14 +2532,17 @@ export default function CourseInfoEdit() {
               }));
             }
 
-            // Update selected lesson so UI refreshes immediately
-            setSelectedLessonForUpload({
-              ...selectedLessonForUpload,
-              lesson: updatedLesson,
-            });
+            // Make the open detail pane refresh immediately
+            setSelectedLessonForUpload((prev) =>
+              prev ? { ...prev, lesson: updatedLesson } : prev
+            );
+
+            // If PPT locally, conversion polling happens after save, not now
+            setConversionStatus({ state: "idle", progress: null, message: "" });
 
             setHasChanges(true);
-            setSuccessMsg({ show: true, text: "File uploaded (draft)" });
+            setSuccessMsg({ show: true, text: "File attached (unsaved)" });
+            setShowUploadFileModal(false);
           }}
         />
       </div>
