@@ -123,138 +123,139 @@ exports.getCourseById = async (req, res) => {
   }
 };
 
-// ---- Create a new course (optionally with module + lesson + media) ----
 exports.createCourse = async (req, res) => {
   try {
-    // Accept file from /api/media/upload the same shape used elsewhere:
-    // file?: { fileName, fileUrl, mime, size }
     const { title, moduleTitle, lessonTitle, accessGroups, file } = req.body;
 
     if (!title || !title.trim()) {
       return res.status(400).json({ message: "Course title is required." });
     }
 
-    // Course title dup check (case-insensitive)
+    // Must have at least one module title
+    if (!moduleTitle || !moduleTitle.trim()) {
+      return res.status(400).json({
+        message: "At least one module title is required to create a course.",
+      });
+    }
+
+    // Course title duplicate check (case-insensitive)
     const existing = await Course.findOne({
       title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
     }).lean();
+
     if (existing) {
       return res
         .status(400)
         .json({ message: "A course with this title already exists." });
     }
 
-    // Create course
+    // --- Create course ---
     const newCourse = await Course.create({
       title: title.trim(),
       modules: [],
       accessGroups: accessGroups || [],
     });
 
-    // Optional: create first module (with dup check inside this course)
-    if (moduleTitle && moduleTitle.trim()) {
-      const attemptedModule = moduleTitle.trim();
+    const attemptedModule = moduleTitle.trim();
 
-      const dupMod = await Module.findOne({
-        courseId: newCourse._id,
-        title: { $regex: `^${escapeRx(attemptedModule)}$`, $options: "i" },
+    // Duplicate module check
+    const dupMod = await Module.findOne({
+      courseId: newCourse._id,
+      title: { $regex: `^${escapeRx(attemptedModule)}$`, $options: "i" },
+    }).lean();
+
+    if (dupMod) {
+      return res.status(400).json({
+        message: `A module with "${dupMod.title}" already exists in this course.`,
+      });
+    }
+
+    // Order = 0 (first module)
+    const order = 0;
+
+    const newModule = await Module.create({
+      title: attemptedModule,
+      courseId: newCourse._id,
+      lessons: [],
+      order,
+    });
+
+    // Optional lesson creation
+    const hasUpload = file?.fileName && file?.mime;
+    if (lessonTitle || hasUpload) {
+      const baseLessonTitle =
+        (lessonTitle && lessonTitle.trim()) || file?.fileName || "New Lesson";
+
+      const dupLesson = await Lesson.findOne({
+        moduleId: newModule._id,
+        title: { $regex: `^${escapeRx(baseLessonTitle)}$`, $options: "i" },
       }).lean();
-      if (dupMod) {
-        return res.status(400).json({
-          message: `A module with "${dupMod.title}" already exists in this course.`,
-        });
+
+      // Determine media (if any)
+      let media = null;
+      if (hasUpload) {
+        const m = String(file.mime).toLowerCase();
+        let kind = null;
+        if (m === "video/mp4") kind = "mp4";
+        else if (m === "application/pdf") kind = "pdf";
+        else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
+        else if (
+          m ===
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        )
+          kind = "pptx";
+
+        if (kind) {
+          media = {
+            kind,
+            mime: file.mime,
+            size: Number(file.size || 0),
+            objectKey: file.fileName,
+            fileUrl: file.fileUrl || "",
+            pages: [],
+          };
+        }
       }
 
-      // order = current max + 1 (it’s the first, so 0)
-      const last = await Module.find({ courseId: newCourse._id })
-        .sort({ order: -1 })
-        .limit(1)
-        .lean();
-      const order = (last[0]?.order ?? -1) + 1;
+      // Make unique title if duplicate
+      let finalTitle = baseLessonTitle;
+      if (dupLesson) {
+        let i = 2;
+        while (
+          await Lesson.findOne({
+            moduleId: newModule._id,
+            title: { $regex: `^${escapeRx(finalTitle)}$`, $options: "i" },
+          }).lean()
+        ) {
+          finalTitle = `${baseLessonTitle} (${i++})`;
+        }
+      }
 
-      const newModule = await Module.create({
-        title: attemptedModule,
-        courseId: newCourse._id,
-        lessons: [],
-        order,
+      const createdLesson = await Lesson.create({
+        title: finalTitle,
+        moduleId: newModule._id,
+        order: 0,
+        completed: false,
+        tags: [],
+        media,
       });
 
-      // Optional: create first lesson (with optional media)
-      const hasUpload = file?.fileName && file?.mime;
-      if ((lessonTitle && lessonTitle.trim()) || hasUpload) {
-        // Determine base lesson title
-        const baseLessonTitle =
-          (lessonTitle && lessonTitle.trim()) ||
-          (file?.fileName || "New Lesson");
-
-        // Duplicate title inside the module
-        const dupLesson = await Lesson.findOne({
-          moduleId: newModule._id,
-          title: { $regex: `^${escapeRx(baseLessonTitle)}$`, $options: "i" },
-        }).lean();
-
-        // Map MIME -> kind (same mapping used elsewhere)
-        let media = null;
-        if (hasUpload) {
-          const m = String(file.mime).toLowerCase();
-          let kind = null;
-          if (m === "video/mp4") kind = "mp4";
-          else if (m === "application/pdf") kind = "pdf";
-          else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
-          else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
-
-          if (kind) {
-            media = {
-              kind,                      // "mp4" | "pdf" | "ppt" | "pptx"
-              mime: file.mime,
-              size: Number(file.size || 0),
-              objectKey: file.fileName,  // MinIO object key from /media/upload
-              fileUrl: file.fileUrl || "",
-              pages: [],
-            };
-          }
-        }
-
-        // Make lesson title unique if needed
-        let finalTitle = baseLessonTitle;
-        if (dupLesson) {
-          let i = 2;
-          while (
-            await Lesson.findOne({
-              moduleId: newModule._id,
-              title: { $regex: `^${escapeRx(finalTitle)}$`, $options: "i" },
-            }).lean()
-          ) {
-            finalTitle = `${baseLessonTitle} (${i++})`;
-          }
-        }
-
-        const createdLesson = await Lesson.create({
-          title: finalTitle,
-          moduleId: newModule._id,
-          order: 0,
-          completed: false,
-          tags: [],
-          media,
-        });
-
-        // trigger conversion if ppt/pptx
-        if (media && (media.kind === "ppt" || media.kind === "pptx")) {
-          triggerSlideConversion(req, createdLesson._id);
-        }
-
-        await Module.updateOne(
-          { _id: newModule._id },
-          { $push: { lessons: createdLesson._id } }
-        );
+      // Trigger slide conversion if needed
+      if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+        triggerSlideConversion(req, createdLesson._id);
       }
 
-      // Attach module to the course
-      await Course.updateOne(
-        { _id: newCourse._id },
-        { $push: { modules: newModule._id } }
+      await Module.updateOne(
+        { _id: newModule._id },
+        { $push: { lessons: createdLesson._id } }
       );
     }
+
+    // Attach module to course
+    await Course.updateOne(
+      { _id: newCourse._id },
+      { $push: { modules: newModule._id } }
+    );
 
     const hydrated = await hydrateCourse(newCourse._id);
     res.status(201).json({
@@ -266,6 +267,7 @@ exports.createCourse = async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
+
 
 // ---- Update course ----
 exports.updateCourse = async (req, res) => {
