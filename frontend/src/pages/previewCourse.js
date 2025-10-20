@@ -28,9 +28,9 @@ const ManualContentDisplay = ({ savedItems }) => {
             // Display image item
             <div className="manual-image-pc">
               <img
-                // The URL is already constructed to point to the correct endpoint 
+                // The URL is already constructed to point to the correct endpoint
                 // in CourseInfoEdit, so we can use it directly.
-                src={item.imageUrl} 
+                src={item.imageUrl}
                 alt={item.content || `Image ${index + 1}`}
                 onError={(e) => {
                   e.currentTarget.src =
@@ -60,7 +60,7 @@ export default function PreviewCourse() {
   const [completedLessons, setCompletedLessons] = useState({});
   const [lessonSlides, setLessonSlides] = useState([]);
   // State for manual content
-  const [lessonContent, setLessonContent] = useState(null); 
+  const [lessonContent, setLessonContent] = useState(null);
 
   const handleBackClick = () => navigate(`/edit-course?id=${courseId}`);
 
@@ -92,7 +92,7 @@ export default function PreviewCourse() {
     setLessonContent(null); // Clear previous content
 
     const kind = lesson.media?.kind?.toLowerCase();
-    
+
     // 1. Handle PDF/PPT slides
     if (["ppt", "pptx", "pdf"].includes(kind)) {
       try {
@@ -109,20 +109,20 @@ export default function PreviewCourse() {
     // 2. Handle Manual Content (savedItems)
     // Normalize image URLs as done in CourseInfoEdit.jsx to ensure the full URL is available
     if (Array.isArray(lesson.savedItems) && lesson.savedItems.length > 0) {
-        const items = lesson.savedItems.map((item) => {
-            if (item?.type === "image" && typeof item.imageUrl === "string") {
-                const parts = item.imageUrl.split("/");
-                const key = decodeURIComponent(parts[parts.length - 1] || "");
-                return {
-                    ...item,
-                    imageUrl: `${API_BASE}/api/media/image/${encodeURIComponent(key)}`,
-                };
-            }
-            return item;
-        });
-        setLessonContent(items);
+      const items = lesson.savedItems.map((item) => {
+        if (item?.type === "image" && typeof item.imageUrl === "string") {
+          const parts = item.imageUrl.split("/");
+          const key = decodeURIComponent(parts[parts.length - 1] || "");
+          return {
+            ...item,
+            imageUrl: `${API_BASE}/api/media/image/${encodeURIComponent(key)}`,
+          };
+        }
+        return item;
+      });
+      setLessonContent(items);
     } else {
-        setLessonContent([]);
+      setLessonContent([]);
     }
   };
 
@@ -199,11 +199,11 @@ export default function PreviewCourse() {
 
     // 2. Handle Manual Content (Text/Images from savedItems)
     if (lessonContent) {
-        return (
-            <div className="lesson-content-display-pc">
-                <ManualContentDisplay savedItems={lessonContent} />
-            </div>
-        );
+      return (
+        <div className="lesson-content-display-pc">
+          <ManualContentDisplay savedItems={lessonContent} />
+        </div>
+      );
     }
 
     // 3. Fallback (No media or saved items)
@@ -235,12 +235,17 @@ export default function PreviewCourse() {
           <button className="back-button-pc" onClick={handleBackClick}>
             <IconBack />
           </button>
-          <h3 className="page-heading-pc">Course Preview</h3>
+          <h3
+            className="page-heading-pc"
+            style={{ marginTop: "38px", marginBottom: "3px" }}
+          >
+            Course Preview
+          </h3>
         </div>
       </div>
 
       <div className="preview-course-container-pc">
-        <h1 className="course-title-pc">{course.title}</h1>
+        <div className="course-title-pc">{course.title}</div>
 
         <div className="course-content-columns-pc">
           {/* LEFT: Modules & Lessons */}

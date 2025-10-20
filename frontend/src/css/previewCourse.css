@@ -8,6 +8,14 @@
   border-radius: 12px;
   margin-top: 0px;
   position: relative;
+  overflow: hidden;
+}
+
+/* Global image constraint for all images in preview course container */
+.preview-course-container-pc img {
+  max-width: 100% !important;
+  height: auto !important;
+  box-sizing: border-box !important;
 }
 
 .dashboard-pc {
@@ -96,6 +104,7 @@
   font-size: 24px;
   color: black;
   margin: 0;
+  margin-bottom: 20px;
   line-height: 1.2;
 }
 
@@ -128,6 +137,18 @@
   padding: 20px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   border: 1px solid #e0e0e0;
+  overflow: hidden;
+}
+
+/* Ensure all images within course content are properly sized */
+.course-content-column-pc img {
+  max-width: 100%;
+  height: auto;
+  max-height: 1000px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 
 .column-title-pc {
@@ -457,7 +478,8 @@
   }
 
   .course-title-pc {
-    font-size: 28px;
+    font-size: 20px;
+    margin-bottom: 15px;
   }
 
   .course-content-columns-pc {
@@ -626,6 +648,8 @@
   border-radius: 8px;
   padding: 20px;
   border: 1px solid #e0e0e0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 /* PDF Pages List - Vertical Layout */
@@ -658,10 +682,14 @@
 
 .pdf-page-image-pc {
   max-width: 100%;
+  width: auto;
   height: auto;
+  max-height: 600px;
   object-fit: contain;
   border: 1px solid #e0e0e0;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  box-sizing: border-box;
+  display: block;
 }
 
 /* Text + Image Content Styles */
@@ -670,6 +698,8 @@
   border-radius: 8px;
   padding: 25px;
   border: 1px solid #e0e0e0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .content-block-pc {
@@ -690,12 +720,16 @@
 }
 
 .image-block-pc img {
-  width: 100%;
-  max-width: 600px;
+  max-width: 100%;
+  width: auto;
   height: auto;
+  max-height: 500px;
   border-radius: 8px;
   border: 1px solid #e0e0e0;
   margin-bottom: 10px;
+  box-sizing: border-box;
+  object-fit: contain;
+  display: block;
 }
 
 .image-caption-pc {
