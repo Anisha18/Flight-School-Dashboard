@@ -656,13 +656,13 @@
 
 /* === Modal / confirm === */
 .confirm-overlay {
-  position: fixed;            /* <-- key change */
-  inset: 0;                   /* top/right/bottom/left: 0 */
+  position: fixed; /* <-- key change */
+  inset: 0; /* top/right/bottom/left: 0 */
   display: flex;
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 10000;             /* above everything */
+  z-index: 10000; /* above everything */
 }
 
 .confirm-modal {
@@ -671,7 +671,7 @@
   overflow: auto;
   background: #fff;
   border-radius: 14px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
   padding: 18px 20px;
 }
 
@@ -682,24 +682,49 @@
 
 /* --- Upload File Button (Lesson Detail View) --- */
 .upload-file-btn-cie {
-  font-size: 14px;
+  /* font-size: 14px;
   padding: 6px 14px;
   border-radius: 8px;
   border: none;
   margin-bottom: 10px;
   align-self: flex-start;
-  transition: all 0.2s ease;
-}
-
-/* Active state — blue button (matches Save Course) */
-.upload-file-btn-cie.active {
-  background-color: #007bff;
-  color: #fff;
+  transition: all 0.2s ease; */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border: 1.5px solid #1271ff;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #1271ff;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: all 0.3s ease;
+  flex: 1;
+  max-width: 160px;
+  justify-content: center;
+  font-family: "Montserrat", sans-serif;
+  white-space: nowrap;
 }
 
-.upload-file-btn-cie.active:hover {
-  background-color: #006ae0;
+.upload-file-btn-cie .material-symbols-outlined {
+  font-size: 18px;
 }
 
+.upload-file-btn-cie:hover {
+  background-color: #007bff;
+  color: white;
+}
 
+.upload-file-btn-cie:disabled,
+.upload-file-btn-cie.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.upload-file-btn-cie:disabled:hover,
+.upload-file-btn-cie.disabled:hover {
+  background-color: transparent;
+  color: #1271ff;
+}

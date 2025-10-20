@@ -160,7 +160,6 @@ export default function PreviewCourse() {
           <div className="lesson-content-display-pc">
             <video
               controls
-              width="100%"
               style={{ borderRadius: "8px", marginTop: "10px" }}
             >
               <source src={streamUrl} type="video/mp4" />
