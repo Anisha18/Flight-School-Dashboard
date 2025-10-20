@@ -10,6 +10,7 @@ import Select, { components } from "react-select";
 import Toast from "./toast.js";
 import UploadLessonInText from "./uploadLessonInText";
 import LessonSlidesManager from "./lessonSlidesManager";
+import UploadFileModal from "./uploadFileModal.js";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -67,6 +68,9 @@ export default function CourseInfoEdit() {
   const [showTextInput, setShowTextInput] = useState(false);
   const [textInputValue, setTextInputValue] = useState("");
   const [savedItems, setSavedItems] = useState([]);
+
+  // ---------------- Upload file modal for the currently open lesson ----------------
+  const [showUploadFileModal, setShowUploadFileModal] = useState(false);
 
   // Slides state (single active lesson view)
   const [slidesState, setSlidesState] = useState({
@@ -1774,68 +1778,51 @@ export default function CourseInfoEdit() {
                       selectedLessonForUpload.lesson?._localUrl ? (
                         renderLessonMedia(selectedLessonForUpload.lesson)
                       ) : (
-                        <UploadLessonInText
-                          onUploadImage={(file) => {
-                            const localUrl = URL.createObjectURL(file);
-                            setSavedItems((prev) => {
-                              const next = [
-                                ...prev,
-                                {
-                                  type: "image",
-                                  file,
-                                  imageUrl: localUrl, // local preview only
-                                  content: file.name,
-                                  order: prev.length,
-                                },
-                              ];
-                              setDraftContentByLesson((m) => ({
-                                ...m,
-                                [selectedLessonForUpload.lesson._id]: next,
-                              }));
-                              // mark lesson content dirty
-                              markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
-                              return next;
-                            });
-                            setHasChanges(true);
-                          }}
-                          onAddContext={() => setShowTextInput(true)}
-                          showTextInput={showTextInput}
-                          textValue={textInputValue}
-                          onTextChange={setTextInputValue}
-                          savedItems={savedItems}
-                          onDeleteSavedItem={(index) => {
-                            setSavedItems((prev) => {
-                              const next = prev.filter((_, i) => i !== index);
-                              setDraftContentByLesson((m) => ({
-                                ...m,
-                                [selectedLessonForUpload.lesson._id]: next,
-                              }));
-                              markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
-                              return next;
-                            });
-                            setHasChanges(true);
-                          }}
-                          onReorderSavedItems={(dragIndex, dropIndex) => {
-                            setSavedItems((prev) => {
-                              const arr = [...prev];
-                              const item = arr[dragIndex];
-                              arr.splice(dragIndex, 1);
-                              arr.splice(dropIndex, 0, item);
-                              const next = arr.map((it, i) => ({ ...it, order: i }));
-                              setDraftContentByLesson((m) => ({
-                                ...m,
-                                [selectedLessonForUpload.lesson._id]: next,
-                              }));
-                              markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
-                              return next;
-                            });
-                            setHasChanges(true);
-                          }}
-                          onTextSave={() => {
-                            const text = (textInputValue || "").trim();
-                            if (text) {
+                        <>
+                          {/* --- Upload File small button (blue) --- */}
+                          {!selectedLessonForUpload.lesson?.media &&
+                          (!savedItems || savedItems.length === 0) && (
+                            <button
+                              className="upload-file-btn-cie active"
+                              onClick={() => setShowUploadFileModal(true)}
+                            >
+                              Upload File
+                            </button>
+                          )}
+
+                          {/* --- Existing Upload Image/Text Section --- */}
+                          <UploadLessonInText
+                            onUploadImage={(file) => {
+                              const localUrl = URL.createObjectURL(file);
                               setSavedItems((prev) => {
-                                const next = [...prev, { type: "text", content: text, order: prev.length }];
+                                const next = [
+                                  ...prev,
+                                  {
+                                    type: "image",
+                                    file,
+                                    imageUrl: localUrl, // local preview only
+                                    content: file.name,
+                                    order: prev.length,
+                                  },
+                                ];
+                                setDraftContentByLesson((m) => ({
+                                  ...m,
+                                  [selectedLessonForUpload.lesson._id]: next,
+                                }));
+                                // mark lesson content dirty
+                                markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
+                                return next;
+                              });
+                              setHasChanges(true);
+                            }}
+                            onAddContext={() => setShowTextInput(true)}
+                            showTextInput={showTextInput}
+                            textValue={textInputValue}
+                            onTextChange={setTextInputValue}
+                            savedItems={savedItems}
+                            onDeleteSavedItem={(index) => {
+                              setSavedItems((prev) => {
+                                const next = prev.filter((_, i) => i !== index);
                                 setDraftContentByLesson((m) => ({
                                   ...m,
                                   [selectedLessonForUpload.lesson._id]: next,
@@ -1844,15 +1831,46 @@ export default function CourseInfoEdit() {
                                 return next;
                               });
                               setHasChanges(true);
-                            }
-                            setShowTextInput(false);
-                            setTextInputValue("");
-                          }}
-                          onTextCancel={() => {
-                            setShowTextInput(false);
-                            setTextInputValue("");
-                          }}
-                        />
+                            }}
+                            onReorderSavedItems={(dragIndex, dropIndex) => {
+                              setSavedItems((prev) => {
+                                const arr = [...prev];
+                                const item = arr[dragIndex];
+                                arr.splice(dragIndex, 1);
+                                arr.splice(dropIndex, 0, item);
+                                const next = arr.map((it, i) => ({ ...it, order: i }));
+                                setDraftContentByLesson((m) => ({
+                                  ...m,
+                                  [selectedLessonForUpload.lesson._id]: next,
+                                }));
+                                markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
+                                return next;
+                              });
+                              setHasChanges(true);
+                            }}
+                            onTextSave={() => {
+                              const text = (textInputValue || "").trim();
+                              if (text) {
+                                setSavedItems((prev) => {
+                                  const next = [...prev, { type: "text", content: text, order: prev.length }];
+                                  setDraftContentByLesson((m) => ({
+                                    ...m,
+                                    [selectedLessonForUpload.lesson._id]: next,
+                                  }));
+                                  markLessonDirty(selectedLessonForUpload?.lesson?._id, true);
+                                  return next;
+                                });
+                                setHasChanges(true);
+                              }
+                              setShowTextInput(false);
+                              setTextInputValue("");
+                            }}
+                            onTextCancel={() => {
+                              setShowTextInput(false);
+                              setTextInputValue("");
+                            }}
+                          />
+                        </>
                       )}
                     </div>
                   </div>
@@ -2105,6 +2123,9 @@ export default function CourseInfoEdit() {
 
         <AddLesson
           visible={showAddLesson}
+          // If a lesson is currently open (editing mode), prefill its title (non-editable)
+          prefilledTitle={selectedLessonForUpload?.lesson?.title || ""}
+          disableTitleEdit={!!selectedLessonForUpload?.lesson?.title}
           existingTitles={[
             ...(selectedModule?.lessons || []).map((l) => l.title),
             ...(draftLessonsByModule[selectedModule?._id] || []).map((l) => l.title),
@@ -2142,6 +2163,62 @@ export default function CourseInfoEdit() {
             setShowAddLesson(false);
             setHasChanges(true);
             setSuccessMsg({ show: true, text: "Lesson added (draft)" });
+          }}
+        />
+        <UploadFileModal
+          visible={showUploadFileModal}
+          lessonTitle={selectedLessonForUpload?.lesson?.title || ""}
+          onClose={() => setShowUploadFileModal(false)}
+          onUpload={async ({ file, _willConvertSlides }) => {
+            if (!selectedModule || !selectedLessonForUpload) return;
+
+            const lessonId = selectedLessonForUpload.lesson._id;
+
+            const updatedLesson = {
+              ...selectedLessonForUpload.lesson,
+              file,
+              _willConvertSlides,
+              isDraft: true,
+              title: selectedLessonForUpload.lesson.title || file.name,
+            };
+
+            // Update draftLessonsByModule
+            setDraftLessonsByModule((prev) => ({
+              ...prev,
+              [selectedModule._id]: prev[selectedModule._id]
+                ? prev[selectedModule._id].map((l) => (l._id === lessonId ? updatedLesson : l))
+                : [updatedLesson],
+            }));
+
+            // Update selectedModule.lessons
+            setSelectedModule((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    lessons: prev.lessons
+                      ? prev.lessons.map((l) => (l._id === lessonId ? updatedLesson : l))
+                      : [updatedLesson],
+                  }
+                : prev
+            );
+
+            // Update top-level course/draft state to retain across modules/lessons
+            if (selectedModule.isDraft) {
+              setDraftModules((prev) =>
+                prev.map((m) => (m._id === selectedModule._id ? { ...m, lessons: m.lessons.map(l => l._id === lessonId ? updatedLesson : l) } : m))
+              );
+            } else {
+              setCourse((prev) => ({
+                ...prev,
+                modules: prev.modules.map((m) => (m._id === selectedModule._id ? { ...m, lessons: m.lessons.map(l => l._id === lessonId ? updatedLesson : l) } : m)),
+              }));
+            }
+
+            // Update selected lesson so UI refreshes immediately
+            setSelectedLessonForUpload({ ...selectedLessonForUpload, lesson: updatedLesson });
+
+            setHasChanges(true);
+            setSuccessMsg({ show: true, text: "File uploaded (draft)" });
           }}
         />
       </div>
