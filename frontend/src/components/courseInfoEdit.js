@@ -57,8 +57,7 @@ export default function CourseInfoEdit() {
   const editOriginalTitleRef = useRef({});
   const lessonEditOriginalTitleRef = useRef({});
 
-  const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] =
-    useState(false);
+  const [showDeleteCourseConfirm, setShowDeleteCourseConfirm] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
@@ -576,31 +575,77 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 4.b Draft lessons under existing modules
-      for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
-        const belongsToDraftModule = draftModules.some((m) => m._id === modId);
-        if (belongsToDraftModule) continue;
-        for (const l of drafts) {
-          const title = l.title?.trim();
-          if (!title) continue;
-          const fileMeta = await uploadIfAny(l.file);
-          await axios.post(
-            `${API_BASE}/api/course/modules/${modId}/lessons`,
-            fileMeta ? { title, file: fileMeta } : { title }
-          );
+      // 4.b Draft lessons under existing modules (safe, no dupes) 
+      const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || "")); 
+      for (const [modId, drafts] of Object.entries(draftLessonsByModule)) { 
+        const belongsToDraftModule = draftModules.some((m) => m._id === modId); 
+        if (belongsToDraftModule) continue; // handled in 4.a 
+      
+        // Only true drafts (not persisted) 
+        const onlyDrafts = (drafts || []).filter( 
+          (l) => !!l?.isDraft || !isObjectId(l?._id) 
+        ); 
+        if (onlyDrafts.length === 0) continue; 
 
-          const latest = (await axios.get(`${API_BASE}/api/course/${id}`)).data;
-          const mod = (latest?.modules || []).find(
-            (m) => String(m._id) === String(modId)
-          );
-          const createdLesson = (mod?.lessons || []).find(
-            (x) =>
-              String(x.title || "")
-                .trim()
-                .toLowerCase() === title.toLowerCase()
-          );
-          if (createdLesson?._id) {
-            draftLessonIdToRealId[l._id] = createdLesson._id;
+        // Fetch latest to know what's already there 
+        const latest = (await axios.get(`${API_BASE}/api/course/${id}`)).data; 
+        const mod = (latest?.modules || []).find((m) => String(m._id) === String(modId)); 
+        const existingTitles = new Set( 
+          (mod?.lessons || []).map((x) => String(x.title || "").trim().toLowerCase()) 
+        ); 
+      
+        for (const l of onlyDrafts) { 
+          const title = (l?.title || "").trim(); 
+          if (!title) continue; 
+          const norm = title.toLowerCase(); 
+          if (existingTitles.has(norm)) { 
+            // Skip: already present 
+            continue; 
+          } 
+          const fileMeta = await uploadIfAny(l.file); 
+          await axios.post( 
+            `${API_BASE}/api/course/modules/${modId}/lessons`, 
+            fileMeta ? { title, file: fileMeta } : { title } 
+          ); 
+          existingTitles.add(norm); 
+      
+          // Map draft id → real id (re-fetch module once is fine here) 
+          const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`)).data; 
+          const mod2 = (latest2?.modules || []).find((m) => String(m._id) === String(modId)); 
+          const createdLesson = (mod2?.lessons || []).find( 
+            (x) => String(x.title || "").trim().toLowerCase() === norm 
+          ); 
+          if (createdLesson?._id) { 
+            draftLessonIdToRealId[l._id] = createdLesson._id; 
+          } 
+        } 
+      }
+
+      // 4.c ✅ REPLACE MEDIA for existing (persisted) lessons that have a NEW file attached
+      //     (avoids duplicate-title errors; uses new PUT /api/course/lessons/:id/media)
+      for (const m of course?.modules || []) {
+        for (const l of m.lessons || []) {
+          const isPersisted = /^[a-f0-9]{24}$/i.test(String(l._id || ""));
+          if (!isPersisted) continue;
+          if (typeof File !== "undefined" && l.file instanceof File) {
+            try {
+              const fileMeta = await uploadToServer(l.file);
+              if (fileMeta?.fileName && fileMeta?.mime) {
+                await axios.put(
+                  `${API_BASE}/api/course/lessons/${l._id}/media`,
+                  { file: fileMeta }
+                );
+                // If it's PPT/PPTX, backend already triggers conversion; slides will refresh on reopen/poll.
+              }
+            } catch (e) {
+              console.error("replaceLessonMedia failed:", l._id, e);
+              setErrorMsg({
+                show: true,
+                text:
+                  e?.response?.data?.message ||
+                  `Failed to update media for "${l.title}"`,
+              });
+            }
           }
         }
       }
@@ -1189,6 +1234,30 @@ export default function CourseInfoEdit() {
 
     const manualContentEdited = contentDirtyCount > 0 || slidesEdited;
 
+    // --- CHANGE #1: Detect newly attached files or local previews as unsaved changes ---
+    const hasNewFiles =
+      (course?.modules || []).some((m) =>
+        (m.lessons || []).some(
+          (l) =>
+            (typeof File !== "undefined" && l.file instanceof File) ||
+            !!l._localUrl
+        )
+      ) ||
+      Object.values(draftLessonsByModule).some((list) =>
+        list.some(
+          (l) =>
+            (typeof File !== "undefined" && l.file instanceof File) ||
+            !!l._localUrl
+        )
+      ) ||
+      draftModules.some((m) =>
+        (m.lessons || []).some(
+          (l) =>
+            (typeof File !== "undefined" && l.file instanceof File) ||
+            !!l._localUrl
+        )
+      );
+
     return (
       titleChanged ||
       groupsChanged ||
@@ -1199,7 +1268,8 @@ export default function CourseInfoEdit() {
       moduleTitlesChanged ||
       lessonTitlesChanged ||
       slidesEdited ||
-      manualContentEdited
+      manualContentEdited ||
+      hasNewFiles // <-- include new files as a trigger
     );
   };
 
@@ -2474,20 +2544,22 @@ export default function CourseInfoEdit() {
               _localUrl: localUrl, // << instant preview
               _localKind: localKind,
               _willConvertSlides,
-              isDraft: !!selectedLessonForUpload.lesson.isDraft, 
+              isDraft: !!selectedLessonForUpload.lesson.isDraft,
               title: selectedLessonForUpload.lesson.title || file.name,
             };
 
-            // Update draftLessonsByModule
-            setDraftLessonsByModule((prev) => ({
-              ...prev,
-              [selectedModule._id]: prev[selectedModule._id]
-                ? prev[selectedModule._id].map((l) =>
-                    l._id === lessonId ? updatedLesson : l
-                  )
-                : [updatedLesson],
-            }));
-
+            const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || "")); 
+            const isDraftLesson = !!selectedLessonForUpload.lesson.isDraft || !isObjectId(lessonId); 
+            if (isDraftLesson) { 
+              setDraftLessonsByModule((prev) => ({ 
+                ...prev, 
+                [selectedModule._id]: prev[selectedModule._id] 
+                  ? prev[selectedModule._id].map((l) => 
+                      l._id === lessonId ? updatedLesson : l 
+                    ) 
+                  : [updatedLesson], 
+              })); 
+            }
             // Update selectedModule.lessons
             setSelectedModule((prev) =>
               prev
