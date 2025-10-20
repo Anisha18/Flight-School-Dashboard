@@ -1997,40 +1997,22 @@ export default function CourseInfoEdit() {
                           {!selectedLessonForUpload.lesson?.media &&
                             (!savedItems || savedItems.length === 0) && (
                               <div
-                                className="upload-lesson-container"
+                                className=""
                                 style={{
                                   textAlign: "center",
                                   alignItems: "center",
                                   marginBottom: 20,
                                 }}
                               >
-                                <div className="upload-lesson-content-wrapper">
-                                  <div
-                                    className="upload-lesson-row"
-                                    style={{ display: "flex" }}
-                                  >
-                                    <div className="upload-lesson-icon">
-                                      <span class="material-symbols-outlined">
-                                        add
-                                      </span>
-                                    </div>
-                                    <div className="upload-lesson-area">
-                                      <div className="upload-lesson-content">
-                                        <button
-                                          className="upload-file-btn-cie active"
-                                          onClick={() =>
-                                            setShowUploadFileModal(true)
-                                          }
-                                        >
-                                          <span className="material-symbols-outlined">
-                                            upload_file
-                                          </span>
-                                          Upload File
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
+                                <button
+                                  className="upload-file-btn-cie active"
+                                  onClick={() => setShowUploadFileModal(true)}
+                                >
+                                  <span className="material-symbols-outlined">
+                                    upload_file
+                                  </span>
+                                  Upload File
+                                </button>
                               </div>
                             )}
 
