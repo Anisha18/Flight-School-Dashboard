@@ -282,7 +282,6 @@ exports.createCourse = async (req, res) => {
 };
 
 
-
 // ---- Update course ----
 exports.updateCourse = async (req, res) => {
   try {
@@ -1113,5 +1112,53 @@ exports.updateLessonPages = async (req, res) => {
   } catch (err) {
     console.error("updateLessonPages error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
+exports.replaceLessonMedia = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { file } = req.body;
+
+    if (!file?.fileName || !file?.mime) {
+      return res.status(400).json({ message: "file {fileName, mime} is required" });
+    }
+
+    const lesson = await Lesson.findById(id);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const moduleDoc = await Module.findById(lesson.moduleId).select("courseId").lean();
+
+    // Clean previous blobs (slides + original upload)
+    await cleanupLessonMediaBlobs(lesson);
+
+    // kind
+    const m = String(file.mime).toLowerCase();
+    let kind = null;
+    if (m === "video/mp4") kind = "mp4";
+    else if (m === "application/pdf") kind = "pdf";
+    else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
+    else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
+
+    lesson.media = {
+      kind,
+      mime: file.mime,
+      size: Number(file.size || 0),
+      objectKey: file.fileName,
+      fileUrl: file.fileUrl || "",
+      pages: [],           
+    };
+    await lesson.save();
+
+    if (kind === "ppt" || kind === "pptx") {
+      // fire-and-forget slide conversion
+      triggerSlideConversion(req, lesson._id);
+    }
+
+    const hydrated = await hydrateCourse(moduleDoc.courseId);
+    return res.status(200).json({ message: "Lesson media updated", lesson, course: hydrated });
+  } catch (err) {
+    console.error("replaceLessonMedia error:", err);
+    return res.status(500).json({ message: "Server error", error: err.message });
   }
 };
