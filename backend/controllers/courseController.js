@@ -1,26 +1,84 @@
+// controllers/courseController.js
 const Course = require("../models/courseModel");
 const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
-const Enrolment = require("../models/enrolmentModel"); 
-const User = require("../models/userModel");           
+const Enrolment = require("../models/enrolmentModel");
+const mongoose = require("mongoose");
+const User = require("../models/userModel");
 const { version } = require("mongoose");
+const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload");
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const path = require("path");
+
+/* ---------------------------
+   MinIO helpers (NEW)
+----------------------------*/
+
+// Bulk delete everything under a prefix (e.g., lessons/<lessonId>/slides/)
+async function deleteAllWithPrefix(prefix) {
+  return new Promise((resolve) => {
+    const names = [];
+    const stream = minioClient.listObjectsV2(bucketName, prefix, true);
+    stream.on("data", obj => obj?.name && names.push(obj.name));
+    stream.on("error", err => {
+      console.warn("MinIO listObjectsV2 error for prefix", prefix, err?.message || err);
+      resolve(0);
+    });
+    stream.on("end", async () => {
+      if (names.length === 0) return resolve(0);
+      const BATCH = 1000;
+      let removed = 0;
+      for (let i = 0; i < names.length; i += BATCH) {
+        const chunk = names.slice(i, i + BATCH);
+        try {
+          await minioClient.removeObjects(bucketName, chunk);
+          removed += chunk.length;
+        } catch (e) {
+          console.warn("MinIO removeObjects error, falling back:", e?.message || e);
+          for (const k of chunk) {
+            try { await minioClient.removeObject(bucketName, k); removed += 1; }
+            catch (e2) { console.warn("MinIO removeObject error:", k, e2?.message || e2); }
+          }
+        }
+      }
+      resolve(removed);
+    });
+  });
+}
+
+// Delete all slide images for a lesson and the original uploaded object
+async function cleanupLessonMediaBlobs(lesson) {
+  try {
+    const prefix = `lessons/${lesson._id}/slides/`;
+    await deleteAllWithPrefix(prefix);
+  } catch (e) {
+    console.warn("MinIO cleanup slides prefix failed:", lesson?._id, e?.message || e);
+  }
+
+  try {
+    if (lesson?.media?.objectKey) {
+      await deleteFileFromMinio(lesson.media.objectKey);
+    }
+  } catch (e) {
+    console.warn("MinIO cleanup original object failed:", lesson?.media?.objectKey, e?.message || e);
+  }
+}
+
+/* ---------------------------
+   Utility: hydrate & convert
+----------------------------*/
 
 // ---- Utility: hydrate course with modules + lessons ----
 async function hydrateCourse(courseId) {
   let course = await Course.findById(courseId)
-    .populate("accessGroups", "_id name") // Populate groups
+    .populate("accessGroups", "_id name")
     .lean();
 
   if (!course) return null;
 
-  // Extract Module IDs (DBRef or ObjectId)
   const moduleIds = (course.modules || []).map(m => m?.$id || m?.oid || m);
-
-  // Fetch modules
   let modules = await Module.find({ _id: { $in: moduleIds } }).lean();
 
-  // For each module, fetch lessons
   for (let mod of modules) {
     const lessonIds = (mod.lessons || []).map(l => l?.$id || l?.oid || l);
     mod.lessons = await Lesson.find({ _id: { $in: lessonIds } }).lean();
@@ -29,6 +87,26 @@ async function hydrateCourse(courseId) {
   course.modules = modules;
   return course;
 }
+
+// ---- helper: fire-and-forget convertSlides for a lesson ----
+function triggerSlideConversion(req, lessonId) {
+  try {
+    const base = `${req.protocol}://${req.get("host")}`;
+    // Fire-and-forget; don’t await
+    fetch(`${base}/api/media/lesson/${lessonId}/convertSlides`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    }).catch(err => {
+      console.warn("[convertSlides] background trigger failed:", err?.message || err);
+    });
+  } catch (e) {
+    console.warn("[convertSlides] trigger error:", e?.message || e);
+  }
+}
+
+/* ---------------------------
+   Course CRUD
+----------------------------*/
 
 // ---- Get course by ID ----
 exports.getCourseById = async (req, res) => {
@@ -42,73 +120,149 @@ exports.getCourseById = async (req, res) => {
   }
 };
 
-// ---- Create a new course (optionally with module + lesson) ----
+// ---- Create a new course (optionally with module + lesson + media) ----
 exports.createCourse = async (req, res) => {
   try {
-    const { title, moduleTitle, lessonTitle, accessGroups } = req.body;
+    // Accept file from /api/media/upload the same shape used elsewhere:
+    // file?: { fileName, fileUrl, mime, size }
+    const { title, moduleTitle, lessonTitle, accessGroups, file } = req.body;
 
     if (!title || !title.trim()) {
       return res.status(400).json({ message: "Course title is required." });
     }
 
-    // Check if course with same title already exists (case-insensitive)
+    // Course title dup check (case-insensitive)
     const existing = await Course.findOne({
       title: { $regex: `^${escapeRx(title.trim())}$`, $options: "i" },
     }).lean();
-
     if (existing) {
       return res
         .status(400)
         .json({ message: "A course with this title already exists." });
     }
 
-    const newCourse = new Course({
+    // Create course
+    const newCourse = await Course.create({
       title: title.trim(),
       modules: [],
-      accessGroups: accessGroups || [] // default empty array
+      accessGroups: accessGroups || [],
     });
-    await newCourse.save();
 
-    // Optional module
-    if (moduleTitle) {
-      const newModule = new Module({
-        title: moduleTitle.trim(),
+    // Optional: create first module (with dup check inside this course)
+    if (moduleTitle && moduleTitle.trim()) {
+      const attemptedModule = moduleTitle.trim();
+
+      const dupMod = await Module.findOne({
+        courseId: newCourse._id,
+        title: { $regex: `^${escapeRx(attemptedModule)}$`, $options: "i" },
+      }).lean();
+      if (dupMod) {
+        return res.status(400).json({
+          message: `A module with "${dupMod.title}" already exists in this course.`,
+        });
+      }
+
+      // order = current max + 1 (it’s the first, so 0)
+      const last = await Module.find({ courseId: newCourse._id })
+        .sort({ order: -1 })
+        .limit(1)
+        .lean();
+      const order = (last[0]?.order ?? -1) + 1;
+
+      const newModule = await Module.create({
+        title: attemptedModule,
         courseId: newCourse._id,
         lessons: [],
-        order: 0
+        order,
       });
-      await newModule.save();
 
-      if (lessonTitle) {
-        const newLesson = new Lesson({
-          title: lessonTitle.trim(),
+      // Optional: create first lesson (with optional media)
+      const hasUpload = file?.fileName && file?.mime;
+      if ((lessonTitle && lessonTitle.trim()) || hasUpload) {
+        // Determine base lesson title
+        const baseLessonTitle =
+          (lessonTitle && lessonTitle.trim()) ||
+          (file?.fileName || "New Lesson");
+
+        // Duplicate title inside the module
+        const dupLesson = await Lesson.findOne({
+          moduleId: newModule._id,
+          title: { $regex: `^${escapeRx(baseLessonTitle)}$`, $options: "i" },
+        }).lean();
+
+        // Map MIME -> kind (same mapping used elsewhere)
+        let media = null;
+        if (hasUpload) {
+          const m = String(file.mime).toLowerCase();
+          let kind = null;
+          if (m === "video/mp4") kind = "mp4";
+          else if (m === "application/pdf") kind = "pdf";
+          else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
+          else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
+
+          if (kind) {
+            media = {
+              kind,                      // "mp4" | "pdf" | "ppt" | "pptx"
+              mime: file.mime,
+              size: Number(file.size || 0),
+              objectKey: file.fileName,  // MinIO object key from /media/upload
+              fileUrl: file.fileUrl || "",
+              pages: [],
+            };
+          }
+        }
+
+        // Make lesson title unique if needed
+        let finalTitle = baseLessonTitle;
+        if (dupLesson) {
+          let i = 2;
+          while (
+            await Lesson.findOne({
+              moduleId: newModule._id,
+              title: { $regex: `^${escapeRx(finalTitle)}$`, $options: "i" },
+            }).lean()
+          ) {
+            finalTitle = `${baseLessonTitle} (${i++})`;
+          }
+        }
+
+        const createdLesson = await Lesson.create({
+          title: finalTitle,
           moduleId: newModule._id,
           order: 0,
           completed: false,
-          tags: []
+          tags: [],
+          media,
         });
-        await newLesson.save();
 
-        newModule.lessons.push(newLesson._id);
-        await newModule.save();
+        // trigger conversion if ppt/pptx
+        if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+          triggerSlideConversion(req, createdLesson._id);
+        }
+
+        await Module.updateOne(
+          { _id: newModule._id },
+          { $push: { lessons: createdLesson._id } }
+        );
       }
 
-      newCourse.modules.push(newModule._id);
-      await newCourse.save();
+      // Attach module to the course
+      await Course.updateOne(
+        { _id: newCourse._id },
+        { $push: { modules: newModule._id } }
+      );
     }
 
     const hydrated = await hydrateCourse(newCourse._id);
     res.status(201).json({
       message: "Course created successfully",
-      course: hydrated
+      course: hydrated,
     });
   } catch (error) {
     console.error("Error creating course:", error);
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
-
-
 
 // ---- Update course ----
 exports.updateCourse = async (req, res) => {
@@ -119,15 +273,15 @@ exports.updateCourse = async (req, res) => {
     if (req.body.title) {
       const newTitle = req.body.title.trim();
 
-      // Prevent empty title
       if (!newTitle) {
-        return res.status(400).json({ message: "Course title cannot be empty." });
+        return res
+          .status(400)
+          .json({ message: "Course title cannot be empty." });
       }
 
-      // Check if another course already has this title
       const existing = await Course.findOne({
-        _id: { $ne: id }, // exclude the current course
-        title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" }
+        _id: { $ne: id },
+        title: { $regex: `^${escapeRx(newTitle)}$`, $options: "i" },
       }).lean();
 
       if (existing) {
@@ -155,8 +309,7 @@ exports.updateCourse = async (req, res) => {
   }
 };
 
-
-// ---- Delete course (cascade modules + lessons) ----
+// ---- Delete course (cascade modules + lessons, with MinIO cleanup) ----
 exports.deleteCourse = async (req, res) => {
   try {
     const { id } = req.params;
@@ -164,15 +317,31 @@ exports.deleteCourse = async (req, res) => {
     const course = await Course.findById(id).lean();
     if (!course) return res.status(404).json({ message: "Course not found" });
 
-    const moduleIds = (course.modules || []).map(m => m?.$id || m);
-    const modules = await Module.find({ _id: { $in: moduleIds } });
+    const moduleIds = (course.modules || []).map((m) => m?.$id || m);
+    const modules = await Module.find({ _id: { $in: moduleIds } }).lean();
 
+    // Gather lesson ids for all modules
+    const allLessonIds = [];
     for (const mod of modules) {
-      const lessonIds = (mod.lessons || []).map(l => l?.$id || l);
-      await Lesson.deleteMany({ _id: { $in: lessonIds } });
+      const lessonIds = (mod.lessons || []).map((l) => l?.$id || l);
+      allLessonIds.push(...lessonIds);
     }
 
-    await Module.deleteMany({ _id: { $in: moduleIds } });
+    // Fetch all lessons once so we can MinIO-cleanup first
+    const allLessons = await Lesson.find({ _id: { $in: allLessonIds } }).lean();
+
+    // Best-effort MinIO cleanup (slides + original) for every lesson
+    for (const les of allLessons) {
+      await cleanupLessonMediaBlobs(les);
+    }
+
+    // Delete lessons, modules, then the course
+    if (allLessonIds.length) {
+      await Lesson.deleteMany({ _id: { $in: allLessonIds } });
+    }
+    if (moduleIds.length) {
+      await Module.deleteMany({ _id: { $in: moduleIds } });
+    }
     await Course.findByIdAndDelete(id);
 
     res.status(200).json({ message: "Course deleted" });
@@ -182,11 +351,16 @@ exports.deleteCourse = async (req, res) => {
   }
 };
 
+/* ---------------------------
+   Module CRUD
+----------------------------*/
+
 // ---- Add a module ----
 exports.addModule = async (req, res) => {
   try {
-    const { id } = req.params;              // courseId
-    const { title } = req.body;
+    const { id } = req.params; // courseId
+    const { title, lessonTitle, file } = req.body;
+    // file?: { fileName, fileUrl, mime, size }  // comes from /api/media/upload
 
     if (!title || !title.trim()) {
       return res.status(400).json({ message: "Module title is required." });
@@ -195,35 +369,113 @@ exports.addModule = async (req, res) => {
     const course = await Course.findById(id).lean();
     if (!course) return res.status(404).json({ message: "Course not found" });
 
-    // Prevent duplicate titles (case-insensitive) within the same course
-    // Prevent duplicate titles (case-insensitive) within the same course
-    const attempted = (title || "").trim();
+    // Prevent duplicate module title within course (case-insensitive)
+    const attempted = title.trim();
     const dup = await Module.findOne({
       courseId: id,
       title: { $regex: `^${escapeRx(attempted)}$`, $options: "i" },
     }).lean();
-
     if (dup) {
-      return res
-        .status(400)
-        .json({ message: `A module with "${dup.title}" already exists in this course.` });
+      return res.status(400).json({
+        message: `A module with "${dup.title}" already exists in this course.`,
+      });
     }
 
-    // Append at the end: order = current max + 1
+    // Determine next order
     const last = await Module.find({ courseId: id })
       .sort({ order: -1 })
       .limit(1)
       .lean();
     const order = (last[0]?.order ?? -1) + 1;
 
+    // Create module
     const newModule = await Module.create({
-      title: title.trim(),
+      title: attempted,
       courseId: id,
       lessons: [],
       order,
     });
 
-    // attach to course.modules 
+    // If a file was provided, create an initial lesson and attach media
+    if (file?.fileName && file?.mime) {
+      // Decide lesson title
+      const baseLessonTitle =
+        (lessonTitle && lessonTitle.trim()) ||
+        (file.fileName || "New Lesson");
+
+      // map mime -> kind
+      const m = String(file.mime).toLowerCase();
+      let kind = null;
+      if (m === "video/mp4") kind = "mp4";
+      else if (m === "application/pdf") kind = "pdf";
+      else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
+      else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
+
+      const media = kind
+        ? {
+            kind,                   // "mp4" | "pdf" | "ppt" | "pptx"
+            mime: file.mime,
+            size: Number(file.size || 0),
+            objectKey: file.fileName,    // MinIO object key from /media/upload
+            fileUrl: file.fileUrl || "", // optional (public-read)
+            pages: [],
+          }
+        : null;
+
+      // Duplicate lesson title check inside this module
+      const dupLesson = await Lesson.findOne({
+        moduleId: newModule._id,
+        title: { $regex: `^${escapeRx(baseLessonTitle)}$`, $options: "i" },
+      }).lean();
+      if (dupLesson) {
+        // Make it unique with a suffix
+        let candidate = baseLessonTitle;
+        let i = 2;
+        while (
+          await Lesson.findOne({
+            moduleId: newModule._id,
+            title: { $regex: `^${escapeRx(candidate)}$`, $options: "i" },
+          }).lean()
+        ) {
+          candidate = `${baseLessonTitle} (${i++})`;
+        }
+        const created = await Lesson.create({
+          title: candidate,
+          moduleId: newModule._id,
+          order: 0,
+          media,
+        });
+
+        // trigger conversion if ppt/pptx
+        if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+          triggerSlideConversion(req, created._id);
+        }
+
+        await Module.updateOne(
+          { _id: newModule._id },
+          { $push: { lessons: created._id } }
+        );
+      } else {
+        const created = await Lesson.create({
+          title: baseLessonTitle,
+          moduleId: newModule._id,
+          order: 0,
+          media,
+        });
+
+        // trigger conversion if ppt/pptx
+        if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+          triggerSlideConversion(req, created._id);
+        }
+
+        await Module.updateOne(
+          { _id: newModule._id },
+          { $push: { lessons: created._id } }
+        );
+      }
+    }
+
+    // Attach module to course
     await Course.updateOne({ _id: id }, { $push: { modules: newModule._id } });
 
     const hydrated = await hydrateCourse(id);
@@ -242,10 +494,20 @@ exports.deleteModule = async (req, res) => {
     const module = await Module.findById(id);
     if (!module) return res.status(404).json({ message: "Module not found" });
 
+    // Fetch lessons so we can cleanup MinIO one-by-one
     const lessonIds = (module.lessons || []).map(l => l?.$id || l);
+    const lessons = await Lesson.find({ _id: { $in: lessonIds } }).lean();
+
+    // Best-effort MinIO cleanup (slides + original)
+    for (const les of lessons) {
+      await cleanupLessonMediaBlobs(les);
+    }
+
+    // Delete lessons and module
     await Lesson.deleteMany({ _id: { $in: lessonIds } });
     await Module.findByIdAndDelete(id);
 
+    // Unlink from course
     await Course.updateOne({ _id: module.courseId }, { $pull: { modules: module._id } });
 
     const hydrated = await hydrateCourse(module.courseId);
@@ -256,7 +518,7 @@ exports.deleteModule = async (req, res) => {
   }
 };
 
-// Update module title
+// ---- Update module title ----
 exports.updateModuleTitle = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
@@ -267,11 +529,9 @@ exports.updateModuleTitle = async (req, res) => {
     }
     title = title.trim();
 
-    // Find module first to get its courseId
     const mod = await Module.findById(id).lean();
     if (!mod) return res.status(404).json({ message: "Module not found" });
 
-    // Prevent duplicate titles in the same course (case-insensitive)
     const attempted = (title || "").trim();
     const dup = await Module.findOne({
       _id: { $ne: id },
@@ -280,18 +540,13 @@ exports.updateModuleTitle = async (req, res) => {
     }).lean();
 
     if (dup) {
-      return res
-        .status(400)
-        .json({ message: `A module with "${dup.title}" already exists in this course.` });
+      return res.status(400).json({
+        message: `A module with "${dup.title}" already exists in this course.`,
+      });
     }
 
-    const updatedModule = await Module.findByIdAndUpdate(
-      id,
-      { title },
-      { new: true }
-    );
+    await Module.findByIdAndUpdate(id, { title }, { new: true });
 
-    // Hydrate the parent course so UI refreshes
     const hydrated = await hydrateCourse(mod.courseId);
     res.status(200).json({ message: "Module updated", course: hydrated });
   } catch (error) {
@@ -300,14 +555,17 @@ exports.updateModuleTitle = async (req, res) => {
   }
 };
 
+/* ---------------------------
+   Lesson CRUD
+----------------------------*/
 
-// ---- Add a lesson ----
+// ---- Add a lesson (supports optional media from MinIO) ----
 exports.addLesson = async (req, res) => {
   try {
     const { id } = req.params; // moduleId
-    const { title } = req.body;
+    const { title, file } = req.body; // file?: { fileName, fileUrl, mime, size }
 
-    const module = await Module.findById(id); // keep the real doc (not .lean yet)
+    const module = await Module.findById(id);
     if (!module) return res.status(404).json({ message: "Module not found" });
 
     const trimmed = (title || "").trim();
@@ -315,7 +573,6 @@ exports.addLesson = async (req, res) => {
       return res.status(400).json({ message: "Lesson title is required." });
     }
 
-    // Duplicate check (case-insensitive) within this module
     const dup = await Lesson.findOne({
       moduleId: id,
       title: { $regex: `^${escapeRx(trimmed)}$`, $options: "i" },
@@ -331,31 +588,87 @@ exports.addLesson = async (req, res) => {
       });
     }
 
+    let media = null;
+    if (file?.fileName && file?.mime) {
+      const m = String(file.mime).toLowerCase();
+      let kind = null;
+      if (m === "video/mp4") kind = "mp4";
+      else if (m === "application/pdf") kind = "pdf";
+      else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
+      else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
+
+      if (kind) {
+        media = {
+          kind,                 // "mp4" | "pdf" | "ppt" | "pptx"
+          mime: file.mime,
+          size: Number(file.size || 0),
+          objectKey: file.fileName,      // MinIO object key from /media/upload
+          fileUrl: file.fileUrl || "",   // optional (public-read buckets)
+          pages: [],                     // per-slide metadata saved later
+        };
+      }
+    }
+
     const order = await Lesson.countDocuments({ moduleId: id });
-    const newLesson = await Lesson.create({ title: trimmed, moduleId: id, order });
+    const newLesson = await Lesson.create({
+      title: trimmed,
+      moduleId: id,
+      order,
+      media,
+    });
+
+    // trigger slide conversion if ppt/pptx
+    if (media && (media.kind === "ppt" || media.kind === "pptx")) {
+      triggerSlideConversion(req, newLesson._id);
+    }
 
     await Module.updateOne({ _id: id }, { $push: { lessons: newLesson._id } });
 
     const hydrated = await hydrateCourse(module.courseId);
-    res.status(201).json({ message: "Lesson added", course: hydrated });
+    res
+      .status(201)
+      .json({ message: "Lesson added", lesson: newLesson, course: hydrated });
   } catch (err) {
+    console.error("addLesson error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
 
-
-// ---- Delete a lesson ----
+// ---- Delete a lesson (also delete media + slide images in MinIO if present) ----
 exports.deleteLesson = async (req, res) => {
   try {
     const { id } = req.params; // lessonId
 
-    const lesson = await Lesson.findById(id);
+    const lesson = await Lesson.findById(id).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
-    await Lesson.findByIdAndDelete(id);
-    await Module.updateOne({ _id: lesson.moduleId }, { $pull: { lessons: lesson._id } });
+    const moduleDoc = await Module.findById(lesson.moduleId)
+      .select("courseId")
+      .lean();
+    if (!moduleDoc)
+      return res.status(404).json({ message: "Parent module not found" });
 
-    const hydrated = await hydrateCourse(lesson.courseId || lesson.moduleId?.courseId);
+    // Best-effort cleanup for ALL slide images + original media (NEW unified helper)
+    await cleanupLessonMediaBlobs(lesson);
+
+    // Delete inline image files
+    for (const item of lesson.savedItems || []) {
+      if (item.type === "image" && item.imageUrl) {
+        try {
+          await deleteFileFromMinio(path.basename(item.imageUrl));
+        } catch (e) {
+          console.warn("MinIO cleanup (lesson.savedItems):", e.message);
+        }
+      }
+    }
+
+    await Lesson.findByIdAndDelete(id);
+    await Module.updateOne(
+      { _id: lesson.moduleId },
+      { $pull: { lessons: lesson._id } }
+    );
+
+    const hydrated = await hydrateCourse(moduleDoc.courseId);
     res.status(200).json({ message: "Lesson deleted", course: hydrated });
   } catch (error) {
     console.error("Error deleting lesson:", error);
@@ -378,8 +691,9 @@ exports.updateLessonTitle = async (req, res) => {
 
     const trimmedTitle = title.trim();
 
-    // Grab the module title for nicer error text
-    const moduleDoc = await Module.findById(lesson.moduleId).select("title courseId").lean();
+    const moduleDoc = await Module.findById(lesson.moduleId)
+      .select("title courseId")
+      .lean();
 
     const duplicate = await Lesson.findOne({
       _id: { $ne: id },
@@ -399,7 +713,9 @@ exports.updateLessonTitle = async (req, res) => {
 
     await Lesson.findByIdAndUpdate(id, { title: trimmedTitle }, { new: true });
 
-    const hydrated = await hydrateCourse(moduleDoc?.courseId || lesson.moduleId?.courseId);
+    const hydrated = await hydrateCourse(
+      moduleDoc?.courseId || lesson.moduleId?.courseId
+    );
     res.status(200).json({ message: "Lesson updated", course: hydrated });
   } catch (error) {
     console.error("Error updating lesson:", error);
@@ -407,13 +723,135 @@ exports.updateLessonTitle = async (req, res) => {
   }
 };
 
+function extractObjectKey(maybeUrlOrKey) {
+  try {
+    if (!maybeUrlOrKey) return null;
+
+    // CASE 1: full URL (e.g. http://localhost:3001/api/media/image/<key>)
+    if (/^https?:\/\//i.test(maybeUrlOrKey)) {
+      const u = new URL(maybeUrlOrKey);
+      // remove '/api/media/image/' prefix if present
+      const key = u.pathname.replace(/^\/+|\/+$/g, ""); // trim slashes
+      const after = key.replace(/^api\/media\/image\//, ""); // strip prefix
+      return decodeURIComponent(after);
+    }
+
+    // CASE 2: direct API path like /api/media/image/<key>
+    if (maybeUrlOrKey.startsWith("/api/media/image/")) {
+      return decodeURIComponent(maybeUrlOrKey.replace(/^\/?api\/media\/image\//, ""));
+    }
+
+    // CASE 3: already plain key
+    return path.basename(maybeUrlOrKey);
+  } catch (e) {
+    console.warn("extractObjectKey parse failed:", maybeUrlOrKey, e.message);
+    return String(maybeUrlOrKey);
+  }
+}
+
+
+exports.updateLessonContent = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Draft guard: do not allow DB writes for draft IDs
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        code: "DRAFT_LESSON_NOT_PERSISTED",
+        message:
+          "This is a draft lesson. Keep edits on the client and finalize them on Save Course.",
+      });
+    }
+
+    const lesson = await Lesson.findById(id);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const newItems = Array.isArray(req.body.savedItems) ? req.body.savedItems : [];
+    const oldItems = Array.isArray(lesson.savedItems) ? lesson.savedItems : [];
+
+    // === imageUrl now stores the MinIO objectKey (full key) ===
+    const oldImageKeys = new Set(
+      oldItems
+        .filter((o) => o?.type === "image" && typeof o.imageUrl === "string" && o.imageUrl)
+        .map((o) => o.imageUrl)
+    );
+    const newImageKeys = new Set(
+      newItems
+        .filter((n) => n?.type === "image" && typeof n.imageUrl === "string" && n.imageUrl)
+        .map((n) => n.imageUrl)
+    );
+
+    const removedKeys = [...oldImageKeys].filter((k) => !newImageKeys.has(k));
+
+    for (const origKey of removedKeys) {
+      const objectKey = extractObjectKey(origKey); // convert URL → actual objectKey
+      if (!objectKey) continue;
+      try {
+        await deleteFileFromMinio(objectKey);
+        console.log("Deleted from MinIO:", objectKey);
+      } catch (e) {
+        console.warn("MinIO cleanup (updateLessonContent) failed for:", objectKey, e?.message || e);
+      }
+    }
+
+    // Normalize & validate incoming items against current schema
+    const updatedItems = newItems
+      .map((item, idx) => {
+        const isImage = item?.type === "image";
+        const isText = !isImage;
+
+        const base = {
+          type: isImage ? "image" : "text",
+          content: typeof item?.content === "string" ? item.content : "",
+          // imageUrl now MUST be the MinIO objectKey (e.g., "uploads/abc123.png")
+          imageUrl:
+            isImage && typeof item?.imageUrl === "string" && item.imageUrl && !item.imageUrl.startsWith("blob:")
+              ? item.imageUrl
+              : undefined,
+          order: Number.isFinite(item?.order) ? item.order : idx,
+        };
+
+        if (isText) {
+          if (!base.content.trim()) return null;
+          delete base.imageUrl;
+        } else {
+          if (!base.imageUrl) return null; // drop images without a server key
+        }
+        return base;
+      })
+      .filter(Boolean);
+
+    lesson.savedItems = updatedItems;
+    await lesson.save();
+
+    return res.json({ message: "Lesson content updated", lesson });
+  } catch (err) {
+    console.error("Error updating lesson:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
 // ---- Get all courses (list view) ----
+/* ---------------------------
+   Library endpoints
+----------------------------*/
 exports.getAllCourses = async (req, res) => {
   try {
     const courses = await Course.find({})
-      .populate("accessGroups", "_id name") // optional: include group names
+      .populate("accessGroups", "_id name")
       .lean();
 
+    res.status(200).json(courses);
+  } catch (error) {
+    console.error("Error fetching courses:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// ---- Get courses with only id and title ----
+exports.getCoursesBasic = async (req, res) => {
+  try {
+    const courses = await Course.find({}, "_id title").lean();
     res.status(200).json(courses);
   } catch (error) {
     console.error("Error fetching courses:", error);
@@ -431,15 +869,15 @@ exports.listForLibraryLite = async (req, res) => {
           published: 1,
           version: 1,
           updatedAt: 1,
-          accessGroups: { $ifNull: ["$accessGroups", []] }, // ObjectId[]
+          accessGroups: { $ifNull: ["$accessGroups", []] },
         },
       },
       {
         $lookup: {
-          from: "user",                         
+          from: "user",
           let: { ag: "$accessGroups" },
           pipeline: [
-            { $match: { enabled: true } },      // count only enabled users
+            { $match: { enabled: true } },
             {
               $match: {
                 $expr: {
@@ -447,8 +885,8 @@ exports.listForLibraryLite = async (req, res) => {
                     {
                       $size: {
                         $setIntersection: [
-                          { $ifNull: ["$groups", []] }, // ObjectId[] on user
-                          { $ifNull: ["$$ag", []] },    // ObjectId[] from course
+                          { $ifNull: ["$groups", []] },
+                          { $ifNull: ["$$ag", []] },
                         ],
                       },
                     },
@@ -464,7 +902,9 @@ exports.listForLibraryLite = async (req, res) => {
       },
       {
         $addFields: {
-          studentsEnrolled: { $ifNull: [{ $arrayElemAt: ["$userCounts.n", 0] }, 0] },
+          studentsEnrolled: {
+            $ifNull: [{ $arrayElemAt: ["$userCounts.n", 0] }, 0],
+          },
         },
       },
       {
@@ -504,7 +944,7 @@ exports.updateCourseStatus = async (req, res) => {
       return res.status(400).json({ message: "Invalid status value" });
     }
 
-    const published = status === "Active"; // convert to boolean
+    const published = status === "Active";
 
     const updatedCourse = await Course.findByIdAndUpdate(
       id,
@@ -512,7 +952,8 @@ exports.updateCourseStatus = async (req, res) => {
       { new: true }
     );
 
-    if (!updatedCourse) return res.status(404).json({ message: "Course not found" });
+    if (!updatedCourse)
+      return res.status(404).json({ message: "Course not found" });
 
     res.status(200).json({
       message: "Course status updated successfully",
@@ -520,11 +961,79 @@ exports.updateCourseStatus = async (req, res) => {
         id: updatedCourse._id,
         title: updatedCourse.title,
         published: updatedCourse.published,
-        status: updatedCourse.published ? "Active" : "Inactive"
-      }
+        status: updatedCourse.published ? "Active" : "Inactive",
+      },
     });
   } catch (error) {
     console.error("Error updating course status:", error);
     res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+/* ---------------------------
+   NEW: per-slide pages API
+----------------------------*/
+
+// GET /api/course/lessons/:lessonId/pages  — **ppt/pptx only**
+exports.getLessonPages = async (req, res) => {
+  try {
+    const { lessonId } = req.params;
+    const lesson = await Lesson.findById(lessonId).lean();
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const kind = String(lesson.media?.kind || "").toLowerCase();
+    if (!["ppt", "pptx"].includes(kind)) {
+      // PDFs and MP4s don’t expose page controls
+      return res.status(400).json({ message: "Pages are available only for PPT/PPTX lessons" });
+    }
+
+    const pages = Array.isArray(lesson.media?.pages) ? lesson.media.pages : [];
+    res.status(200).json({ pages });
+  } catch (err) {
+    console.error("getLessonPages error:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
+// PUT /api/course/lessons/:lessonId/pages — **ppt/pptx only**
+// Body: { pages: [{ index, title, visible, objectKey }] }
+exports.updateLessonPages = async (req, res) => {
+  try {
+    const { lessonId } = req.params;
+    const { pages } = req.body;
+
+    if (!Array.isArray(pages)) {
+      return res.status(400).json({ message: "pages must be an array" });
+    }
+
+    const lesson = await Lesson.findById(lessonId);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const kind = String(lesson.media?.kind || "").toLowerCase();
+    if (!["ppt", "pptx"].includes(kind)) {
+      return res.status(400).json({ message: "Pages can be updated only for PPT/PPTX lessons" });
+    }
+
+    const prefix = `lessons/${lessonId}/slides/`;
+
+    const nextPages = pages
+      .map((p, i) => ({
+        index: Number.isFinite(p.index) ? p.index : i,
+        title: typeof p.title === "string" ? p.title : `Slide ${i+1}`,
+        visible: typeof p.visible === "boolean" ? p.visible : true,
+        objectKey: typeof p.objectKey === "string" ? p.objectKey : "",
+      }))
+      .filter(p => p.objectKey && p.objectKey.startsWith(prefix));
+
+    nextPages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+
+    lesson.media = lesson.media || {};
+    lesson.media.pages = nextPages;
+    await lesson.save();
+
+    res.status(200).json({ ok: true, pages: lesson.media.pages });
+  } catch (err) {
+    console.error("updateLessonPages error:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };
