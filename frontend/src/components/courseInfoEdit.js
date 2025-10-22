@@ -128,6 +128,15 @@ export default function CourseInfoEdit() {
     setContentDirtyCount(contentDirtyLessonsRef.current.size);
   }
 
+  // NEW: stash open lesson manual content (for both drafts & persisted)
+  function stashOpenLessonContent() {
+    const l = selectedLessonForUpload?.lesson;
+    if (!l?._id) return;
+    setDraftContentByLesson((prev) => ({ ...prev, [l._id]: savedItems }));
+    // keep Save enabled and ensure 5.c considers this lesson
+    markLessonDirty(l._id, true);
+  }
+
   useEffect(() => {
     if (id) {
       fetchCourse();
@@ -705,14 +714,14 @@ export default function CourseInfoEdit() {
       for (const [lessonId, items] of Object.entries(draftContentByLesson)) {
         const isPersistedId = /^[a-f0-9]{24}$/i.test(lessonId);
         if (!isPersistedId) continue;
-        if (!items || items.length === 0) continue;
 
         try {
           const ready = (
             await Promise.all(
-              items.map((it, idx) => materializeSavedItem(it, idx))
+              (items || []).map((it, idx) => materializeSavedItem(it, idx))
             )
           ).filter(Boolean);
+          // IMPORTANT: send even if empty to persist deletions
           await axios.put(`${API_BASE}/api/course/lessons/${lessonId}/content`, {
             savedItems: ready,
           });
@@ -824,7 +833,7 @@ export default function CourseInfoEdit() {
           const ok = new Set(
             n[k].slides.map((s) => s.objectKey).filter(Boolean)
           );
-          n[k] = { ...n[k], dirty: false, originalKeys: ok };
+        n[k] = { ...n[k], dirty: false, originalKeys: ok };
         }
         return n;
       });
@@ -892,6 +901,9 @@ export default function CourseInfoEdit() {
   };
 
   const handleModuleClick = (module) => {
+    // NEW: stash content from any open lesson before switching modules
+    stashOpenLessonContent();
+
     const editedModule = {
       ...module,
       title: modulesInEdit[module._id] ?? module.title,
@@ -1121,10 +1133,8 @@ export default function CourseInfoEdit() {
   };
 
   const handleCancelInline = () => {
-    if (selectedLessonForUpload?.lesson?.isDraft) {
-      const draftId = selectedLessonForUpload.lesson._id;
-      setDraftContentByLesson((prev) => ({ ...prev, [draftId]: savedItems }));
-    }
+    // NEW: stash for both draft & persisted lessons
+    stashOpenLessonContent();
 
     if (selectedLessonForUpload?.lesson?._localUrl) {
       try {
@@ -1468,6 +1478,12 @@ export default function CourseInfoEdit() {
                   preferCache: false,
                 });
                 if (count === 0) startSlidesPolling(slidesState.lessonId);
+                else
+                  setConversionStatus({
+                    state: "done",
+                    progress: 100,
+                    message: "",
+                  });
               }}
             />
           )}
@@ -1972,12 +1988,8 @@ export default function CourseInfoEdit() {
                       <button
                         className="cancel-course-btn-cie"
                         onClick={() => {
-                          if (selectedLessonForUpload?.lesson?.isDraft) {
-                            setDraftContentByLesson((prev) => ({
-                              ...prev,
-                              [selectedLessonForUpload.lesson._id]: savedItems,
-                            }));
-                          }
+                          // NEW: stash current manual content when leaving lesson view
+                          stashOpenLessonContent();
 
                           if (selectedLessonForUpload?.lesson?._localUrl) {
                             try {
