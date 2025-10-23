@@ -60,6 +60,19 @@ export default function AddModule({
     setBusy(false);
   }, [visible]);
 
+  // Clear uploaded file when lesson title is cleared
+  useEffect(() => {
+    if (lessonTitle.trim() === "" && file) {
+      setFile(null);
+      setErrors((prev) => {
+        const updated = { ...prev };
+        delete updated.file;
+        return updated;
+      });
+      setBanner(""); // clear any banner message
+    }
+  }, [lessonTitle]);
+
   // Duplicate check (case/spacing/Unicode insensitive)
   const titleClash = useMemo(() => {
     const t = norm(moduleTitle);

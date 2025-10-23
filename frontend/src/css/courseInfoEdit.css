@@ -106,6 +106,24 @@
   color: #9aa4b2;
 }
 
+.preview-course-btn-cie {
+  background-color: transparent;
+  color: #1271ff;
+  border: 1px solid #1271ff;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.preview-course-btn-cie:hover {
+  background-color: #1271ff;
+  color: white;
+}
+
 .title-input-container-cie {
   display: flex;
   align-items: center;
@@ -431,6 +449,117 @@
   border-radius: 6px;
 }
 
+/* Modal/Confirmation Dialog Styles */
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.confirm-modal {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.confirm-title {
+  font-family: "Montserrat", sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+  margin: 0 0 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm-icon {
+  color: #ff6b35;
+  display: flex;
+  align-items: center;
+}
+
+.confirm-icon .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.confirm-modal p {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  color: #666;
+  line-height: 1.5;
+  margin: 0 0 24px 0;
+}
+
+.confirm-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+}
+
+.cancel-btn {
+  background-color: #f5f5f5;
+  color: #666;
+}
+
+.cancel-btn:hover {
+  background-color: #e0e0e0;
+}
+
+.confirm-btn {
+  background-color: #ff4d4f;
+  color: white;
+}
+
+.confirm-btn:hover {
+  background-color: #d4343b;
+}
+
+/* Responsive adjustments for modal */
+@media (max-width: 480px) {
+  .confirm-overlay {
+    padding: 15px;
+  }
+
+  .confirm-modal {
+    padding: 20px;
+    max-width: 100%;
+  }
+
+  .confirm-buttons {
+    flex-direction: column;
+  }
+
+  .btn {
+    width: 100%;
+  }
+}
+
 /*flight school library styles*/
 .dashboard-fsl {
   display: flex;
@@ -527,13 +656,13 @@
 
 /* === Modal / confirm === */
 .confirm-overlay {
-  position: fixed;            /* <-- key change */
-  inset: 0;                   /* top/right/bottom/left: 0 */
+  position: fixed; /* <-- key change */
+  inset: 0; /* top/right/bottom/left: 0 */
   display: flex;
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 10000;             /* above everything */
+  z-index: 10000; /* above everything */
 }
 
 .confirm-modal {
@@ -542,7 +671,7 @@
   overflow: auto;
   background: #fff;
   border-radius: 14px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
   padding: 18px 20px;
 }
 
@@ -553,24 +682,49 @@
 
 /* --- Upload File Button (Lesson Detail View) --- */
 .upload-file-btn-cie {
-  font-size: 14px;
+  /* font-size: 14px;
   padding: 6px 14px;
   border-radius: 8px;
   border: none;
   margin-bottom: 10px;
   align-self: flex-start;
-  transition: all 0.2s ease;
-}
-
-/* Active state — blue button (matches Save Course) */
-.upload-file-btn-cie.active {
-  background-color: #007bff;
-  color: #fff;
+  transition: all 0.2s ease; */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border: 1.5px solid #1271ff;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #1271ff;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: all 0.3s ease;
+  flex: 1;
+  max-width: 160px;
+  justify-content: center;
+  font-family: "Montserrat", sans-serif;
+  white-space: nowrap;
 }
 
-.upload-file-btn-cie.active:hover {
-  background-color: #006ae0;
+.upload-file-btn-cie .material-symbols-outlined {
+  font-size: 18px;
 }
 
+.upload-file-btn-cie:hover {
+  background-color: #007bff;
+  color: white;
+}
 
+.upload-file-btn-cie:disabled,
+.upload-file-btn-cie.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.upload-file-btn-cie:disabled:hover,
+.upload-file-btn-cie.disabled:hover {
+  background-color: transparent;
+  color: #1271ff;
+}

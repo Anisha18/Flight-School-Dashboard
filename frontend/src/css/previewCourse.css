@@ -1,0 +1,810 @@
+/* Preview Course Page Styles */
+.preview-course-container-pc {
+  padding: 20px;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: white;
+  border: 1.5px solid #1271ff;
+  border-radius: 12px;
+  margin-top: 0px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Global image constraint for all images in preview course container */
+.preview-course-container-pc img {
+  max-width: 100% !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+}
+
+/* Global video constraint for all videos in preview course container */
+.preview-course-container-pc video {
+  max-width: 100% !important;
+  max-height: 500px !important;
+  height: auto !important;
+  width: auto !important;
+  object-fit: contain !important;
+  box-sizing: border-box !important;
+}
+
+.dashboard-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+  min-height: auto;
+  overflow-x: auto;
+}
+
+/* Dashboard Header */
+.dashboard-header-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-heading-pc {
+  margin: 40px 0 12px;
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 26px;
+}
+
+.back-button-pc {
+  background-color: white;
+  color: black;
+  border: 1.5px solid transparent;
+  padding: 6px;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 40px;
+}
+
+.back-button {
+  background-color: white;
+  color: black;
+  border: 1.5px solid transparent;
+  padding: 6px;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 40px;
+}
+
+.back-button-pc:hover {
+  color: #1271ff;
+  transform: translateY(3px) scale(0.98);
+}
+
+/* Content Section */
+.preview-course-content-pc {
+  background-color: transparent;
+  border-radius: 8px;
+  /* padding: 40px; */
+  border: none;
+  min-height: 400px;
+}
+
+/* Course Title Section */
+.course-title-section-pc {
+  background-color: #f5f6fa;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e0e0e0;
+}
+
+.course-title-pc {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  color: black;
+  margin: 0;
+  margin-bottom: 20px;
+  line-height: 1.2;
+}
+
+.course-description-pc {
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+  color: #666;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Two Column Layout */
+.course-content-columns-pc {
+  display: flex;
+  gap: 20px;
+  width: 100%;
+}
+
+.course-modules-column-pc {
+  flex: 0.25;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.course-content-column-pc {
+  flex: 0.75;
+  background-color: #f5f6fa;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e0e0e0;
+  overflow: hidden;
+}
+
+/* Ensure all images within course content are properly sized */
+.course-content-column-pc img {
+  max-width: 100%;
+  height: auto;
+  max-height: 500px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.column-title-pc {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  color: #333;
+  margin: 0 0 20px 0;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #1271ff;
+}
+
+/* Individual Module Sections */
+.module-section-pc {
+  background-color: #f5f6fa;
+  border-radius: 8px;
+  padding: 10px 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e0e0e0;
+}
+
+.module-section-header-pc {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  /* margin-bottom: 15px; */
+  padding-bottom: 0px;
+  /* border-bottom: 2px solid #1271ff; */
+}
+
+.module-section-header-pc.clickable {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  border-radius: 0px;
+  padding: 8px 0;
+  /* margin: -8px 0 15px 0; */
+}
+
+.module-section-header-pc.clickable:hover {
+  background-color: rgba(18, 113, 255, 0.05);
+}
+
+.module-info-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.module-section-title-pc {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  color: #333;
+  margin: 0;
+}
+
+.module-sections-count-pc {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 400;
+  font-size: 14px;
+  color: #666;
+  margin: 0;
+}
+
+.module-expand-icon-pc {
+  color: #1271ff;
+  transition: transform 0.3s ease;
+  display: flex;
+  align-items: center;
+}
+
+.module-expand-icon-pc.expanded {
+  transform: rotate(0deg);
+}
+
+.module-expand-icon-pc .material-symbols-outlined {
+  font-size: 24px;
+}
+
+.module-section-description-pc {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  color: #666;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Module Lessons */
+.module-lessons-pc {
+  margin-top: 0px;
+  padding-top: 15px;
+  border-top: 1.5px solid #1271ff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Progress Bar Styles */
+.module-progress-container-pc {
+  background-color: white;
+  border-radius: 6px;
+  padding: 15px;
+  border: 1px solid #e0e0e0;
+  margin-bottom: 10px;
+}
+
+.progress-info-pc {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.progress-percentage-pc {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: #1271ff;
+  min-width: 35px;
+  text-align: right;
+}
+
+.progress-bar-bg-pc {
+  flex: 1;
+  height: 8px;
+  background-color: #e0e7ff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-bar-fill-pc {
+  height: 100%;
+  background: linear-gradient(90deg, #1271ff 0%, #4f94ff 100%);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.lesson-item-pc {
+  background-color: white;
+  border-radius: 6px;
+  padding: 10px;
+  border: 1px solid #e0e0e0;
+  transition: box-shadow 0.2s ease;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.lesson-item-pc:hover {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.lesson-content-pc {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lesson-title-pc {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: black;
+  margin: 0;
+}
+
+.lesson-description-pc {
+  font-family: "Montserrat", sans-serif;
+  font-size: 13px;
+  color: #666;
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Custom Checkbox */
+.lesson-checkbox-pc {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.lesson-check-input-pc {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  height: 0;
+  width: 0;
+}
+
+.lesson-check-label-pc {
+  position: relative;
+  cursor: pointer;
+  display: inline-block;
+}
+
+.lesson-checkmark-pc {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #bce0fd;
+  background-color: #bce0fd;
+  transition: all 0.3s ease;
+  position: relative;
+  color: white;
+}
+
+.lesson-checkmark-pc::after {
+  content: "";
+  position: absolute;
+  display: block;
+  left: 6px;
+  top: 2px;
+  width: 6px;
+  height: 10px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.lesson-check-input-pc:checked + .lesson-check-label-pc .lesson-checkmark-pc {
+  background-color: #1271ff;
+  border-color: #1271ff;
+}
+
+.lesson-check-input-pc:checked
+  + .lesson-check-label-pc
+  .lesson-checkmark-pc::after {
+  border: solid white;
+  border-width: 0 2px 2px 0;
+}
+
+.lesson-check-label-pc:hover .lesson-checkmark-pc {
+  border-color: #bce0fd;
+  box-shadow: 0 0 0 2px rgba(18, 113, 255, 0.1);
+}
+
+.loading-text-pc,
+.empty-state-pc {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  color: #999;
+  text-align: center;
+  padding: 20px;
+  margin: 0;
+}
+
+/* Right Column Content Placeholder */
+.content-placeholder-pc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #999;
+  height: 200px;
+  gap: 10px;
+}
+
+.content-placeholder-pc .material-symbols-outlined {
+  font-size: 48px;
+  color: #ddd;
+}
+
+.content-placeholder-pc p {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Placeholder Content */
+.preview-placeholder-pc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #999;
+  height: 300px;
+  gap: 15px;
+}
+
+.preview-placeholder-pc .material-symbols-outlined {
+  font-size: 64px;
+  color: #ddd;
+}
+
+.preview-placeholder-pc p {
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+  margin: 0;
+}
+
+.course-id-pc {
+  font-size: 14px !important;
+  color: #666 !important;
+  font-weight: 500;
+  background-color: #f8f9ff;
+  padding: 8px 16px;
+  border-radius: 20px;
+  border: 1px solid #e0e7ff;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .preview-course-container-pc {
+    padding: 15px;
+  }
+
+  .dashboard-header-pc {
+    padding: 15px 0;
+    margin-bottom: 20px;
+  }
+
+  .page-heading-pc {
+    font-size: 24px;
+  }
+
+  .preview-course-content-pc {
+    padding: 20px;
+  }
+
+  .course-title-section-pc {
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .course-title-pc {
+    font-size: 20px;
+    margin-bottom: 15px;
+  }
+
+  .course-content-columns-pc {
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .course-modules-column-pc {
+    gap: 15px;
+  }
+
+  .course-content-column-pc {
+    padding: 15px;
+  }
+
+  .module-section-pc {
+    padding: 15px;
+  }
+
+  .module-section-title-pc {
+    font-size: 16px;
+  }
+
+  .module-sections-count-pc {
+    font-size: 12px;
+  }
+
+  .lesson-item-pc {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .lesson-title-pc {
+    font-size: 13px;
+  }
+
+  .lesson-checkmark-pc {
+    width: 18px;
+    height: 18px;
+  }
+
+  .lesson-checkmark-pc::after {
+    left: 5px;
+    top: 1px;
+    width: 5px;
+    height: 8px;
+  }
+
+  .column-title-pc {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .preview-course-container-pc {
+    padding: 10px;
+  }
+
+  .dashboard-header-pc {
+    gap: 10px;
+  }
+
+  .page-heading-pc {
+    font-size: 20px;
+  }
+
+  .preview-course-content-pc {
+    padding: 15px;
+  }
+
+  .course-title-section-pc {
+    padding: 15px;
+    margin-bottom: 15px;
+  }
+
+  .course-title-pc {
+    font-size: 24px;
+  }
+
+  .course-description-pc {
+    font-size: 14px;
+  }
+
+  .course-content-columns-pc {
+    gap: 10px;
+  }
+
+  .course-modules-column-pc {
+    gap: 10px;
+  }
+
+  .course-content-column-pc {
+    padding: 12px;
+  }
+
+  .module-section-pc {
+    padding: 12px;
+  }
+
+  .module-section-title-pc {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+
+  .module-section-description-pc {
+    font-size: 12px;
+  }
+
+  .module-sections-count-pc {
+    font-size: 11px;
+  }
+
+  .lesson-item-pc {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .lesson-title-pc {
+    font-size: 12px;
+  }
+
+  .lesson-description-pc {
+    font-size: 11px;
+  }
+
+  .lesson-checkmark-pc {
+    width: 16px;
+    height: 16px;
+  }
+
+  .lesson-checkmark-pc::after {
+    left: 4px;
+    top: 1px;
+    width: 4px;
+    height: 7px;
+  }
+
+  .module-expand-icon-pc .material-symbols-outlined {
+    font-size: 20px;
+  }
+
+  .column-title-pc {
+    font-size: 14px;
+    margin-bottom: 15px;
+  }
+}
+
+/* Lesson Content Display Styles */
+.lesson-content-display-pc {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+}
+
+/* Video styles for lesson content */
+.lesson-content-display-pc video {
+  max-width: 100%;
+  max-height: 500px;
+  height: auto;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* Combined Content Display */
+.combined-content-display-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+}
+
+/* PDF Content Styles */
+.pdf-container-pc {
+  background-color: white;
+  border-radius: 8px;
+  padding: 20px;
+  border: 1px solid #e0e0e0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* PDF Pages List - Vertical Layout */
+.pdf-pages-list-pc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 25px;
+}
+
+.pdf-page-container-pc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pdf-page-title-pc {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  text-align: left;
+  padding: 8px 12px;
+  background-color: #f5f6fa;
+  border-radius: 6px;
+  border: 1px solid #e0e0e0;
+  width: fit-content;
+}
+
+.pdf-page-image-pc {
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: 600px;
+  object-fit: contain;
+  border: 1px solid #e0e0e0;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  box-sizing: border-box;
+  display: block;
+}
+
+/* Text + Image Content Styles */
+.text-image-container-pc {
+  background-color: white;
+  border-radius: 8px;
+  padding: 25px;
+  border: 1px solid #e0e0e0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.content-block-pc {
+  margin-bottom: 20px;
+}
+
+.content-block-pc p {
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #333;
+  margin: 0;
+}
+
+.image-block-pc {
+  margin: 25px 0;
+  text-align: center;
+}
+
+.image-block-pc img {
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: 500px;
+  border-radius: 8px;
+  border: 1px solid #e0e0e0;
+  margin-bottom: 10px;
+  box-sizing: border-box;
+  object-fit: contain;
+  display: block;
+}
+
+.image-caption-pc {
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  color: #666;
+  font-style: italic;
+  margin: 0;
+}
+
+/* Responsive adjustments for content display */
+@media (max-width: 768px) {
+  .pdf-page-image-pc {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .pdf-pages-list-pc {
+    gap: 20px;
+  }
+
+  .text-image-container-pc {
+    padding: 20px;
+  }
+
+  .content-block-pc p {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pdf-container-pc {
+    padding: 15px;
+  }
+
+  .pdf-page-image-pc {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .pdf-pages-list-pc {
+    gap: 15px;
+  }
+
+  .text-image-container-pc {
+    padding: 15px;
+  }
+
+  .content-block-pc p {
+    font-size: 13px;
+  }
+
+  .image-caption-pc {
+    font-size: 12px;
+  }
+}

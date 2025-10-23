@@ -30,4 +30,6 @@ router.put("/lessons/:id/content", courseController.updateLessonContent); // upd
 router.get("/lessons/:lessonId/pages", courseController.getLessonPages);   // GET /api/course/lessons/:lessonId/pages
 router.put("/lessons/:lessonId/pages", courseController.updateLessonPages);// PUT /api/course/lessons/:lessonId/pages
 
+router.put("/lessons/:id/media", courseController.replaceLessonMedia);    
+
 module.exports = router;

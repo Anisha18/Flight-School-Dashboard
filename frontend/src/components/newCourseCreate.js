@@ -62,6 +62,14 @@ export default function NewCourseCreate() {
     setCanSubmit(courseTitle.trim().length > 0 && !busy);
   }, [courseTitle, busy]);
 
+  // Clear uploaded file when lesson title is cleared
+  useEffect(() => {
+    if (lessonTitle.trim() === "" && file) {
+      setFile(null);
+      setFileError("");
+    }
+  }, [lessonTitle]);
+
   // toggle group
   const handleGroupClick = (groupId) => {
     setSelectedGroups((prev) =>

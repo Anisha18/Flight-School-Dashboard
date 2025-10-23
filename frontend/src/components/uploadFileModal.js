@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "../css/addModule.css";
 
 const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
@@ -11,54 +11,64 @@ const ALLOWED_MIME = new Set([
 
 export default function UploadFileModal({
   visible,
-  lessonTitle = "",   // pre-filled, read-only
+  lessonTitle = "",
   onClose,
-  onUpload,           // async: ({ file, _willConvertSlides }) => Promise<void>
+  onUpload, 
 }) {
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef(null);
+  const resetPicker = (clearError = true) => {
+    setFile(null);
+    if (clearError) setError("");
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+  };
 
   useEffect(() => {
     if (!visible) return;
-    setFile(null);
-    setError("");
+    resetPicker(true);
     setBusy(false);
   }, [visible]);
 
   const validateFile = (f) => {
     if (!f) return { ok: false, message: "Please select a file." };
-    const name = f.name?.toLowerCase() || "";
+    const name = (f.name || "").toLowerCase();
     const extOk = ALLOWED_EXT.some((ext) => name.endsWith(ext));
     const type = f.type || "";
     const mimeOk = type === "" ? extOk : ALLOWED_MIME.has(type);
-
-    if (!extOk || !mimeOk) return { ok: false, message: "Only .mp4, .pdf, .ppt, .pptx allowed." };
-    if (f.size > 1024 * 1024 * 1024) return { ok: false, message: "File exceeds 1GB." };
+    if (!extOk || !mimeOk)
+      return { ok: false, message: "Only .mp4, .pdf, .ppt, .pptx allowed." };
+    if (f.size > 1024 * 1024 * 1024)
+      return { ok: false, message: "File exceeds 1GB." };
     return { ok: true };
   };
 
   const onPick = (e) => {
     const f = e.target.files?.[0];
-    if (f) {
-      const v = validateFile(f);
-      if (!v.ok) {
-        setFile(null);
-        setError(v.message);
-      } else {
-        setFile(f);
-        setError("");
-      }
+    if (!f) return; 
+    const v = validateFile(f);
+    if (!v.ok) {
+      setFile(null);
+      setError(v.message);
+      if (inputRef.current) inputRef.current.value = "";
+    } else {
+      setFile(f);
+      setError("");
     }
   };
 
   const handleSave = async () => {
     if (!file) {
       setError("Please upload a file.");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
-    const fname = file.name?.toLowerCase?.() || "";
+    const fname = (file.name || "").toLowerCase();
     const willConvertSlides = fname.endsWith(".ppt") || fname.endsWith(".pptx");
+
     try {
       setBusy(true);
       await onUpload({ file, _willConvertSlides: willConvertSlides });
@@ -71,6 +81,8 @@ export default function UploadFileModal({
   };
 
   if (!visible) return null;
+
+  const isSlides = file ? /\.(pptx?)$/i.test(file.name) : false;
 
   return (
     <div className="amodal-backdrop" onClick={() => !busy && onClose?.()}>
@@ -93,34 +105,44 @@ export default function UploadFileModal({
               <div className="amodal-upload-inner">
                 <div className="amodal-upload-title">Drag and Drop</div>
                 <div className="amodal-upload-sub">Or click to upload</div>
-                <div className="amodal-upload-hint">
-                  Accepted: mp4, pdf, ppt, pptx
-                </div>
+                <div className="amodal-upload-hint">Accepted: mp4, pdf, ppt, pptx</div>
               </div>
               <input
+                ref={inputRef}
                 type="file"
                 className="amodal-file-input"
-                onChange={onPick}
                 accept=".mp4,.pdf,.ppt,.pptx"
                 disabled={busy}
+                onClick={(e) => { e.currentTarget.value = ""; }}
+                onChange={onPick}
               />
             </div>
 
             {file && (
               <div className="amodal-filechip">
                 <span className="amodal-filechip-name">{file.name}</span>
-                {(file.name?.toLowerCase?.() || "".endsWith(".ppt") || file.name?.toLowerCase?.() || "".endsWith(".pptx")) && (
+                {isSlides && (
                   <span className="amodal-filechip-note" style={{ marginLeft: 8 }}>
+                    {/* optional note for slides */}
                   </span>
                 )}
-                <button type="button" className="amodal-filechip-x" onClick={() => setFile(null)} disabled={busy}>×</button>
+                <button
+                  type="button"
+                  className="amodal-filechip-x"
+                  onClick={() => resetPicker(true)}
+                  disabled={busy}
+                >
+                  ×
+                </button>
               </div>
             )}
           </div>
         </div>
 
         <div className="amodal-actions amodal-actions-equal">
-          <button className="btn btn-outline amodal-btn-equal" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="btn btn-outline amodal-btn-equal" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
           <button className="btn btn-primary amodal-btn-equal" onClick={handleSave} disabled={busy}>
             {busy ? "Uploading…" : "Upload"}
           </button>

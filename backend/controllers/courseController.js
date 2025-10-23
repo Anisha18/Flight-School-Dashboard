@@ -8,7 +8,10 @@ const User = require("../models/userModel");
 const { version } = require("mongoose");
 const { deleteFileFromMinio, minioClient, bucketName } = require("../utils/minioUpload");
 const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const pdfPoppler = require("pdf-poppler");
+const os = require("os");
 const path = require("path");
+const fs = require("fs");
 
 /* ---------------------------
    MinIO helpers (NEW)
@@ -120,7 +123,6 @@ exports.getCourseById = async (req, res) => {
   }
 };
 
-// ---- Create a new course (optionally with module + lesson + media) ----
 exports.createCourse = async (req, res) => {
   try {
     // Accept file from /api/media/upload the same shape used elsewhere:
@@ -139,6 +141,17 @@ exports.createCourse = async (req, res) => {
       return res
         .status(400)
         .json({ message: "A course with this title already exists." });
+    }
+
+    // ✅ New validation: prevent lesson creation without a module
+    const hasLessonData =
+      (lessonTitle && lessonTitle.trim()) ||
+      (file?.fileName && file?.mime);
+
+    if (hasLessonData && (!moduleTitle || !moduleTitle.trim())) {
+      return res.status(400).json({
+        message: "Cannot create a lesson without a module name.",
+      });
     }
 
     // Create course
@@ -198,14 +211,18 @@ exports.createCourse = async (req, res) => {
           if (m === "video/mp4") kind = "mp4";
           else if (m === "application/pdf") kind = "pdf";
           else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
-          else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
+          else if (
+            m ===
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          )
+            kind = "pptx";
 
           if (kind) {
             media = {
-              kind,                      // "mp4" | "pdf" | "ppt" | "pptx"
+              kind, // "mp4" | "pdf" | "ppt" | "pptx"
               mime: file.mime,
               size: Number(file.size || 0),
-              objectKey: file.fileName,  // MinIO object key from /media/upload
+              objectKey: file.fileName, // MinIO object key from /media/upload
               fileUrl: file.fileUrl || "",
               pages: [],
             };
@@ -263,6 +280,7 @@ exports.createCourse = async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
+
 
 // ---- Update course ----
 exports.updateCourse = async (req, res) => {
@@ -978,22 +996,81 @@ exports.updateCourseStatus = async (req, res) => {
 exports.getLessonPages = async (req, res) => {
   try {
     const { lessonId } = req.params;
+    console.log(`[getLessonPages] Request received for lessonId: ${lessonId}`);
+
     const lesson = await Lesson.findById(lessonId).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
     const kind = String(lesson.media?.kind || "").toLowerCase();
-    if (!["ppt", "pptx"].includes(kind)) {
-      // PDFs and MP4s don’t expose page controls
-      return res.status(400).json({ message: "Pages are available only for PPT/PPTX lessons" });
+    console.log(`[getLessonPages] Lesson media kind: ${kind}`);
+
+    /* --------------------------------------------------------------------
+       🧩 HANDLE PDF LESSONS — PURE JS VERSION
+       -------------------------------------------------------------------- */
+    if (kind === "pdf") {
+      const fileName = path.basename(lesson.media.objectKey);
+      const tmpDir = path.join(os.tmpdir(), lessonId);
+      fs.mkdirSync(tmpDir, { recursive: true });
+      const tmpPdf = path.join(tmpDir, fileName);
+
+      console.log(`[getLessonPages] ⬇️ Downloading PDF from MinIO: ${lesson.media.objectKey}`);
+      await minioClient.fGetObject(bucketName, lesson.media.objectKey, tmpPdf);
+
+      // return cached pages if exist
+      if (Array.isArray(lesson.media.pages) && lesson.media.pages.length > 0) {
+        console.log(`[getLessonPages] ✅ Already stored ${lesson.media.pages.length} pages.`);
+        return res.json({ pages: lesson.media.pages });
+      }
+
+      console.log(`[getLessonPages] 🧩 Converting PDF with pdf-poppler...`);
+      const outputDir = path.join(tmpDir, "converted");
+      fs.mkdirSync(outputDir, { recursive: true });
+
+      const options = {
+        format: "png",
+        out_dir: outputDir,
+        out_prefix: `page`,
+        page: null, // all pages
+      };
+
+      await pdfPoppler.convert(tmpPdf, options);
+
+      // collect converted files
+      const files = fs.readdirSync(outputDir).filter(f => f.endsWith(".png"));
+      const pages = [];
+
+      for (let i = 0; i < files.length; i++) {
+        const localFile = path.join(outputDir, files[i]);
+        const objectKey = `lessons/${lessonId}/${files[i]}`;
+        await minioClient.fPutObject(bucketName, objectKey, localFile);
+        pages.push({ title: `Page ${i + 1}`, objectKey });
+      }
+
+      await Lesson.findByIdAndUpdate(lessonId, { "media.pages": pages });
+      console.log(`[getLessonPages] ✅ Uploaded ${pages.length} pages to MinIO.`);
+
+      return res.json({ pages });
     }
 
-    const pages = Array.isArray(lesson.media?.pages) ? lesson.media.pages : [];
-    res.status(200).json({ pages });
+    /* --------------------------------------------------------------------
+       🧩 HANDLE POWERPOINT LESSONS
+       -------------------------------------------------------------------- */
+    if (["ppt", "pptx"].includes(kind)) {
+      const pages = Array.isArray(lesson.media?.pages)
+        ? lesson.media.pages
+        : [];
+      console.log(`[getLessonPages] ✅ Returning ${pages.length} PowerPoint slides.`);
+      return res.json({ pages });
+    }
+
+    console.warn(`[getLessonPages] ⚠️ No page extraction available for kind "${kind}"`);
+    return res.json({ pages: [] });
   } catch (err) {
-    console.error("getLessonPages error:", err);
+    console.error("❌ getLessonPages error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
+
 
 // PUT /api/course/lessons/:lessonId/pages — **ppt/pptx only**
 // Body: { pages: [{ index, title, visible, objectKey }] }
@@ -1035,5 +1112,53 @@ exports.updateLessonPages = async (req, res) => {
   } catch (err) {
     console.error("updateLessonPages error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
+exports.replaceLessonMedia = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { file } = req.body;
+
+    if (!file?.fileName || !file?.mime) {
+      return res.status(400).json({ message: "file {fileName, mime} is required" });
+    }
+
+    const lesson = await Lesson.findById(id);
+    if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+
+    const moduleDoc = await Module.findById(lesson.moduleId).select("courseId").lean();
+
+    // Clean previous blobs (slides + original upload)
+    await cleanupLessonMediaBlobs(lesson);
+
+    // kind
+    const m = String(file.mime).toLowerCase();
+    let kind = null;
+    if (m === "video/mp4") kind = "mp4";
+    else if (m === "application/pdf") kind = "pdf";
+    else if (m === "application/vnd.ms-powerpoint") kind = "ppt";
+    else if (m === "application/vnd.openxmlformats-officedocument.presentationml.presentation") kind = "pptx";
+
+    lesson.media = {
+      kind,
+      mime: file.mime,
+      size: Number(file.size || 0),
+      objectKey: file.fileName,
+      fileUrl: file.fileUrl || "",
+      pages: [],           
+    };
+    await lesson.save();
+
+    if (kind === "ppt" || kind === "pptx") {
+      // fire-and-forget slide conversion
+      triggerSlideConversion(req, lesson._id);
+    }
+
+    const hydrated = await hydrateCourse(moduleDoc.courseId);
+    return res.status(200).json({ message: "Lesson media updated", lesson, course: hydrated });
+  } catch (err) {
+    console.error("replaceLessonMedia error:", err);
+    return res.status(500).json({ message: "Server error", error: err.message });
   }
 };

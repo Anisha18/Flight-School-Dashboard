@@ -7,6 +7,7 @@ import MainDashboard from "./pages/mainDashboard";
 import MediaLibrary from "./pages/mediaLibrary";
 import NewCourseCreate from "./components/newCourseCreate";
 import CourseInfoEdit from "./components/courseInfoEdit";
+import PreviewCourse from "./pages/previewCourse";
 import Sidebar from "./components/sidebar";
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
           <Route path="/media" element={<MediaLibrary />} />
           <Route path="/media/new" element={<NewCourseCreate />} />
           <Route path="/edit-course" element={<CourseInfoEdit />} />
+          <Route path="/previewCourse" element={<PreviewCourse />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>{" "}
       </main>
