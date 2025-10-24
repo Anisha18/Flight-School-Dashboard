@@ -143,7 +143,7 @@ exports.createCourse = async (req, res) => {
         .json({ message: "A course with this title already exists." });
     }
 
-    // ✅ New validation: prevent lesson creation without a module
+    // New validation: prevent lesson creation without a module
     const hasLessonData =
       (lessonTitle && lessonTitle.trim()) ||
       (file?.fileName && file?.mime);
@@ -1005,7 +1005,7 @@ exports.getLessonPages = async (req, res) => {
     console.log(`[getLessonPages] Lesson media kind: ${kind}`);
 
     /* --------------------------------------------------------------------
-       🧩 HANDLE PDF LESSONS — PURE JS VERSION
+       HANDLE PDF LESSONS — PURE JS VERSION
        -------------------------------------------------------------------- */
     if (kind === "pdf") {
       const fileName = path.basename(lesson.media.objectKey);
@@ -1013,16 +1013,16 @@ exports.getLessonPages = async (req, res) => {
       fs.mkdirSync(tmpDir, { recursive: true });
       const tmpPdf = path.join(tmpDir, fileName);
 
-      console.log(`[getLessonPages] ⬇️ Downloading PDF from MinIO: ${lesson.media.objectKey}`);
+      console.log(`[getLessonPages] Downloading PDF from MinIO: ${lesson.media.objectKey}`);
       await minioClient.fGetObject(bucketName, lesson.media.objectKey, tmpPdf);
 
       // return cached pages if exist
       if (Array.isArray(lesson.media.pages) && lesson.media.pages.length > 0) {
-        console.log(`[getLessonPages] ✅ Already stored ${lesson.media.pages.length} pages.`);
+        console.log(`[getLessonPages] Already stored ${lesson.media.pages.length} pages.`);
         return res.json({ pages: lesson.media.pages });
       }
 
-      console.log(`[getLessonPages] 🧩 Converting PDF with pdf-poppler...`);
+      console.log(`[getLessonPages] Converting PDF with pdf-poppler...`);
       const outputDir = path.join(tmpDir, "converted");
       fs.mkdirSync(outputDir, { recursive: true });
 
@@ -1047,26 +1047,26 @@ exports.getLessonPages = async (req, res) => {
       }
 
       await Lesson.findByIdAndUpdate(lessonId, { "media.pages": pages });
-      console.log(`[getLessonPages] ✅ Uploaded ${pages.length} pages to MinIO.`);
+      console.log(`[getLessonPages] Uploaded ${pages.length} pages to MinIO.`);
 
       return res.json({ pages });
     }
 
     /* --------------------------------------------------------------------
-       🧩 HANDLE POWERPOINT LESSONS
+        HANDLE POWERPOINT LESSONS
        -------------------------------------------------------------------- */
     if (["ppt", "pptx"].includes(kind)) {
       const pages = Array.isArray(lesson.media?.pages)
         ? lesson.media.pages
         : [];
-      console.log(`[getLessonPages] ✅ Returning ${pages.length} PowerPoint slides.`);
+      console.log(`[getLessonPages] Returning ${pages.length} PowerPoint slides.`);
       return res.json({ pages });
     }
 
-    console.warn(`[getLessonPages] ⚠️ No page extraction available for kind "${kind}"`);
+    console.warn(`[getLessonPages] No page extraction available for kind "${kind}"`);
     return res.json({ pages: [] });
   } catch (err) {
-    console.error("❌ getLessonPages error:", err);
+    console.error("getLessonPages error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };

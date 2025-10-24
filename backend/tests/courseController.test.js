@@ -3,6 +3,7 @@ const Course = require("../models/courseModel");
 const Module = require("../models/moduleModel");
 const Lesson = require("../models/lessonModel");
 const { minioClient } = require("../utils/minioUpload");
+const mongoose = require("mongoose");
 
 jest.mock("../models/courseModel");
 jest.mock("../models/moduleModel");
@@ -191,5 +192,103 @@ describe("getAllCourses", () => {
     await courseController.getAllCourses(mockReq(), res);
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ message: "Server error", error: "DB fail" });
+  });
+});
+
+describe("updateLessonPages", () => {
+  it("updates PPT pages successfully", async () => {
+    const req = mockReq({
+      params: { lessonId: "l1" },
+      body: { pages: [{ index: 0, title: "Slide 1", visible: true, objectKey: "lessons/l1/slides/1.png" }] },
+    });
+    const res = mockRes();
+
+    const saveMock = jest.fn();
+    Lesson.findById.mockResolvedValue({
+      _id: "l1",
+      media: { kind: "pptx", pages: [] },
+      save: saveMock,
+    });
+
+    await courseController.updateLessonPages(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(saveMock).toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ok: true }));
+  });
+
+  it("returns 400 if pages not array", async () => {
+    const req = mockReq({ params: { lessonId: "l1" }, body: { pages: null } });
+    const res = mockRes();
+    await courseController.updateLessonPages(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+  });
+
+  it("returns 404 if lesson missing", async () => {
+    Lesson.findById.mockResolvedValue(null);
+    const req = mockReq({ params: { lessonId: "missing" }, body: { pages: [] } });
+    const res = mockRes();
+    await courseController.updateLessonPages(req, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+});
+
+describe("updateCourseStatus", () => {
+  it("updates status to Active", async () => {
+    Course.findByIdAndUpdate.mockResolvedValue({ _id: "c1", title: "T", published: true });
+    const req = mockReq({ params: { id: "c1" }, body: { status: "Active" } });
+    const res = mockRes();
+    await courseController.updateCourseStatus(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      message: "Course status updated successfully",
+    }));
+  });
+
+  it("returns 400 for invalid status", async () => {
+    const req = mockReq({ params: { id: "c1" }, body: { status: "X" } });
+    const res = mockRes();
+    await courseController.updateCourseStatus(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+  });
+
+  it("returns 404 when course missing", async () => {
+    Course.findByIdAndUpdate.mockResolvedValue(null);
+    const req = mockReq({ params: { id: "nope" }, body: { status: "Active" } });
+    const res = mockRes();
+    await courseController.updateCourseStatus(req, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+});
+
+describe("getCoursesBasic", () => {
+  it("returns id and title only", async () => {
+    Course.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([{ _id: "1", title: "C1" }]) });
+    const res = mockRes();
+    await courseController.getCoursesBasic(mockReq(), res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith([{ _id: "1", title: "C1" }]);
+  });
+});
+
+describe("updateLessonContent", () => {
+  it("rejects invalid ObjectId (draft)", async () => {
+    const req = mockReq({ params: { id: "draft123" } });
+    mongoose.isValidObjectId = jest.fn().mockReturnValue(false);
+    const res = mockRes();
+    await courseController.updateLessonContent(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+  });
+
+  it("updates lesson content", async () => {
+    mongoose.isValidObjectId = jest.fn().mockReturnValue(true);
+    const saveMock = jest.fn();
+    Lesson.findById.mockResolvedValue({ _id: "l1", savedItems: [], save: saveMock });
+    const req = mockReq({
+      params: { id: "l1" },
+      body: { savedItems: [{ type: "text", content: "hello", order: 0 }] },
+    });
+    const res = mockRes();
+    await courseController.updateLessonContent(req, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: "Lesson content updated" }));
   });
 });
