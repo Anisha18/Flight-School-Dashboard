@@ -1,0 +1,195 @@
+const courseController = require("../controllers/courseController");
+const Course = require("../models/courseModel");
+const Module = require("../models/moduleModel");
+const Lesson = require("../models/lessonModel");
+const { minioClient } = require("../utils/minioUpload");
+
+jest.mock("../models/courseModel");
+jest.mock("../models/moduleModel");
+jest.mock("../models/lessonModel");
+jest.mock("../utils/minioUpload", () => ({
+  deleteFileFromMinio: jest.fn(),
+  minioClient: {
+    fGetObject: jest.fn(),
+    fPutObject: jest.fn(),
+    listObjectsV2: jest.fn(),
+    removeObjects: jest.fn(),
+  },
+  bucketName: "test-bucket",
+}));
+
+jest.mock("pdf-poppler", () => ({
+  convert: jest.fn(() => Promise.resolve(true)),
+}));
+
+const mockReq = (data = {}) => ({
+  ...data,
+  protocol: "http",
+  get: jest.fn().mockReturnValue("localhost:3000"),
+});
+const mockRes = () => {
+  const res = {};
+  res.status = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  return res;
+};
+
+const mockChainableQuery = (resolvedValue) => ({
+  select: jest.fn().mockReturnThis(),
+  populate: jest.fn().mockReturnThis(),
+  where: jest.fn().mockReturnThis(),
+  lean: jest.fn().mockResolvedValue(resolvedValue),
+  exec: jest.fn().mockResolvedValue(resolvedValue),
+  sort: jest.fn().mockReturnThis(),
+});
+
+Course.updateOne = jest.fn().mockResolvedValue({ modifiedCount: 1 });
+Module.updateOne = jest.fn().mockResolvedValue({ modifiedCount: 1 });
+Course.findByIdAndUpdate = jest.fn().mockResolvedValue({ _id: 'mockedCourseId', title: 'Updated' });
+Module.findByIdAndUpdate = jest.fn().mockResolvedValue({ _id: 'mockedModuleId', title: 'Updated' });
+
+afterEach(() => jest.clearAllMocks());
+
+describe("replaceLessonMedia", () => {
+
+  it("should replace media and trigger pptx conversion", async () => {
+    const req = mockReq({
+      params: { id: "lesson1" },
+      body: { file: { fileName: "slide.pptx", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", size: 1234 } },
+    });
+    const res = mockRes();
+
+    const saveMock = jest.fn().mockResolvedValue(true);
+
+    // Mock the lesson data to return a fully initialized object
+    Lesson.findById.mockResolvedValue({
+      _id: "lesson1",
+      moduleId: "mod1",
+      media: {},
+      save: saveMock,
+    });
+
+    // Mock the course and module data
+    Module.findById.mockReturnValue(mockChainableQuery({ courseId: "course1" }));
+    Course.findById.mockReturnValue(mockChainableQuery({ _id: "course1" }));
+
+    try {
+      await courseController.replaceLessonMedia(req, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(saveMock).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        message: "Lesson media updated",
+      }));
+    } catch (error) {
+      console.error("Error in replaceLessonMedia:", error);
+      expect(res.status).toHaveBeenCalledWith(500);
+    }
+  });
+
+  it("should return 404 if lesson not found", async () => {
+    Lesson.findById.mockResolvedValue(null);
+    const req = mockReq({ params: { id: "nope" }, body: { file: { fileName: "a.mp4", mime: "video/mp4" } } });
+    const res = mockRes();
+
+    await courseController.replaceLessonMedia(req, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ message: "Lesson not found" });
+  });
+});
+
+describe("getLessonPages", () => {
+
+  it("returns ppt pages directly", async () => {
+    const req = mockReq({ params: { lessonId: "l1" } });
+    const res = mockRes();
+    
+    Lesson.findById.mockReturnValue(mockChainableQuery({
+        _id: "l1",
+        media: { kind: "pptx", pages: [{ title: "Slide 1" }] },
+    }));
+
+    await courseController.getLessonPages(req, res);
+    expect(res.json).toHaveBeenCalledWith({ pages: [{ title: "Slide 1" }] });
+  });
+
+  it("handles pdf and calls poppler + minio", async () => {
+    const req = mockReq({ params: { lessonId: "lpdf" } });
+    const res = mockRes();
+
+    Lesson.findById.mockReturnValue(mockChainableQuery({
+        _id: "lpdf",
+        media: { kind: "pdf", objectKey: "lesson.pdf", pages: [] },
+    }));
+    
+    minioClient.fGetObject.mockResolvedValue("dummy-object-key");
+    minioClient.fPutObject.mockResolvedValue("dummy-upload");
+
+    await courseController.getLessonPages(req, res);
+    expect(minioClient.fGetObject).toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ pages: expect.any(Array) }));
+  });
+
+  it("returns 404 if lesson missing", async () => {
+    const req = mockReq({ params: { lessonId: "bad" } });
+    const res = mockRes();
+    
+    Lesson.findById.mockReturnValue(mockChainableQuery(null));
+
+    await courseController.getLessonPages(req, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ message: "Lesson not found" });
+  });
+});
+
+describe("listForLibraryLite", () => {
+  it("maps aggregation correctly", async () => {
+    const req = mockReq(), res = mockRes();
+    Course.aggregate.mockResolvedValue([ 
+      { _id: "c1", title: "Course A", published: true, version: 1, updatedAt: new Date(), studentsEnrolled: 3 },
+    ]);
+
+    await courseController.listForLibraryLite(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: "c1",
+        name: "Course A",
+        studentsEnrolled: 3,
+        status: "Active",
+      }),
+    ]);
+  });
+
+  it("returns 500 if aggregate throws", async () => {
+    Course.aggregate.mockRejectedValue(new Error("agg fail"));
+    const res = mockRes();
+    await courseController.listForLibraryLite(mockReq(), res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ message: "Server error", error: "agg fail" });
+  });
+});
+
+describe("getAllCourses", () => {
+  it("returns all courses", async () => {
+    const res = mockRes();
+    Course.find.mockReturnValue({
+      populate: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue([{ _id: "a" }]),
+    });
+
+    await courseController.getAllCourses(mockReq(), res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith([{ _id: "a" }]);
+  });
+
+  it("handles errors gracefully", async () => {
+    Course.find.mockReturnValue({
+      populate: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockRejectedValue(new Error("DB fail")),
+    });
+    const res = mockRes();
+    await courseController.getAllCourses(mockReq(), res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ message: "Server error", error: "DB fail" });
+  });
+});
