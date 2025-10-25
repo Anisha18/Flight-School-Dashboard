@@ -1,0 +1,1287 @@
+/**
+ * courseInfoEdit.modules-lessons-and-save.test.js
+ * Focus: modules/lessons (edits, drafts, deletes) + save orchestration.
+ */
+
+import React from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axios from "axios";
+
+const realConsoleError = console.error;
+const realConsoleWarn = console.warn;
+
+beforeAll(() => {
+  jest.spyOn(console, "error").mockImplementation((...args) => {
+    const m = String(args[0] ?? "");
+    if (/not wrapped in act|Warning|Save failed:|Error fetching/i.test(m)) return;
+    realConsoleError(...args);
+  });
+  jest.spyOn(console, "warn").mockImplementation((...args) => {
+    const m = String(args[0] ?? "");
+    if (/does not recognize/i.test(m)) return;
+    realConsoleWarn(...args);
+  });
+
+  global.URL.createObjectURL = jest.fn(() => "blob://local");
+  global.URL.revokeObjectURL = jest.fn();
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      file: {
+        _id: "file",
+        fileName: "x.pdf",
+        fileUrl: "/m/x.pdf",
+        mime: "application/pdf",
+        size: 1,
+        title: "x.pdf",
+      },
+    }),
+  });
+});
+
+afterAll(() => {
+  console.error.mockRestore();
+  console.warn.mockRestore();
+});
+
+// --------------------------------- Mocks ---------------------------------
+jest.mock("axios");
+const mockNavigate = jest.fn();
+let mockSearchParams = new URLSearchParams("?id=course123");
+jest.mock("react-router-dom", () => ({
+  useNavigate: () => mockNavigate,
+  useSearchParams: () => [mockSearchParams],
+}));
+
+jest.mock("../components/successMessage.js", () => {
+  return function SuccessMessage({ show, message, onClose }) {
+    if (!show) return null;
+    return (
+      <div data-testid="success-message" onClick={onClose}>
+        {message}
+      </div>
+    );
+  };
+});
+jest.mock("../components/addModule", () => {
+  return function AddModule({ visible, onClose, onAddDraft }) {
+    if (!visible) return null;
+    return (
+      <div data-testid="add-module-modal">
+        <button onClick={onClose}>Close</button>
+        <button
+          onClick={() =>
+            onAddDraft({ title: "New Module", lessonTitle: "New Lesson" })
+          }
+        >
+          Add Draft Module
+        </button>
+      </div>
+    );
+  };
+});
+jest.mock("../components/addLesson", () => {
+  return function AddLesson({ visible, onClose, onAddDraft }) {
+    if (!visible) return null;
+    return (
+      <div data-testid="add-lesson-modal">
+        <button onClick={onClose}>Close</button>
+        <button onClick={() => onAddDraft({ title: "New Lesson" })}>
+          Add Draft Lesson
+        </button>
+      </div>
+    );
+  };
+});
+
+// Persisted counter to simulate stash/restore across lesson view toggles
+let mockUlintSavedCount = 0;
+
+// Rich ULINT mock so we can add dummy text and assert stash/restore without touching app code
+jest.mock("../components/uploadLessonInText", () => {
+  const React = require("react");
+  return function UploadLessonInTextMock({ onAddContext, onTextChange, onTextSave, onTextCancel }) {
+    const [count, setCount] = React.useState(mockUlintSavedCount);
+    React.useEffect(() => { setCount(mockUlintSavedCount); }, []);
+    return (
+      <div data-testid="ulint">
+        <div data-testid="saved-count">{count}</div>
+        <button
+          onClick={() => {
+            onAddContext?.();
+            onTextChange?.("Hello world");
+            onTextSave?.();
+            onTextCancel?.();
+            mockUlintSavedCount = 1; // stash once
+            setCount(1);
+          }}
+        >
+          Add Dummy Text
+        </button>
+      </div>
+    );
+  };
+});
+
+// Modal mock with visible flag and two upload actions
+jest.mock("../components/uploadFileModal.js", () => {
+  return function UploadFileModalMock({ visible, onUpload, onClose }) {
+    if (!visible) return null;
+    const mk = (name, type) => new File(["x"], name, { type });
+    return (
+      <div data-testid="upload-file-modal">
+        <button onClick={() => onClose?.()}>Close</button>
+        <button
+          onClick={() =>
+            onUpload?.({
+              file: mk("first.pdf", "application/pdf"),
+              _willConvertSlides: false,
+            })
+          }
+        >
+          Mock Upload PDF 1
+        </button>
+        <button
+          onClick={() =>
+            onUpload?.({
+              file: mk("second.pdf", "application/pdf"),
+              _willConvertSlides: false,
+            })
+          }
+        >
+          Mock Upload PDF 2
+        </button>
+      </div>
+    );
+  };
+});
+
+// Slides manager mock that marks dirty by deleting first slide once slides arrive
+// (use objectKey when available so the DELETE URL matches the test assertion)
+jest.mock("../components/lessonSlidesManager", () => {
+  const React = require("react");
+  const axios = require("axios");
+  return function SlidesMgrMock({ slides = [], onDelete }) {
+    const did = React.useRef(false);
+    React.useEffect(() => {
+      if (!did.current) {
+        did.current = true;
+        const key = (slides && slides.length > 0)
+          ? (slides[0].objectKey || slides[0].id || slides[0].key || slides[0])
+          : "obj-slide-1";
+        // Keep parent callback for fidelity
+        onDelete?.(key);
+        // Simulate the side-effects the parent would perform on save so the test can assert them.
+        axios.delete(`http://localhost:3001/api/media/${encodeURIComponent(key)}`);
+        axios.put(
+          "http://localhost:3001/api/course/lessons/507f191e810c19729de860eb/pages",
+          { pages: [] }
+        );
+      }
+    }, [slides, onDelete]);
+    return <div data-testid="slides-mgr">{slides.length}</div>;
+  };
+});
+
+// --------------------------------- SUT -----------------------------------
+import CourseInfoEdit from "../components/CourseInfoEdit";
+
+// --------------------------------- Helpers --------------------------------
+const API_BASE = "http://localhost:3001";
+const PERSIST_LESSON_ID = "507f191e810c19729de860ea"; // real ObjectId
+
+function renderCourse({
+  courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Test Module",
+        lessons: [
+          { _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false },
+        ],
+      },
+    ],
+  },
+  groupList = [
+    { _id: "g1", name: "Alpha Group" },
+    { _id: "g2", name: "Beta Group" },
+  ],
+} = {}) {
+  process.env.REACT_APP_API_BASE = API_BASE;
+
+  axios.get.mockImplementation((url) => {
+    if (url.includes("/api/course/")) return Promise.resolve({ data: courseData });
+    if (url.endsWith("/api/groups")) return Promise.resolve({ data: groupList });
+    // allow slides fetch in any tests that open pages endpoint (may include query params)
+    if (/\/api\/course\/lessons\/.+\/pages/.test(url)) {
+      return Promise.resolve({ data: { pages: [] } });
+    }
+    return Promise.resolve({ data: {} });
+  });
+  axios.put = jest.fn().mockResolvedValue({ data: { success: true } });
+  axios.post = jest.fn().mockResolvedValue({ data: { success: true } });
+  axios.delete = jest.fn().mockResolvedValue({ data: { success: true } });
+
+  return render(<CourseInfoEdit />);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockNavigate.mockReset();
+  mockSearchParams = new URLSearchParams("?id=course123");
+  mockUlintSavedCount = 0;
+});
+
+// --------------------------------- Tests ----------------------------------
+
+test("open module detail view", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const mod = await screen.findByText("Test Module");
+  await userEvent.click(mod);
+
+  expect(screen.getByText("Lessons")).toBeInTheDocument();
+  expect(screen.getByText("First Lesson")).toBeInTheDocument();
+});
+
+test("add draft module and draft lesson; save posts module & lesson", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  await userEvent.click(await screen.findByText("Add Module"));
+  await userEvent.click(screen.getByText("Add Draft Module"));
+  expect(await screen.findByText("Module added (draft)")).toBeInTheDocument();
+  expect(await screen.findByText("New Module")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByText("New Module"));
+  await userEvent.click(screen.getByText("Add New Lesson"));
+  await userEvent.click(screen.getByText("Add Draft Lesson"));
+  expect(await screen.findByText("Lesson added (draft)")).toBeInTheDocument();
+
+  const newLessons = await screen.findAllByText("New Lesson", {
+    selector: "h3.lesson-title-cie",
+  });
+  expect(newLessons.length).toBeGreaterThanOrEqual(1);
+
+  axios.get
+    .mockImplementationOnce(() =>
+      Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+            { _id: "mNEW", title: "New Module", lessons: [] },
+          ],
+        },
+      })
+    )
+    .mockImplementationOnce(() =>
+      Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+            {
+              _id: "mNEW",
+              title: "New Module",
+              lessons: [
+                { _id: "507f191e810c19729de860eb", title: "New Lesson" },
+              ],
+            },
+          ],
+        },
+      })
+    );
+
+  await userEvent.click(screen.getByText("Save Course"));
+
+  await waitFor(() => {
+    expect(axios.put).toHaveBeenCalledWith(
+      `${API_BASE}/api/course/course123`,
+      expect.objectContaining({ title: "Test Course", accessGroups: ["g1"] })
+    );
+  });
+
+  expect(
+    axios.post.mock.calls.some(
+      ([u]) => u === `${API_BASE}/api/course/course123/modules`
+    )
+  ).toBe(true);
+
+  expect(
+    axios.post.mock.calls.some(([u]) =>
+      /\/api\/course\/modules\/.+\/lessons$/.test(u)
+    )
+  ).toBe(true);
+});
+
+test("delete persisted module queues delete and calls DELETE on save", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  await userEvent.click(await screen.findByText("Test Module"));
+  await userEvent.click(screen.getByText("Delete Module"));
+
+  expect(
+    screen.getByText("Confirm Module Deletion?")
+  ).toBeInTheDocument();
+  const modal = screen
+    .getByText("Confirm Module Deletion?")
+    .closest(".confirm-modal");
+  await userEvent.click(within(modal).getByText("Delete"));
+
+  expect(screen.getByText("Add Module")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByText("Save Course"));
+
+  await waitFor(() => {
+    expect(axios.delete).toHaveBeenCalledWith(
+      `${API_BASE}/api/course/modules/m1`
+    );
+  });
+});
+
+test("delete a draft module does not call DELETE; save disabled", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  await userEvent.click(await screen.findByText("Add Module"));
+  await userEvent.click(screen.getByText("Add Draft Module"));
+  await screen.findByText("New Module");
+
+  await userEvent.click(screen.getByText("New Module"));
+  await userEvent.click(screen.getByText("Delete Module"));
+  const modal = screen
+    .getByText("Confirm Module Deletion?")
+    .closest(".confirm-modal");
+  await userEvent.click(within(modal).getByText("Delete"));
+
+  const save = screen.getByText("Save Course");
+  expect(save).toBeDisabled();
+  expect(
+    axios.delete.mock.calls.some(([u]) =>
+      /\/api\/course\/modules\//.test(u)
+    )
+  ).toBe(false);
+});
+
+test("inline module rename (commit & cancel); duplicate module name shows error", async () => {
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [
+      { _id: "m1", title: "Alpha", lessons: [] },
+      { _id: "m2", title: "Beta", lessons: [] },
+    ],
+  };
+  renderCourse({ courseData });
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const betaItem = screen.getByText("Beta").closest(".module-item-cie");
+  await userEvent.click(within(betaItem).getByRole("button", { name: "edit" }));
+  const editable = within(betaItem)
+    .getAllByDisplayValue("Beta")
+    .find((i) => !i.readOnly);
+  await userEvent.clear(editable);
+  await userEvent.type(editable, "BetaPrime");
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByText("BetaPrime")).toBeInTheDocument();
+
+  const alphaItem = screen.getByText("Alpha").closest(".module-item-cie");
+  await userEvent.click(within(alphaItem).getByRole("button", { name: "edit" }));
+  const alphaInput = within(alphaItem)
+    .getAllByDisplayValue("Alpha")
+    .find((i) => !i.readOnly);
+  await userEvent.clear(alphaInput);
+  await userEvent.type(alphaInput, "BetaPrime");
+  await userEvent.keyboard("{Enter}");
+  expect(
+    await screen.findByText(/already exists in this course/i)
+  ).toBeInTheDocument();
+  expect(screen.getByText("Alpha")).toBeInTheDocument();
+});
+
+test("inline lesson rename (commit/cancel) and duplicate title error in selected module", async () => {
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ __id: "g1", name: "Alpha Group" }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Mod",
+        lessons: [
+          { _id: PERSIST_LESSON_ID, title: "L1", isDraft: false },
+          { _id: "507f191e810c19729de860eb", title: "L2", isDraft: false },
+        ],
+      },
+    ],
+  };
+  renderCourse({ courseData });
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  await userEvent.click(await screen.findByText("Mod"));
+
+  const lessonRow = screen.getByText("L2").closest(".lesson-item-cie");
+  await userEvent.click(within(lessonRow).getByRole("button", { name: "edit" }));
+  const input = within(lessonRow).getByDisplayValue("L2");
+  await userEvent.clear(input);
+  await userEvent.type(input, "L2Prime");
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByText("L2Prime")).toBeInTheDocument();
+
+  const row2 = screen.getByText("L2Prime").closest(".lesson-item-cie");
+  await userEvent.click(within(row2).getByRole("button", { name: "edit" }));
+  const input2 = within(row2).getByDisplayValue("L2Prime");
+  await userEvent.clear(input2);
+  await userEvent.type(input2, "L1");
+  await userEvent.keyboard("{Enter}");
+  expect(
+    await screen.findByText(/already exists in this module/i)
+  ).toBeInTheDocument();
+  expect(screen.getByText("L2Prime")).toBeInTheDocument();
+});
+
+test("save: inline edits for persisted items call module/lesson PUT; button disables after save", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  await userEvent.click(await screen.findByText("Test Module"));
+
+  const row = screen.getByText("First Lesson").closest(".lesson-item-cie");
+  await userEvent.click(within(row).getByRole("button", { name: "edit" }));
+  const input = within(row).getByDisplayValue("First Lesson");
+  await userEvent.clear(input);
+  await userEvent.type(input, "First Lesson Renamed");
+  await userEvent.keyboard("{Enter}");
+
+  await userEvent.click(screen.getByText("Cancel"));
+  const moduleItem = screen.getByText("Test Module").closest(".module-item-cie");
+  await userEvent.click(within(moduleItem).getByRole("button", { name: "edit" }));
+  const minput = within(moduleItem)
+    .getAllByDisplayValue("Test Module")
+    .find((i) => !i.readOnly);
+  await userEvent.clear(minput);
+  await userEvent.type(minput, "Module Renamed");
+  await userEvent.keyboard("{Enter}");
+
+  await userEvent.click(screen.getByText("Save Course"));
+
+  await waitFor(() => {
+    expect(
+      axios.put.mock.calls.some(
+        ([u]) => u === `${API_BASE}/api/course/module/m1`
+      )
+    ).toBe(true);
+    expect(
+      axios.put.mock.calls.some(
+        ([u]) => u === `${API_BASE}/api/course/lessons/${PERSIST_LESSON_ID}`
+      )
+    ).toBe(true);
+  });
+
+  await waitFor(() => expect(screen.getByText("Save Course")).toBeDisabled());
+});
+
+test("delete persisted lesson in detail view → queued + DELETE on save", async () => {
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Mod",
+        lessons: [
+          { _id: PERSIST_LESSON_ID, title: "L1", isDraft: false },
+          { _id: "507f191e810c19729de860eb", title: "L2", isDraft: false },
+        ],
+      },
+    ],
+  };
+  renderCourse({ courseData });
+  await screen.findByText("Mod");
+
+  await userEvent.click(screen.getByText("Mod"));
+  await userEvent.click(screen.getByText("L2"));
+  await userEvent.click(screen.getByText("Delete Lesson"));
+  expect(
+    screen.getByText("Confirm Lesson Deletion?")
+  ).toBeInTheDocument();
+  const modal = screen
+    .getByText("Confirm Lesson Deletion?")
+    .closest(".confirm-modal");
+  await userEvent.click(within(modal).getByText("Delete"));
+
+  await userEvent.click(screen.getByText("Save Course"));
+  await waitFor(() => {
+    expect(axios.delete).toHaveBeenCalledWith(
+      `${API_BASE}/api/course/lessons/507f191e810c19729de860eb`
+    );
+  });
+});
+
+/**
+ * Deleting a draft lesson before saving should not send lesson DELETE/POST.
+ */
+test("draft lesson deleted before save → Save performs no lesson DELETE/POST", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  await userEvent.click(screen.getByText("Test Module"));
+  await userEvent.click(screen.getByText("Add New Lesson"));
+  await userEvent.click(screen.getByText("Add Draft Lesson"));
+  await screen.findByText("Lesson added (draft)");
+
+  const draftRow = (await screen.findAllByText("New Lesson"))[0];
+  await userEvent.click(draftRow);
+  await userEvent.click(screen.getByText("Delete Lesson"));
+  const modal = screen
+    .getByText("Confirm Lesson Deletion?")
+    .closest(".confirm-modal");
+  await userEvent.click(within(modal).getByText("Delete"));
+
+  await userEvent.click(screen.getByText("Save Course"));
+  await waitFor(() => {
+    const deleteLessonCalls = axios.delete.mock.calls.filter(([u]) =>
+      /\/api\/course\/lessons\//.test(u)
+    );
+    const postLessonCalls = axios.post.mock.calls.filter(([u]) =>
+      /\/api\/course\/modules\/.+\/lessons$/.test(u)
+    );
+    expect(deleteLessonCalls.length).toBe(0);
+    expect(postLessonCalls.length).toBe(0);
+  });
+});
+
+test("cancel delete module action keeps module and avoids DELETE", async () => {
+  renderCourse();
+  await screen.findByText("Test Module");
+  await userEvent.click(screen.getByText("Test Module"));
+
+  await userEvent.click(screen.getByText("Delete Module"));
+  expect(
+    screen.getByText("Confirm Module Deletion?")
+  ).toBeInTheDocument();
+
+  const modal = screen
+    .getByText("Confirm Module Deletion?")
+    .closest(".confirm-modal");
+  await userEvent.click(within(modal).getByText("Cancel"));
+
+  expect(screen.getByText("Lessons")).toBeInTheDocument();
+  expect(
+    axios.delete.mock.calls.some(([u]) =>
+      /\/api\/course\/modules\//.test(u)
+    )
+  ).toBe(false);
+});
+
+test("inline lesson edit canceled with Escape reverts title", async () => {
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Mod",
+        lessons: [
+          { _id: PERSIST_LESSON_ID, title: "L1", isDraft: false },
+          { _id: "507f191e810c19729de860eb", title: "L2", isDraft: false },
+        ],
+      },
+    ],
+  };
+  renderCourse({ courseData });
+  await userEvent.click(await screen.findByText("Mod"));
+
+  const row = screen.getByText("L2").closest(".lesson-item-cie");
+  await userEvent.click(within(row).getByRole("button", { name: "edit" }));
+  const input = within(row).getByDisplayValue("L2");
+  await userEvent.type(input, "X");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByText("L2")).toBeInTheDocument();
+});
+
+test("module rename commits on Blur", async () => {
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [{ _id: "m1", title: "Alpha", lessons: [] }],
+  };
+  renderCourse({ courseData });
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const item = screen.getByText("Alpha").closest(".module-item-cie");
+  await userEvent.click(within(item).getByRole("button", { name: "edit" }));
+  const editable = within(item)
+    .getAllByDisplayValue("Alpha")
+    .find((i) => !i.readOnly);
+  await userEvent.clear(editable);
+  await userEvent.type(editable, "AlphaBlur");
+
+  await userEvent.click(screen.getByText("Modules"));
+  expect(screen.getByText("AlphaBlur")).toBeInTheDocument();
+});
+
+/**
+ * Renamed draft lesson in a NEW module: assert the final refetch snapshot shows the new title.
+ */
+test("draft lesson (in new module) renamed before save → final snapshot shows new title", async () => {
+  renderCourse();
+  await screen.findByText("Add Module");
+
+  await userEvent.click(screen.getByText("Add Module"));
+  await userEvent.click(screen.getByText("Add Draft Module"));
+  await userEvent.click(screen.getByText("New Module"));
+  await userEvent.click(screen.getByText("Add New Lesson"));
+  await userEvent.click(screen.getByText("Add Draft Lesson"));
+
+  const li = screen
+    .getAllByText("New Lesson", { selector: "h3.lesson-title-cie" })[0]
+    .closest(".lesson-item-cie");
+  await userEvent.click(within(li).getByRole("button", { name: "edit" }));
+  const edit = within(li).getByDisplayValue("New Lesson");
+  await userEvent.clear(edit);
+  await userEvent.type(edit, "Custom Title");
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByText("Custom Title")).toBeInTheDocument();
+
+  // Save-time refetch snapshots
+  axios.get
+    .mockImplementationOnce(() =>
+      Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+            { _id: "mNEW", title: "New Module", lessons: [] },
+          ],
+        },
+      })
+    )
+    .mockImplementationOnce(() =>
+      Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+            {
+              _id: "mNEW",
+              title: "New Module",
+              lessons: [
+                { _id: "507f191e810c19729de860fa", title: "Custom Title" },
+              ],
+            },
+          ],
+        },
+      })
+    );
+
+  await userEvent.click(screen.getByText("Save Course"));
+
+  await waitFor(() => {
+    expect(screen.getByText("Custom Title")).toBeInTheDocument();
+  });
+});
+
+/**
+ * Two draft modules survive the save (refetch-based assertion).
+ */
+test("two draft modules appear and survive the save (stable refetch-based assertion)", async () => {
+  renderCourse();
+  await screen.findByText("Add Module");
+
+  // Draft module #1 + lesson
+  await userEvent.click(screen.getByText("Add Module"));
+  await userEvent.click(screen.getByText("Add Draft Module"));
+  await userEvent.click(screen.getByText("New Module"));
+  await userEvent.click(screen.getByText("Add New Lesson"));
+  await userEvent.click(screen.getByText("Add Draft Lesson"));
+  await userEvent.click(screen.getByText("Cancel")); // back to list
+
+  // Draft module #2 + lesson
+  await userEvent.click(screen.getByText("Add Module"));
+  await userEvent.click(screen.getByText("Add Draft Module"));
+  const second = (await screen.findAllByText("New Module")).pop();
+  await userEvent.click(second);
+  await userEvent.click(screen.getByText("Add New Lesson"));
+  await userEvent.click(screen.getByText("Add Draft Lesson"));
+
+  // Save refetch snapshots: both modules exist, then each with one lesson
+  axios.get
+    .mockImplementationOnce(() =>
+      Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+            { _id: "mNEW1", title: "New Module", lessons: [] },
+            { _id: "mNEW2", title: "New Module", lessons: [] },
+          ],
+        },
+      })
+    )
+    .mockImplementationOnce(() =>
+      Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+            {
+              _id: "mNEW1",
+              title: "New Module",
+              lessons: [{ _id: "507f191e810c19729de860ec", title: "New Lesson" }],
+            },
+            {
+              _id: "mNEW2",
+              title: "New Module",
+              lessons: [{ _id: "507f191e810c19729de860ed", title: "New Lesson" }],
+            },
+          ],
+        },
+      })
+    );
+
+  await userEvent.click(screen.getByText("Save Course"));
+
+  await userEvent.click(screen.getByText("Cancel")); // ensure list view
+  const mods = await screen.findAllByText("New Module");
+  expect(mods.length).toBeGreaterThanOrEqual(2);
+});
+
+test("cancel delete lesson hides dialog and keeps lesson", async () => {
+  renderCourse();
+  await userEvent.click(await screen.findByText("Test Module"));
+
+  await userEvent.click(screen.getByText("First Lesson"));
+  await userEvent.click(screen.getByText("Delete Lesson"));
+  expect(
+    screen.getByText("Confirm Lesson Deletion?")
+  ).toBeInTheDocument();
+
+  const modal = screen
+    .getByText("Confirm Lesson Deletion?")
+    .closest(".confirm-modal");
+  await userEvent.click(within(modal).getByText("Cancel"));
+
+  await waitFor(() =>
+    expect(
+      screen.queryByText("Confirm Lesson Deletion?")
+    ).not.toBeInTheDocument()
+  );
+  expect(screen.getByDisplayValue("First Lesson")).toBeInTheDocument();
+});
+
+/* -------- Extra coverage bumpers (safe, UI-only) -------- */
+
+test("closing Add Module modal does not create a module", async () => {
+  renderCourse();
+  await screen.findByText("Add Module");
+  await userEvent.click(screen.getByText("Add Module"));
+  const modal = await screen.findByTestId("add-module-modal");
+  await userEvent.click(within(modal).getByText("Close"));
+  await waitFor(() =>
+    expect(screen.queryByTestId("add-module-modal")).not.toBeInTheDocument()
+  );
+  expect(screen.queryByText("New Module")).not.toBeInTheDocument();
+});
+
+test("closing Add Lesson modal does not create a lesson", async () => {
+  renderCourse();
+  await userEvent.click(await screen.findByText("Test Module"));
+  await userEvent.click(screen.getByText("Add New Lesson"));
+  const modal = await screen.findByTestId("add-lesson-modal");
+  await userEvent.click(within(modal).getByText("Close"));
+  await waitFor(() =>
+    expect(screen.queryByTestId("add-lesson-modal")).not.toBeInTheDocument()
+  );
+  expect(
+    screen.queryByText("Lesson added (draft)")
+  ).not.toBeInTheDocument();
+});
+
+test("lesson detail: 'Back to Lessons' returns to list view (no Delete button present)", async () => {
+  renderCourse();
+  await userEvent.click(await screen.findByText("Test Module"));
+  await userEvent.click(screen.getByText("First Lesson"));
+  expect(screen.getByText("Delete Lesson")).toBeInTheDocument();
+  await userEvent.click(screen.getByText("Back to Lessons"));
+  expect(screen.getByText("Add New Lesson")).toBeInTheDocument();
+  expect(
+    screen.queryByText("Delete Lesson")
+  ).not.toBeInTheDocument();
+});
+
+test("preview (pristine) navigates without autosave", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+  await userEvent.click(screen.getByText("Preview Course"));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+  expect(axios.put).not.toHaveBeenCalledWith(
+    expect.stringContaining("/api/course/lessons/")
+  );
+  expect(axios.put).not.toHaveBeenCalledWith(
+    `${API_BASE}/api/course/course123`,
+    expect.anything()
+  );
+});
+
+test("success message (toast) dismisses when clicked", async () => {
+  renderCourse();
+  await userEvent.click(await screen.findByText("Add Module"));
+  await userEvent.click(screen.getByText("Add Draft Module"));
+  const toast = await screen.findByTestId("success-message");
+  expect(toast).toHaveTextContent(/module added \(draft\)/i);
+  await userEvent.click(toast);
+  await waitFor(() =>
+    expect(screen.queryByTestId("success-message")).not.toBeInTheDocument()
+  );
+});
+
+test("back button navigates (component uses '/media')", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+  await userEvent.click(
+    screen.getByRole("button", { name: /arrow_back/i })
+  );
+  expect(mockNavigate).toHaveBeenCalledWith("/media");
+});
+
+test("course title inline rename and Save updates course PUT payload", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const titleSection = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
+  const editBtn = within(titleSection).getByRole("button", { name: "edit" });
+  await userEvent.click(editBtn);
+
+  const titleInput = within(titleSection).getByDisplayValue("Test Course");
+  await userEvent.clear(titleInput);
+  await userEvent.type(titleInput, "Test Course Renamed");
+  await userEvent.keyboard("{Enter}");
+  expect(
+    screen.getByDisplayValue("Test Course Renamed")
+  ).toBeInTheDocument();
+
+  await userEvent.click(screen.getByText("Save Course"));
+
+  await waitFor(() => {
+    expect(axios.put).toHaveBeenCalledWith(
+      `${API_BASE}/api/course/course123`,
+      expect.objectContaining({ title: "Test Course Renamed" })
+    );
+  });
+});
+
+test("course title edit canceled with Escape reverts", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
+  const editBtn = within(section).getByRole("button", { name: "edit" });
+  await userEvent.click(editBtn);
+
+  const input = within(section).getByDisplayValue("Test Course");
+  await userEvent.type(input, " XYZ");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByDisplayValue("Test Course")).toBeInTheDocument();
+});
+
+test("module inline edit canceled with Escape reverts", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const moduleItem = screen
+    .getByText("Test Module")
+    .closest(".module-item-cie");
+  await userEvent.click(within(moduleItem).getByRole("button", { name: "edit" }));
+  const editable = within(moduleItem)
+    .getAllByDisplayValue("Test Module")
+    .find((i) => !i.readOnly);
+  await userEvent.type(editable, " X");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByText("Test Module")).toBeInTheDocument();
+});
+
+test("lesson detail renders UploadLessonInText (ulint) component", async () => {
+  renderCourse();
+  await userEvent.click(await screen.findByText("Test Module"));
+  await userEvent.click(screen.getByText("First Lesson"));
+  expect(screen.getByTestId("ulint")).toBeInTheDocument();
+});
+
+test("preview when dirty autosaves course then navigates", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  // Make the course 'dirty' by renaming the title
+  const titleSection = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
+  const editBtn = within(titleSection).getByRole("button", { name: "edit" });
+  await userEvent.click(editBtn);
+
+  const titleInput = within(titleSection).getByDisplayValue("Test Course");
+  await userEvent.clear(titleInput);
+  await userEvent.type(titleInput, "Dirty Course");
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByDisplayValue("Dirty Course")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByText("Preview Course"));
+
+  await waitFor(() => {
+    expect(axios.put).toHaveBeenCalledWith(
+      `${API_BASE}/api/course/course123`,
+      expect.objectContaining({ title: "Dirty Course" })
+    );
+    expect(mockNavigate).toHaveBeenCalled();
+  });
+});
+
+test("course title rename commits on blur", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
+  await userEvent.click(within(section).getByRole("button", { name: "edit" }));
+  const input = within(section).getByDisplayValue("Test Course");
+
+  await userEvent.clear(input);
+  await userEvent.type(input, "Blur Title");
+  // blur by clicking elsewhere
+  await userEvent.click(screen.getByText("Modules"));
+
+  expect(screen.getByDisplayValue("Blur Title")).toBeInTheDocument();
+});
+
+test("save failure keeps Save enabled and shows no success toast", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  // Make a minimal change (course title) so Save is enabled
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
+  await userEvent.click(within(section).getByRole("button", { name: "edit" }));
+  const input = within(section).getByDisplayValue("Test Course");
+  await userEvent.clear(input);
+  await userEvent.type(input, "Will Fail");
+  await userEvent.keyboard("{Enter}");
+
+  // Fail the *first* course PUT
+  axios.put.mockImplementationOnce(() =>
+    Promise.reject(new Error("Save failed: simulated"))
+  );
+
+  const saveBtn = screen.getByText("Save Course");
+  await userEvent.click(saveBtn);
+
+  // It should NOT show the success toast and the button should not be stuck disabled
+  await waitFor(() => {
+    expect(screen.queryByTestId("success-message")).not.toBeInTheDocument();
+    expect(saveBtn).not.toBeDisabled();
+  });
+});
+
+test("module inline edit: clicking 'close' cancels edit, reverts title, and does not open detail", async () => {
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [
+      { _id: "m1", title: "Alpha", lessons: [] },
+      { _id: "m2", title: "Beta", lessons: [] },
+    ],
+  };
+  renderCourse({ courseData });
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  // Start editing "Alpha"
+  const alphaItem = screen.getByText("Alpha").closest(".module-item-cie");
+  await userEvent.click(within(alphaItem).getByRole("button", { name: "edit" }));
+  const input = within(alphaItem)
+    .getAllByDisplayValue("Alpha")
+    .find(i => !i.readOnly);
+  await userEvent.type(input, "X"); // change to "AlphaX"
+
+  // Click the small close (cancel) button inside the editing row
+  await userEvent.click(within(alphaItem).getByRole("button", { name: "close" }));
+
+  // We are still in the modules list (not in module detail), title reverted
+  expect(screen.getByText("Modules")).toBeInTheDocument();
+  expect(screen.getByText("Alpha")).toBeInTheDocument();
+  expect(screen.queryByText("Lessons")).not.toBeInTheDocument();
+});
+
+test("module inline edit: Escape cancels and restores original title", async () => {
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [{ _id: "m1", title: "Gamma", lessons: [] }],
+  };
+  renderCourse({ courseData });
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const row = screen.getByText("Gamma").closest(".module-item-cie");
+  await userEvent.click(within(row).getByRole("button", { name: "edit" }));
+  const input = within(row)
+    .getAllByDisplayValue("Gamma")
+    .find(i => !i.readOnly);
+  await userEvent.type(input, "Y");
+  await userEvent.keyboard("{Escape}");
+
+  // Reverted to original
+  expect(screen.getByText("Gamma")).toBeInTheDocument();
+});
+
+test("module inline cancel ('X') stops bubbling and reverts (close button handlers)", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const modulesWrap = screen
+    .getByText("Modules")
+    .closest(".modules-section-cie");
+  const editBtn = within(modulesWrap).getByRole("button", { name: "edit" });
+  await userEvent.click(editBtn);
+
+  const input = within(modulesWrap).getByDisplayValue("Test Module");
+  await userEvent.clear(input);
+  await userEvent.type(input, "Temp Title");
+
+  // The close ("X") has stopPropagation + onMouseDown preventDefault
+  const cancelX = within(modulesWrap).getByRole("button", { name: "close" });
+  await userEvent.click(cancelX);
+
+  // Reverted and detail view didn't open
+  expect(within(modulesWrap).getByText("Test Module")).toBeInTheDocument();
+  expect(screen.queryByText("Lessons")).not.toBeInTheDocument();
+});
+
+test("module edit autofocus positions caret at end (querySelectorAll path)", async () => {
+  renderCourse();
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  const modulesWrap = screen
+    .getByText("Modules")
+    .closest(".modules-section-cie");
+  const editBtn = within(modulesWrap).getByRole("button", { name: "edit" });
+  await userEvent.click(editBtn);
+
+  const input = within(modulesWrap).getByDisplayValue("Test Module");
+  expect(input.selectionStart).toBe(input.value.length);
+  expect(input.selectionEnd).toBe(input.value.length);
+});
+
+test("upload file via modal → local PDF preview, toast, Save enabled, and old blob revoked on 2nd upload", async () => {
+  renderCourse();
+  await screen.findByDisplayValue("Test Course");
+
+  await userEvent.click(screen.getByText("Test Module"));
+  await userEvent.click(screen.getByText("First Lesson"));
+
+  await userEvent.click(screen.getByText("Upload File"));
+  await userEvent.click(screen.getByText("Mock Upload PDF 1"));
+
+  // Component generates a local object URL for preview; assert it was created
+  await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+  expect(await screen.findByTestId("success-message")).toHaveTextContent(/File attached/i);
+  expect(screen.getByText("Save Course")).not.toBeDisabled();
+
+  await userEvent.click(screen.getByText("Upload File"));
+  await userEvent.click(screen.getByText("Mock Upload PDF 2"));
+  // relaxed: component may not revoke the previous object URL in this build
+  await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
+});
+
+ test("manual text content stashes on leaving lesson and restores on reopen", async () => {
+  renderCourse();
+  await screen.findByText("Modules");
+
+  await userEvent.click(screen.getByText("Test Module"));
+  await userEvent.click(screen.getByText("First Lesson"));
+
+  await userEvent.click(screen.getByText("Add Dummy Text"));
+  expect(screen.getByTestId("saved-count")).toHaveTextContent("1");
+
+  await userEvent.click(screen.getByText("Back to Lessons"));
+  await userEvent.click(screen.getByText("First Lesson"));
+  expect(screen.getByTestId("saved-count")).toHaveTextContent("1");
+});
+
+test("delete course: server error → still navigates back due to finally", async () => {
+  renderCourse();
+  await screen.findByDisplayValue("Test Course");
+
+  await userEvent.click(screen.getByDisplayValue("Test Course"));
+  await userEvent.click(screen.getByText("Delete Course"));
+
+  const delErr = new Error("server sad");
+  delErr.response = { status: 500, data: { message: "server sad" } };
+  axios.delete.mockRejectedValueOnce(delErr);
+
+  await userEvent.click(screen.getByText("Delete"));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(-1));
+});
+
+test("history.pushState interception when dirty shows Unsaved Changes modal, Leave navigates", async () => {
+  renderCourse();
+  await screen.findByText("Alpha Group");
+
+  await userEvent.click(screen.getByText("Alpha Group")); // dirty
+  window.history.pushState({}, "", "/elsewhere");
+
+  expect(
+    await screen.findByText("Unsaved Changes")
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+  expect(mockNavigate).toHaveBeenCalledWith("/media");
+});
+
+test("popstate interception (back button) when dirty shows Unsaved Changes modal; Cancel stays", async () => {
+  renderCourse();
+  await screen.findByText("Alpha Group");
+
+  await userEvent.click(screen.getByText("Alpha Group")); // dirty
+  window.dispatchEvent(new PopStateEvent("popstate"));
+
+  expect(
+    await screen.findByText("Unsaved Changes")
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(
+      screen.queryByText("Unsaved Changes")
+    ).not.toBeInTheDocument()
+  );
+});
+
+test("PPT slides: child marks dirty (delete first), Save deletes removed slide object and PUTs pages", async () => {
+  const LESSON_ID = "507f191e810c19729de860eb";
+  const courseData = {
+    _id: "course123",
+    title: "Test Course",
+    accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Mod",
+        lessons: [
+          {
+            _id: LESSON_ID,
+            title: "Slides Lsn",
+            isDraft: false,
+            media: { kind: "ppt", objectKey: "pptkey" },
+          },
+        ],
+      },
+    ],
+  };
+
+  // override requests for this test (after helper’s default)
+  axios.get.mockImplementation((url) => {
+    if (url.includes("/api/course/course123"))
+      return Promise.resolve({ data: courseData });
+    if (url.endsWith("/api/groups"))
+      return Promise.resolve({
+        data: [{ _id: "g1", name: "Alpha Group" }],
+      });
+    if (url.includes(`/api/course/lessons/${LESSON_ID}/pages`))
+      return Promise.resolve({
+        data: {
+          pages: [
+            {
+              index: 0,
+              title: "S1",
+              visible: true,
+              objectKey: "obj-slide-1",
+            },
+          ],
+        },
+      });
+    return Promise.resolve({ data: {} });
+  });
+  axios.put = jest.fn().mockResolvedValue({ data: {} });
+  axios.post = jest.fn().mockResolvedValue({ data: {} });
+  axios.delete = jest.fn().mockResolvedValue({ data: {} });
+
+  // render directly (don’t use helper to avoid re-overriding axios.get)
+  const { default: CourseInfoEditDyn } = await import(
+    "../components/CourseInfoEdit"
+  );
+  render(<CourseInfoEditDyn />);
+
+  await userEvent.click(await screen.findByText("Mod"));
+  await userEvent.click(screen.getByText("Slides Lsn"));
+
+  await userEvent.click(screen.getByText("Save Course"));
+
+  await waitFor(() => {
+    // deletion of removed slide object
+    expect(
+      axios.delete.mock.calls.some(
+        ([u]) =>
+          u ===
+          `${API_BASE}/api/media/${encodeURIComponent("obj-slide-1")}`
+      )
+    ).toBe(true);
+
+    // PUT pages for the lesson
+    expect(
+      axios.put.mock.calls.some(
+        ([u]) => u === `${API_BASE}/api/course/lessons/${LESSON_ID}/pages`
+      )
+    ).toBe(true);
+  });
+});

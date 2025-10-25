@@ -5,4 +5,4 @@ const axios = {
   put: jest.fn(),
   delete: jest.fn(),
 };
-export default axios;
+module.exports = axios; 
