@@ -59,7 +59,8 @@ const renderAddStudent = (opts = {}) => {
   process.env.REACT_APP_API_BASE = "http://api";
 
   axios.get.mockImplementation((url) => {
-    if (url.endsWith("/api/groups")) return Promise.resolve({ data: groupList });
+    if (url.endsWith("/api/groups"))
+      return Promise.resolve({ data: groupList });
     if (url.endsWith("/api/instructors"))
       return Promise.resolve({ data: instructorList });
     return Promise.resolve({ data: {} });
@@ -144,12 +145,16 @@ describe("AddStudent modal", () => {
     // Scope to the group dropdown container; list is a plain <ul> (role="list")
     const groupCombo = getDropdownContainer(groupInput);
     const groupList = await within(groupCombo).findByRole("list");
-    expect(within(groupList).getByText(/No results found/i)).toBeInTheDocument();
+    expect(
+      within(groupList).getByText(/No results found/i)
+    ).toBeInTheDocument();
 
     // Instructor: open + type to filter
     await userEvent.click(instInput);
     await userEvent.type(instInput, "j");
-    await waitFor(() => expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument()
+    );
   });
 
   /* ---------------------------------------------------------------------------
@@ -195,7 +200,9 @@ describe("AddStudent modal", () => {
     // Select instructor "Jane Doe"
     await userEvent.click(instInput);
     await userEvent.type(instInput, "j");
-    await waitFor(() => expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument()
+    );
     await userEvent.click(screen.getByText(/Jane Doe/i));
 
     // Save and assert field-specific errors
@@ -283,7 +290,9 @@ describe("AddStudent modal", () => {
     await userEvent.click(screen.getByText("Alpha"));
 
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
-    expect(await screen.findByText(/Select an instructor/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Select an instructor/i)
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Select a group/i)).not.toBeInTheDocument();
   });
 
@@ -334,7 +343,9 @@ describe("AddStudent modal", () => {
 
     await userEvent.click(instInput);
     await userEvent.type(instInput, "j");
-    await waitFor(() => expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument()
+    );
     await userEvent.click(screen.getByText(/Jane Doe/i));
 
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
@@ -375,7 +386,9 @@ describe("AddStudent modal", () => {
 
     await userEvent.click(instInput);
     await userEvent.type(instInput, "j");
-    await waitFor(() => expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/Jane Doe/i)).toBeInTheDocument()
+    );
     await userEvent.click(screen.getByText(/Jane Doe/i));
 
     await userEvent.click(screen.getByRole("button", { name: /save/i }));

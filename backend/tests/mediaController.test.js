@@ -17,7 +17,13 @@ const {
 jest.mock("../models/lessonModel");
 jest.mock("../utils/minioUpload");
 
-const mockReq = (body = {}, files = {}, params = {}, query = {}, headers = {}) => ({
+const mockReq = (
+  body = {},
+  files = {},
+  params = {},
+  query = {},
+  headers = {}
+) => ({
   body,
   files,
   params,
@@ -55,14 +61,19 @@ describe("Media Controller Tests", () => {
 
       expect(uploadFileToMinio).toHaveBeenCalledWith(mockFile);
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith({ message: "Uploaded", file: mockMeta });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Uploaded",
+        file: mockMeta,
+      });
     });
 
     it("should return 400 if no file uploaded", async () => {
       req = mockReq({}, {});
       await uploadSingle(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ message: "No file uploaded. Use form field 'file'." });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "No file uploaded. Use form field 'file'.",
+      });
     });
 
     it("should return 500 if upload fails", async () => {
@@ -91,7 +102,9 @@ describe("Media Controller Tests", () => {
       req = mockReq({}, {}, { lessonId: "lesson1" });
       await convertLessonPptToDrafts(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ message: "Lesson media is not PPT/PPTX" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Lesson media is not PPT/PPTX",
+      });
     });
 
     it("should return 500 on internal error", async () => {
@@ -99,7 +112,10 @@ describe("Media Controller Tests", () => {
       req = mockReq({}, {}, { lessonId: "lesson1" });
       await convertLessonPptToDrafts(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Server error", error: "DB error" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Server error",
+        error: "DB error",
+      });
     });
   });
 
@@ -134,18 +150,25 @@ describe("Media Controller Tests", () => {
       req = mockReq({}, {}, {});
       await streamImage(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ message: "fileName is required" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "fileName is required",
+      });
     });
 
     it("should stream image successfully", async () => {
       const mockStream = { on: jest.fn(), pipe: jest.fn() };
-      minioClient.statObject.mockResolvedValue({ metaData: { "content-type": "image/png" } });
+      minioClient.statObject.mockResolvedValue({
+        metaData: { "content-type": "image/png" },
+      });
       minioClient.getObject.mockResolvedValue(mockStream);
       req = mockReq({}, {}, { fileName: "img.png" });
 
       await streamImage(req, res);
 
-      expect(minioClient.statObject).toHaveBeenCalledWith(bucketName, "img.png");
+      expect(minioClient.statObject).toHaveBeenCalledWith(
+        bucketName,
+        "img.png"
+      );
       expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "image/png");
       expect(mockStream.pipe).toHaveBeenCalledWith(res);
     });

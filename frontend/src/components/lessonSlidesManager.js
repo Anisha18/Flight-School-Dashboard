@@ -27,11 +27,21 @@ export default function LessonSlidesManager({
   // ---- Helpers for DnD payload (broad browser support) ----
   const setDragPayload = (dt, index) => {
     const v = String(index);
-    try { dt.setData("application/x-lsm-index", v); } catch {}
-    try { dt.setData("text/plain", v); } catch {}
-    try { dt.setData("text", v); } catch {}
-    try { dt.dropEffect = "move"; } catch {}
-    try { dt.effectAllowed = "move"; } catch {}
+    try {
+      dt.setData("application/x-lsm-index", v);
+    } catch {}
+    try {
+      dt.setData("text/plain", v);
+    } catch {}
+    try {
+      dt.setData("text", v);
+    } catch {}
+    try {
+      dt.dropEffect = "move";
+    } catch {}
+    try {
+      dt.effectAllowed = "move";
+    } catch {}
   };
 
   const getDragPayload = (dt) => {
@@ -53,8 +63,9 @@ export default function LessonSlidesManager({
 
     const els =
       (document.elementsFromPoint &&
-        document.elementsFromPoint(clientX, clientY)) ||
-      [document.elementFromPoint(clientX, clientY)] ||
+        document.elementsFromPoint(clientX, clientY)) || [
+        document.elementFromPoint(clientX, clientY),
+      ] ||
       [];
 
     for (const el of els) {
@@ -72,7 +83,9 @@ export default function LessonSlidesManager({
   // --- Container-level DnD (single source of truth) ---
   const handleListDragOver = (e) => {
     e.preventDefault(); // required to allow drop
-    try { e.dataTransfer.dropEffect = "move"; } catch {}
+    try {
+      e.dataTransfer.dropEffect = "move";
+    } catch {}
     const idx = getRowIndexFromPoint(e.clientX, e.clientY);
     dragOverRef.current = idx;
   };
@@ -226,7 +239,10 @@ function ProgressPanel({ conversionStatus, onRetryConversionCheck }) {
               type="button"
               className="btn"
               // Don’t pass the event up — just call the handler
-              onClick={() => typeof onRetryConversionCheck === "function" && onRetryConversionCheck()}
+              onClick={() =>
+                typeof onRetryConversionCheck === "function" &&
+                onRetryConversionCheck()
+              }
               onMouseDown={(e) => e.stopPropagation()}
             >
               Retry now

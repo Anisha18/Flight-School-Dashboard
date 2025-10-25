@@ -158,10 +158,7 @@ export default function PreviewCourse() {
       if (kind === "mp4") {
         return (
           <div className="lesson-content-display-pc">
-            <video
-              controls
-              style={{ borderRadius: "8px", marginTop: "10px" }}
-            >
+            <video controls style={{ borderRadius: "8px", marginTop: "10px" }}>
               <source src={streamUrl} type="video/mp4" />
               Your browser does not support the video tag.
             </video>

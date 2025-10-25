@@ -25,7 +25,10 @@ const {
 /** Read an uploaded file into a Buffer + size (supports express-fileupload & multer) */
 async function fileToBuffer(uploaded) {
   if (uploaded?.data && Buffer.isBuffer(uploaded.data)) {
-    return { buffer: uploaded.data, size: uploaded.size ?? uploaded.data.length };
+    return {
+      buffer: uploaded.data,
+      size: uploaded.size ?? uploaded.data.length,
+    };
   }
   if (uploaded?.tempFilePath && fs.existsSync(uploaded.tempFilePath)) {
     const buf = await fsp.readFile(uploaded.tempFilePath);
@@ -50,7 +53,9 @@ async function fileToBuffer(uploaded) {
 async function uploadSingle(req, res) {
   try {
     if (!req.files || !reqfilesPresent(req.files)) {
-      return res.status(400).json({ message: "No file uploaded. Use form field 'file'." });
+      return res
+        .status(400)
+        .json({ message: "No file uploaded. Use form field 'file'." });
     }
     const file = req.files.file;
     const meta = await uploadFileToMinio(file); // { fileName, fileUrl, mime, size, title, uploadedAt }
@@ -72,7 +77,9 @@ function reqfilesPresent(files) {
 async function uploadSlideDraft(req, res) {
   try {
     if (!req.files || !req.files.file) {
-      return res.status(400).json({ message: "No file uploaded. Use form field 'file'." });
+      return res
+        .status(400)
+        .json({ message: "No file uploaded. Use form field 'file'." });
     }
     const file = req.files.file;
 
@@ -82,17 +89,22 @@ async function uploadSlideDraft(req, res) {
     }
 
     const draftGroupId =
-      (req.body.draftGroupId && String(req.body.draftGroupId)) || crypto.randomUUID();
+      (req.body.draftGroupId && String(req.body.draftGroupId)) ||
+      crypto.randomUUID();
 
     const rawIndex = Number(req.body.index);
     const idx = Number.isFinite(rawIndex) ? rawIndex : Date.now();
 
-    const objectKey = `slides/drafts/${draftGroupId}/slide-${String(idx).padStart(3, "0")}.png`;
+    const objectKey = `slides/drafts/${draftGroupId}/slide-${String(
+      idx
+    ).padStart(3, "0")}.png`;
 
     const MAX_SLIDE_BYTES = 10 * 1024 * 1024;
     const { buffer, size } = await fileToBuffer(file);
     if (size > MAX_SLIDE_BYTES) {
-      return res.status(413).json({ message: "Slide image too large (10MB max)" });
+      return res
+        .status(413)
+        .json({ message: "Slide image too large (10MB max)" });
     }
 
     await minioClient.putObject(bucketName, objectKey, buffer, size, {
@@ -142,7 +154,10 @@ async function convertLessonPptToDrafts(req, res) {
 
     // 1) temp workspace
     const tmpDir = await ensureTmpDir("pptconv-");
-    const srcPath = path.join(tmpDir, path.basename(objectKey).replace(/\//g, "_"));
+    const srcPath = path.join(
+      tmpDir,
+      path.basename(objectKey).replace(/\//g, "_")
+    );
     const outDir = path.join(tmpDir, "out");
     await fsp.mkdir(outDir, { recursive: true });
 
@@ -158,7 +173,9 @@ async function convertLessonPptToDrafts(req, res) {
 
     // 3) convert via LibreOffice → PNGs
     const pngPaths = await sofficeConvertToPngs(srcPath, outDir);
-    console.log(`[convertSlides] lesson ${lessonId}: generated ${pngPaths.length} PNG(s)`);
+    console.log(
+      `[convertSlides] lesson ${lessonId}: generated ${pngPaths.length} PNG(s)`
+    );
 
     // 4) remove previous final pages (avoid orphans)
     if (Array.isArray(lesson.media?.pages)) {
@@ -240,7 +257,10 @@ async function finalizeSlides(req, res) {
     const draftSlides = objects
       .map((o) => {
         const m = /slide-(\d+)\.png$/i.exec(o.name || "");
-        return { name: o.name, idx: m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER };
+        return {
+          name: o.name,
+          idx: m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER,
+        };
       })
       .sort((a, b) => a.idx - b.idx);
 
@@ -259,7 +279,11 @@ async function finalizeSlides(req, res) {
     for (let i = 0; i < draftSlides.length; i++) {
       const srcKey = draftSlides[i].name;
       const destKey = `${finalPrefix}slide-${String(i).padStart(3, "0")}.png`;
-      await minioClient.copyObject(bucketName, destKey, `/${bucketName}/${srcKey}`);
+      await minioClient.copyObject(
+        bucketName,
+        destKey,
+        `/${bucketName}/${srcKey}`
+      );
       pages.push({
         index: i,
         title: `Slide ${i + 1}`,
@@ -299,7 +323,8 @@ async function finalizeSlides(req, res) {
 async function deleteObject(req, res) {
   try {
     const objectKey = req.params.objectKey || req.query.objectKey;
-    if (!objectKey) return res.status(400).json({ message: "objectKey required" });
+    if (!objectKey)
+      return res.status(400).json({ message: "objectKey required" });
     await deleteFileFromMinio(objectKey);
     return res.status(200).json({ message: "Deleted" });
   } catch (err) {
@@ -315,22 +340,27 @@ async function deleteObject(req, res) {
 async function streamLessonMedia(req, res) {
   try {
     // --- CORS FIX ---
-    // Allow access from any origin. This is necessary when the frontend is on a different 
+    // Allow access from any origin. This is necessary when the frontend is on a different
     // port or domain than the backend (e.g., http://localhost:3000 fetching from http://localhost:3001).
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, HEAD");
-    res.setHeader("Access-Control-Allow-Headers", "Range, Content-Type, Authorization");
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Range, Content-Type, Authorization"
+    );
     // --- END CORS FIX ---
 
     const { lessonId } = req.params;
     // NOTE: Lesson is assumed to be imported from "../models/lessonModel"
-    const lesson = await Lesson.findById(lessonId).lean(); 
+    const lesson = await Lesson.findById(lessonId).lean();
     if (!lesson) return res.status(404).json({ message: "Lesson not found" });
 
     const objectKey = lesson?.media?.objectKey;
     const mime = lesson?.media?.mime || "application/octet-stream";
     if (!objectKey) {
-      return res.status(404).json({ message: "Media not found for this lesson" });
+      return res
+        .status(404)
+        .json({ message: "Media not found for this lesson" });
     }
 
     // NOTE: minioClient and bucketName are assumed to be available in the controller's scope
@@ -357,7 +387,12 @@ async function streamLessonMedia(req, res) {
       res.setHeader("Accept-Ranges", "bytes");
       res.setHeader("Content-Length", String(length));
       res.setHeader("Content-Range", `bytes ${start}-${end}/${totalSize}`);
-      const stream = await minioClient.getPartialObject(bucketName, objectKey, start, length);
+      const stream = await minioClient.getPartialObject(
+        bucketName,
+        objectKey,
+        start,
+        length
+      );
       stream.on("error", (err) => {
         console.error("MinIO partial stream error:", err);
         if (!res.headersSent) res.status(500).end("Stream error");
@@ -371,11 +406,15 @@ async function streamLessonMedia(req, res) {
       res.setHeader("Content-Disposition", 'inline; filename="lesson.pdf"');
     } else if (
       mime === "application/vnd.ms-powerpoint" ||
-      mime === "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      mime ===
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     ) {
       // PPT/PPTX specific headers
       res.setHeader("Content-Type", mime);
-      res.setHeader("Content-Disposition", 'attachment; filename="lesson.pptx"');
+      res.setHeader(
+        "Content-Disposition",
+        'attachment; filename="lesson.pptx"'
+      );
     } else {
       res.setHeader("Content-Type", mime);
     }
@@ -397,9 +436,10 @@ async function streamLessonMedia(req, res) {
       // If headers haven't been sent, the error happened during lookup (statObject)
       // or initial file opening (getObject). Returning JSON here breaks media viewers.
       // We check for a common MinIO "Not Found" error to return 404, otherwise 500.
-      const isNotFoundError = e.message?.toLowerCase().includes('not found') || 
-                              (e.code && e.code === 'NoSuchKey');
-      
+      const isNotFoundError =
+        e.message?.toLowerCase().includes("not found") ||
+        (e.code && e.code === "NoSuchKey");
+
       if (isNotFoundError) {
         // Return a simple 404 plain text response
         return res.status(404).end("Media file not found in storage.");
@@ -416,7 +456,8 @@ async function streamLessonMedia(req, res) {
 async function streamImage(req, res) {
   try {
     const { fileName } = req.params;
-    if (!fileName) return res.status(400).json({ message: "fileName is required" });
+    if (!fileName)
+      return res.status(400).json({ message: "fileName is required" });
 
     // Try to get file info first to determine mime type
     const stat = await minioClient.statObject(bucketName, fileName);
@@ -436,7 +477,6 @@ async function streamImage(req, res) {
   }
 }
 
-
 /**
  * GET /api/media/lesson/:lessonId/slide/:index
  * Streams a single slide PNG — ppt/pptx only.
@@ -455,7 +495,11 @@ async function streamLessonSlide(req, res) {
 
     const kind = String(lesson.media?.kind || "").toLowerCase();
     if (!["ppt", "pptx", "pdf"].includes(kind)) {
-      return res.status(400).json({ message: "Slides are only available for PDF or PPT/PPTX lessons" });
+      return res
+        .status(400)
+        .json({
+          message: "Slides are only available for PDF or PPT/PPTX lessons",
+        });
     }
 
     const pages = Array.isArray(lesson.media?.pages) ? lesson.media.pages : [];
@@ -483,7 +527,6 @@ async function streamLessonSlide(req, res) {
     }
   }
 }
-
 
 /**
  * GET /api/media/object/:key/stream
@@ -515,12 +558,12 @@ async function streamByObjectKey(req, res) {
 
 module.exports = {
   uploadSingle,
-  uploadSlideDraft,           // optional
-  convertLessonPptToDrafts,   // ppt/pptx -> pages
-  finalizeSlides,             // optional: draft -> final
+  uploadSlideDraft, // optional
+  convertLessonPptToDrafts, // ppt/pptx -> pages
+  finalizeSlides, // optional: draft -> final
   deleteObject,
   streamLessonMedia,
   streamImage,
   streamLessonSlide,
-  streamByObjectKey,          // NEW
+  streamByObjectKey, // NEW
 };

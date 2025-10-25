@@ -16,7 +16,7 @@ router.delete("/:id", courseController.deleteCourse);
 router.put("/:id/status", courseController.updateCourseStatus);
 
 // Modules
-router.post("/:id/modules", courseController.addModule);   // add module to course
+router.post("/:id/modules", courseController.addModule); // add module to course
 router.delete("/modules/:id", courseController.deleteModule); // delete module
 router.put("/module/:id", courseController.updateModuleTitle); // update module title
 
@@ -27,9 +27,9 @@ router.put("/lessons/:id", courseController.updateLessonTitle); // update lesson
 router.put("/lessons/:id/content", courseController.updateLessonContent); // update lesson content
 
 // Per-slide pages (NO extra /api or /course prefix here)
-router.get("/lessons/:lessonId/pages", courseController.getLessonPages);   // GET /api/course/lessons/:lessonId/pages
-router.put("/lessons/:lessonId/pages", courseController.updateLessonPages);// PUT /api/course/lessons/:lessonId/pages
+router.get("/lessons/:lessonId/pages", courseController.getLessonPages); // GET /api/course/lessons/:lessonId/pages
+router.put("/lessons/:lessonId/pages", courseController.updateLessonPages); // PUT /api/course/lessons/:lessonId/pages
 
-router.put("/lessons/:id/media", courseController.replaceLessonMedia);    
+router.put("/lessons/:id/media", courseController.replaceLessonMedia);
 
 module.exports = router;

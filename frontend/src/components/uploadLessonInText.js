@@ -137,7 +137,9 @@ export default function UploadLessonInText({
                 <div className="upload-options">
                   {/* Upload Image */}
                   <button
-                    className={`upload-option-btn ${disabled ? "disabled" : ""}`}
+                    className={`upload-option-btn ${
+                      disabled ? "disabled" : ""
+                    }`}
                     onClick={
                       !disabled
                         ? () => fileInputRef.current?.click()
@@ -161,7 +163,9 @@ export default function UploadLessonInText({
 
                   {/* Add Context */}
                   <button
-                    className={`upload-option-btn ${disabled ? "disabled" : ""}`}
+                    className={`upload-option-btn ${
+                      disabled ? "disabled" : ""
+                    }`}
                     onClick={!disabled ? onAddContext : undefined}
                     disabled={disabled}
                   >

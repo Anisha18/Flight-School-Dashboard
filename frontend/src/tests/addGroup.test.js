@@ -32,10 +32,7 @@ jest.mock("axios");
 
 /** Types into the Title input (group name). */
 const typeTitle = (value) =>
-  userEvent.type(
-    screen.getByPlaceholderText(/Eg\. Instructor Rating/i),
-    value
-  );
+  userEvent.type(screen.getByPlaceholderText(/Eg\. Instructor Rating/i), value);
 
 /**
  * Renders AddGroup with stable defaults and sets axios GET mocks using path suffix matching.
@@ -137,8 +134,8 @@ describe("AddGroup modal", () => {
     const cellsByRow = rows.map((r) => within(r).getAllByRole("cell"));
 
     const names = cellsByRow.map((cells) => cells[0].textContent);
-    const counts = cellsByRow.map((cells) =>
-      within(cells[1]).getByText(/\d+/).textContent
+    const counts = cellsByRow.map(
+      (cells) => within(cells[1]).getByText(/\d+/).textContent
     );
 
     expect(counts).toEqual(["2", "2", "1"]);
@@ -237,7 +234,9 @@ describe("AddGroup modal", () => {
     unmount();
     const fresh = renderAddGroup({ onClose });
     await screen.findByText(/New Group/i);
-    await userEvent.click(screen.getByRole("button", { name: /Close dialog/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Close dialog/i })
+    );
     expect(onClose).toHaveBeenCalledTimes(2);
     fresh.unmount();
   });
@@ -266,7 +265,9 @@ describe("AddGroup modal", () => {
     });
 
     const row = within(table).getAllByRole("row")[1];
-    const openBtn = await within(row).findByRole("button", { name: /Open group/i });
+    const openBtn = await within(row).findByRole("button", {
+      name: /Open group/i,
+    });
 
     await userEvent.click(openBtn);
 
@@ -284,8 +285,22 @@ describe("AddGroup modal", () => {
     await userEvent.click(screen.getByRole("button", { name: /create/i }));
     expect(await screen.findByText(/Name required/i)).toBeInTheDocument();
 
-    rerender(<AddGroup visible={false} onClose={jest.fn()} onSaved={jest.fn()} onJumpToGroup={jest.fn()} />);
-    rerender(<AddGroup visible={true}  onClose={jest.fn()} onSaved={jest.fn()} onJumpToGroup={jest.fn()} />);
+    rerender(
+      <AddGroup
+        visible={false}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+        onJumpToGroup={jest.fn()}
+      />
+    );
+    rerender(
+      <AddGroup
+        visible={true}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+        onJumpToGroup={jest.fn()}
+      />
+    );
 
     await screen.findByText(/New Group/i);
     expect(screen.queryByText(/Name required/i)).not.toBeInTheDocument();
@@ -297,29 +312,54 @@ describe("AddGroup modal", () => {
       .mockRejectedValueOnce(new Error("groups failed"))
       .mockRejectedValueOnce(new Error("users failed"));
 
-    render(<AddGroup visible={true} onClose={jest.fn()} onSaved={jest.fn()} onJumpToGroup={jest.fn()} />);
+    render(
+      <AddGroup
+        visible={true}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+        onJumpToGroup={jest.fn()}
+      />
+    );
     expect(await screen.findByText(/No groups yet\./i)).toBeInTheDocument();
   });
 
   it("handles non-array responses for groups/users gracefully (uses [] fallbacks)", async () => {
     axios.get.mockImplementation((url) => {
-      if (url.endsWith("/api/groups")) return Promise.resolve({ data: { not: "an array" } });
-      if (url.endsWith("/api/users-with-groups")) return Promise.resolve({ data: null });
+      if (url.endsWith("/api/groups"))
+        return Promise.resolve({ data: { not: "an array" } });
+      if (url.endsWith("/api/users-with-groups"))
+        return Promise.resolve({ data: null });
       return Promise.resolve({ data: [] });
     });
 
-    render(<AddGroup visible={true} onClose={jest.fn()} onSaved={jest.fn()} onJumpToGroup={jest.fn()} />);
+    render(
+      <AddGroup
+        visible={true}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+        onJumpToGroup={jest.fn()}
+      />
+    );
     expect(await screen.findByText(/No groups yet\./i)).toBeInTheDocument();
   });
 
   it("uses group name as key when _id is missing", async () => {
     axios.get.mockImplementation((url) => {
-      if (url.endsWith("/api/groups")) return Promise.resolve({ data: [{ name: "Nameless Group" }] });
-      if (url.endsWith("/api/users-with-groups")) return Promise.resolve({ data: [] });
+      if (url.endsWith("/api/groups"))
+        return Promise.resolve({ data: [{ name: "Nameless Group" }] });
+      if (url.endsWith("/api/users-with-groups"))
+        return Promise.resolve({ data: [] });
       return Promise.resolve({ data: [] });
     });
 
-    render(<AddGroup visible={true} onClose={jest.fn()} onSaved={jest.fn()} onJumpToGroup={jest.fn()} />);
+    render(
+      <AddGroup
+        visible={true}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+        onJumpToGroup={jest.fn()}
+      />
+    );
     expect(await screen.findByText(/Nameless Group/i)).toBeInTheDocument();
   });
 
@@ -366,12 +406,18 @@ describe("AddGroup modal", () => {
     });
 
     const rows = within(table).getAllByRole("row").slice(1);
-    const names = rows.map((r) => within(r).getAllByRole("cell")[0].textContent);
-    const nums  = rows.map((r) => within(r).getAllByRole("cell")[1].textContent?.trim());
+    const names = rows.map(
+      (r) => within(r).getAllByRole("cell")[0].textContent
+    );
+    const nums = rows.map((r) =>
+      within(r).getAllByRole("cell")[1].textContent?.trim()
+    );
 
     expect(names[0]).toBe("WithMembers");
     expect(nums[0]).toMatch(/^1$/);
     expect(new Set(nums.slice(1))).toEqual(new Set(["0"]));
-    expect(new Set(names.slice(1))).toEqual(new Set(["ZeroMembersA", "ZeroMembersB"]));
+    expect(new Set(names.slice(1))).toEqual(
+      new Set(["ZeroMembersA", "ZeroMembersB"])
+    );
   });
 });

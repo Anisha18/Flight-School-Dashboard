@@ -595,8 +595,8 @@ describe("CourseInfoEdit component (.js)", () => {
     const deleteButton = await screen.findByText("Delete Course");
     await userEvent.click(deleteButton);
 
-    // Matches current UI
-    expect(screen.getByRole("heading", { name: /Delete Course\?/i })).toBeInTheDocument();
+    // Confirm deletion dialog should appear
+    expect(screen.getByText("Delete Course?")).toBeInTheDocument();
 
     const confirmDeleteButton = screen.getByText("Delete");
     await userEvent.click(confirmDeleteButton);

@@ -59,7 +59,7 @@ const mockLeanQuery = (resolvedValue = null) => ({
   select: jest.fn().mockReturnThis(),
   where: jest.fn().mockReturnThis(),
   lean: jest.fn().mockResolvedValue(resolvedValue),
-  exec: jest.fn().mockResolvedValue(resolvedValue)
+  exec: jest.fn().mockResolvedValue(resolvedValue),
 });
 
 const mockChainableLean = (resolvedValue) => ({
@@ -68,17 +68,26 @@ const mockChainableLean = (resolvedValue) => ({
 
 Course.updateOne = jest.fn().mockResolvedValue({ modifiedCount: 1 });
 Module.updateOne = jest.fn().mockResolvedValue({ modifiedCount: 1 });
-Course.findByIdAndUpdate = jest.fn().mockResolvedValue({ _id: 'mockedCourseId', title: 'Updated' });
-Module.findByIdAndUpdate = jest.fn().mockResolvedValue({ _id: 'mockedModuleId', title: 'Updated' });
+Course.findByIdAndUpdate = jest
+  .fn()
+  .mockResolvedValue({ _id: "mockedCourseId", title: "Updated" });
+Module.findByIdAndUpdate = jest
+  .fn()
+  .mockResolvedValue({ _id: "mockedModuleId", title: "Updated" });
 
 afterEach(() => jest.clearAllMocks());
 
 describe("replaceLessonMedia", () => {
-
   it("should replace media and trigger pptx conversion", async () => {
     const req = mockReq({
       params: { id: "lesson1" },
-      body: { file: { fileName: "slide.pptx", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", size: 1234 } },
+      body: {
+        file: {
+          fileName: "slide.pptx",
+          mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          size: 1234,
+        },
+      },
     });
     const res = mockRes();
 
@@ -93,16 +102,20 @@ describe("replaceLessonMedia", () => {
     });
 
     // Mock the course and module data
-    Module.findById.mockReturnValue(mockChainableQuery({ courseId: "course1" }));
+    Module.findById.mockReturnValue(
+      mockChainableQuery({ courseId: "course1" })
+    );
     Course.findById.mockReturnValue(mockChainableQuery({ _id: "course1" }));
 
     try {
       await courseController.replaceLessonMedia(req, res);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(saveMock).toHaveBeenCalled();
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        message: "Lesson media updated",
-      }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: "Lesson media updated",
+        })
+      );
     } catch (error) {
       console.error("Error in replaceLessonMedia:", error);
       expect(res.status).toHaveBeenCalledWith(500);
@@ -111,7 +124,10 @@ describe("replaceLessonMedia", () => {
 
   it("should return 404 if lesson not found", async () => {
     Lesson.findById.mockResolvedValue(null);
-    const req = mockReq({ params: { id: "nope" }, body: { file: { fileName: "a.mp4", mime: "video/mp4" } } });
+    const req = mockReq({
+      params: { id: "nope" },
+      body: { file: { fileName: "a.mp4", mime: "video/mp4" } },
+    });
     const res = mockRes();
 
     await courseController.replaceLessonMedia(req, res);
@@ -121,15 +137,16 @@ describe("replaceLessonMedia", () => {
 });
 
 describe("getLessonPages", () => {
-
   it("returns ppt pages directly", async () => {
     const req = mockReq({ params: { lessonId: "l1" } });
     const res = mockRes();
-    
-    Lesson.findById.mockReturnValue(mockChainableQuery({
+
+    Lesson.findById.mockReturnValue(
+      mockChainableQuery({
         _id: "l1",
         media: { kind: "pptx", pages: [{ title: "Slide 1" }] },
-    }));
+      })
+    );
 
     await courseController.getLessonPages(req, res);
     expect(res.json).toHaveBeenCalledWith({ pages: [{ title: "Slide 1" }] });
@@ -139,23 +156,27 @@ describe("getLessonPages", () => {
     const req = mockReq({ params: { lessonId: "lpdf" } });
     const res = mockRes();
 
-    Lesson.findById.mockReturnValue(mockChainableQuery({
+    Lesson.findById.mockReturnValue(
+      mockChainableQuery({
         _id: "lpdf",
         media: { kind: "pdf", objectKey: "lesson.pdf", pages: [] },
-    }));
-    
+      })
+    );
+
     minioClient.fGetObject.mockResolvedValue("dummy-object-key");
     minioClient.fPutObject.mockResolvedValue("dummy-upload");
 
     await courseController.getLessonPages(req, res);
     expect(minioClient.fGetObject).toHaveBeenCalled();
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ pages: expect.any(Array) }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ pages: expect.any(Array) })
+    );
   });
 
   it("returns 404 if lesson missing", async () => {
     const req = mockReq({ params: { lessonId: "bad" } });
     const res = mockRes();
-    
+
     Lesson.findById.mockReturnValue(mockChainableQuery(null));
 
     await courseController.getLessonPages(req, res);
@@ -166,9 +187,17 @@ describe("getLessonPages", () => {
 
 describe("listForLibraryLite", () => {
   it("maps aggregation correctly", async () => {
-    const req = mockReq(), res = mockRes();
-    Course.aggregate.mockResolvedValue([ 
-      { _id: "c1", title: "Course A", published: true, version: 1, updatedAt: new Date(), studentsEnrolled: 3 },
+    const req = mockReq(),
+      res = mockRes();
+    Course.aggregate.mockResolvedValue([
+      {
+        _id: "c1",
+        title: "Course A",
+        published: true,
+        version: 1,
+        updatedAt: new Date(),
+        studentsEnrolled: 3,
+      },
     ]);
 
     await courseController.listForLibraryLite(req, res);
@@ -188,7 +217,10 @@ describe("listForLibraryLite", () => {
     const res = mockRes();
     await courseController.listForLibraryLite(mockReq(), res);
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({ message: "Server error", error: "agg fail" });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Server error",
+      error: "agg fail",
+    });
   });
 });
 
@@ -213,7 +245,10 @@ describe("getAllCourses", () => {
     const res = mockRes();
     await courseController.getAllCourses(mockReq(), res);
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({ message: "Server error", error: "DB fail" });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Server error",
+      error: "DB fail",
+    });
   });
 });
 
@@ -221,7 +256,16 @@ describe("updateLessonPages", () => {
   it("updates PPT pages successfully", async () => {
     const req = mockReq({
       params: { lessonId: "l1" },
-      body: { pages: [{ index: 0, title: "Slide 1", visible: true, objectKey: "lessons/l1/slides/1.png" }] },
+      body: {
+        pages: [
+          {
+            index: 0,
+            title: "Slide 1",
+            visible: true,
+            objectKey: "lessons/l1/slides/1.png",
+          },
+        ],
+      },
     });
     const res = mockRes();
 
@@ -235,7 +279,9 @@ describe("updateLessonPages", () => {
     await courseController.updateLessonPages(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(saveMock).toHaveBeenCalled();
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ok: true }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ ok: true })
+    );
   });
 
   it("returns 400 if pages not array", async () => {
@@ -247,7 +293,10 @@ describe("updateLessonPages", () => {
 
   it("returns 404 if lesson missing", async () => {
     Lesson.findById.mockResolvedValue(null);
-    const req = mockReq({ params: { lessonId: "missing" }, body: { pages: [] } });
+    const req = mockReq({
+      params: { lessonId: "missing" },
+      body: { pages: [] },
+    });
     const res = mockRes();
     await courseController.updateLessonPages(req, res);
     expect(res.status).toHaveBeenCalledWith(404);
@@ -256,14 +305,20 @@ describe("updateLessonPages", () => {
 
 describe("updateCourseStatus", () => {
   it("updates status to Active", async () => {
-    Course.findByIdAndUpdate.mockResolvedValue({ _id: "c1", title: "T", published: true });
+    Course.findByIdAndUpdate.mockResolvedValue({
+      _id: "c1",
+      title: "T",
+      published: true,
+    });
     const req = mockReq({ params: { id: "c1" }, body: { status: "Active" } });
     const res = mockRes();
     await courseController.updateCourseStatus(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      message: "Course status updated successfully",
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Course status updated successfully",
+      })
+    );
   });
 
   it("returns 400 for invalid status", async () => {
@@ -284,7 +339,9 @@ describe("updateCourseStatus", () => {
 
 describe("getCoursesBasic", () => {
   it("returns id and title only", async () => {
-    Course.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([{ _id: "1", title: "C1" }]) });
+    Course.find.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([{ _id: "1", title: "C1" }]),
+    });
     const res = mockRes();
     await courseController.getCoursesBasic(mockReq(), res);
     expect(res.status).toHaveBeenCalledWith(200);
@@ -304,14 +361,20 @@ describe("updateLessonContent", () => {
   it("updates lesson content", async () => {
     mongoose.isValidObjectId = jest.fn().mockReturnValue(true);
     const saveMock = jest.fn();
-    Lesson.findById.mockResolvedValue({ _id: "l1", savedItems: [], save: saveMock });
+    Lesson.findById.mockResolvedValue({
+      _id: "l1",
+      savedItems: [],
+      save: saveMock,
+    });
     const req = mockReq({
       params: { id: "l1" },
       body: { savedItems: [{ type: "text", content: "hello", order: 0 }] },
     });
     const res = mockRes();
     await courseController.updateLessonContent(req, res);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: "Lesson content updated" }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Lesson content updated" })
+    );
   });
 });
 
@@ -327,33 +390,43 @@ describe("deleteLesson", () => {
   });
 
   it("should return 404 if parent module not found", async () => {
-    Lesson.findById.mockReturnValue(chainableMock({ _id: "lessonX", moduleId: "modX" }));
+    Lesson.findById.mockReturnValue(
+      chainableMock({ _id: "lessonX", moduleId: "modX" })
+    );
     Module.findById.mockReturnValue(chainableMock(null));
     const req = mockReq({ params: { id: "lessonX" } });
     const res = mockRes();
 
     await courseController.deleteLesson(req, res);
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(res.json).toHaveBeenCalledWith({ message: "Parent module not found" });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Parent module not found",
+    });
   });
 
   it("should handle savedItem image cleanup failures gracefully", async () => {
     const req = mockReq({ params: { id: "lessonImgFail" } });
     const res = mockRes();
 
-    Lesson.findById.mockReturnValue(chainableMock({
-      _id: "lessonImgFail",
-      moduleId: "mod1",
-      media: { objectKey: "media.mp4" },
-      savedItems: [{ type: "image", imageUrl: "https://bucket/lessons/img1.png" }],
-    }));
+    Lesson.findById.mockReturnValue(
+      chainableMock({
+        _id: "lessonImgFail",
+        moduleId: "mod1",
+        media: { objectKey: "media.mp4" },
+        savedItems: [
+          { type: "image", imageUrl: "https://bucket/lessons/img1.png" },
+        ],
+      })
+    );
 
     Module.findById.mockReturnValue(chainableMock({ courseId: "course1" }));
     Module.find.mockReturnValue(chainableMock([]));
     Module.updateOne.mockResolvedValue({ modifiedCount: 1 });
     Lesson.findByIdAndDelete.mockResolvedValue({});
     Lesson.find.mockReturnValue(chainableMock([]));
-    Course.findById.mockReturnValue(chainableMock({ _id: "course1", modules: [] }));
+    Course.findById.mockReturnValue(
+      chainableMock({ _id: "course1", modules: [] })
+    );
 
     // MinIO failure
     deleteFileFromMinio.mockRejectedValue(new Error("MinIO fail"));
@@ -394,17 +467,25 @@ describe("deleteLesson", () => {
 
 describe("updateModuleTitle", () => {
   it("updates a module title successfully", async () => {
-    const req = mockReq({ params: { id: "mod1" }, body: { title: "New Title" } });
+    const req = mockReq({
+      params: { id: "mod1" },
+      body: { title: "New Title" },
+    });
     const res = mockRes();
 
     Module.findById.mockReturnValue({
-      lean: jest.fn().mockResolvedValue({ _id: "mod1", courseId: "course1" })
+      lean: jest.fn().mockResolvedValue({ _id: "mod1", courseId: "course1" }),
     });
     Module.findOne.mockReturnValue({
-      lean: jest.fn().mockResolvedValue(null)
+      lean: jest.fn().mockResolvedValue(null),
     });
-    Module.findByIdAndUpdate.mockResolvedValue({ _id: "mod1", title: "New Title" });
-    Course.findById.mockReturnValue(mockChainableQuery({ _id: "course1", title: "Course 1" }));
+    Module.findByIdAndUpdate.mockResolvedValue({
+      _id: "mod1",
+      title: "New Title",
+    });
+    Course.findById.mockReturnValue(
+      mockChainableQuery({ _id: "course1", title: "Course 1" })
+    );
     Module.find.mockReturnValue(mockChainableQuery([]));
     Lesson.find.mockReturnValue(mockChainableQuery([]));
 
@@ -429,7 +510,7 @@ describe("updateModuleTitle", () => {
     const req = mockReq({ params: { id: "modX" }, body: { title: "ABC" } });
     const res = mockRes();
     Module.findById.mockReturnValue({
-      lean: jest.fn().mockResolvedValue(null)
+      lean: jest.fn().mockResolvedValue(null),
     });
 
     await courseController.updateModuleTitle(req, res);
@@ -438,28 +519,36 @@ describe("updateModuleTitle", () => {
   });
 
   it("returns 400 if duplicate title exists", async () => {
-    const req = mockReq({ params: { id: "mod1" }, body: { title: "Dup Title" } });
+    const req = mockReq({
+      params: { id: "mod1" },
+      body: { title: "Dup Title" },
+    });
     const res = mockRes();
 
     Module.findById.mockReturnValue({
-      lean: jest.fn().mockResolvedValue({ _id: "mod1", courseId: "course1" })
+      lean: jest.fn().mockResolvedValue({ _id: "mod1", courseId: "course1" }),
     });
     Module.findOne.mockReturnValue({
-      lean: jest.fn().mockResolvedValue({ _id: "mod2", title: "Dup Title" })
+      lean: jest.fn().mockResolvedValue({ _id: "mod2", title: "Dup Title" }),
     });
 
     await courseController.updateModuleTitle(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining("already exists") })
+      expect.objectContaining({
+        message: expect.stringContaining("already exists"),
+      })
     );
   });
 });
 
 describe("addModule", () => {
   it("adds a module successfully without file", async () => {
-    const req = mockReq({ params: { id: "course1" }, body: { title: "Module A" } });
+    const req = mockReq({
+      params: { id: "course1" },
+      body: { title: "Module A" },
+    });
     const res = mockRes();
 
     Course.findById.mockReturnValue(mockLeanQuery({ _id: "course1" }));
@@ -474,7 +563,9 @@ describe("addModule", () => {
     await courseController.addModule(req, res);
 
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: "Module added" }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Module added" })
+    );
   });
 
   it("returns 400 if title is missing", async () => {
@@ -486,7 +577,10 @@ describe("addModule", () => {
   });
 
   it("returns 404 if course not found", async () => {
-    const req = mockReq({ params: { id: "courseX" }, body: { title: "New Module" } });
+    const req = mockReq({
+      params: { id: "courseX" },
+      body: { title: "New Module" },
+    });
     const res = mockRes();
     Course.findById.mockReturnValue(mockLeanQuery(null));
 
@@ -499,30 +593,44 @@ describe("addModule", () => {
     const res = mockRes();
 
     Course.findById.mockReturnValue(mockLeanQuery({ _id: "course1" }));
-    Module.findOne.mockReturnValue(mockLeanQuery({ _id: "mod2", title: "Dup" }));
+    Module.findOne.mockReturnValue(
+      mockLeanQuery({ _id: "mod2", title: "Dup" })
+    );
 
     await courseController.addModule(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining("already exists") })
+      expect.objectContaining({
+        message: expect.stringContaining("already exists"),
+      })
     );
   });
 });
 
 describe("updateCourse", () => {
   it("updates course successfully", async () => {
-    const req = mockReq({ params: { id: "course1" }, body: { title: "Updated Course" } });
+    const req = mockReq({
+      params: { id: "course1" },
+      body: { title: "Updated Course" },
+    });
     const res = mockRes();
 
     Course.findOne.mockReturnValue(mockChainableLean(null));
-    Course.findByIdAndUpdate.mockResolvedValue({ _id: "course1", title: "Updated Course" });
-    Course.findById.mockReturnValue(mockChainableQuery({ _id: "course1", title: "Updated Course" }));
+    Course.findByIdAndUpdate.mockResolvedValue({
+      _id: "course1",
+      title: "Updated Course",
+    });
+    Course.findById.mockReturnValue(
+      mockChainableQuery({ _id: "course1", title: "Updated Course" })
+    );
     Module.find.mockReturnValue(mockChainableQuery([]));
     Lesson.find.mockReturnValue(mockChainableQuery([]));
 
     await courseController.updateCourse(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: "Course updated" }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Course updated" })
+    );
   });
 
   it("returns 400 if title is empty", async () => {
@@ -534,20 +642,28 @@ describe("updateCourse", () => {
   });
 
   it("returns 400 if duplicate title exists", async () => {
-    const req = mockReq({ params: { id: "course1" }, body: { title: "Dup Course" } });
+    const req = mockReq({
+      params: { id: "course1" },
+      body: { title: "Dup Course" },
+    });
     const res = mockRes();
 
-    Course.findOne.mockReturnValue(mockChainableLean({ _id: "course2", title: "Dup Course" }));
+    Course.findOne.mockReturnValue(
+      mockChainableLean({ _id: "course2", title: "Dup Course" })
+    );
     await courseController.updateCourse(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
   });
 
   it("returns 404 if course not found", async () => {
-    const req = mockReq({ params: { id: "course1" }, body: { title: "Valid Title" } });
+    const req = mockReq({
+      params: { id: "course1" },
+      body: { title: "Valid Title" },
+    });
     const res = mockRes();
 
     Course.findOne.mockReturnValue({
-      lean: jest.fn().mockResolvedValue(null)
+      lean: jest.fn().mockResolvedValue(null),
     });
     Course.findByIdAndUpdate.mockResolvedValue(null);
 
@@ -561,13 +677,17 @@ describe("getCourseById", () => {
     const req = mockReq({ params: { id: "course1" } });
     const res = mockRes();
 
-    Course.findById.mockReturnValue(mockChainableQuery({ _id: "course1", title: "Course 1", modules: [] }));
+    Course.findById.mockReturnValue(
+      mockChainableQuery({ _id: "course1", title: "Course 1", modules: [] })
+    );
     Module.find.mockReturnValue(mockChainableQuery([]));
     Lesson.find.mockReturnValue(mockChainableQuery([]));
 
     await courseController.getCourseById(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ _id: "course1" }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: "course1" })
+    );
   });
 
   it("returns 404 if course not found", async () => {
@@ -583,7 +703,9 @@ describe("getCourseById", () => {
     const req = mockReq({ params: { id: "boom" } });
     const res = mockRes();
 
-    Course.findById.mockImplementation(() => { throw new Error("DB crash"); });
+    Course.findById.mockImplementation(() => {
+      throw new Error("DB crash");
+    });
     await courseController.getCourseById(req, res);
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith(

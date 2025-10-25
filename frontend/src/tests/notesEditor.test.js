@@ -38,7 +38,7 @@ describe("NotesEditor", () => {
     render(<NotesEditor />);
     const editButton = screen.getByRole("button");
     await userEvent.click(editButton);
-    
+
     expect(screen.getByText("Save")).toBeInTheDocument();
     expect(screen.getByText("Cancel")).toBeInTheDocument();
   });
@@ -47,13 +47,13 @@ describe("NotesEditor", () => {
     render(<NotesEditor onSave={mockOnSave} />);
     const editButton = screen.getByRole("button");
     await userEvent.click(editButton);
-    
+
     const textarea = screen.getByRole("textbox");
     await userEvent.type(textarea, "New note content");
-    
+
     const saveButton = screen.getByText("Save");
     await userEvent.click(saveButton);
-    
+
     expect(mockOnSave).toHaveBeenCalledWith("New note content");
   });
 
@@ -61,14 +61,14 @@ describe("NotesEditor", () => {
     render(<NotesEditor initialNotes="Original content" />);
     const editButton = screen.getByRole("button");
     await userEvent.click(editButton);
-    
+
     const textarea = screen.getByRole("textbox");
     await userEvent.clear(textarea);
     await userEvent.type(textarea, "Changed content");
-    
+
     const cancelButton = screen.getByText("Cancel");
     await userEvent.click(cancelButton);
-    
+
     expect(screen.getByText("Original content")).toBeInTheDocument();
   });
 
@@ -76,11 +76,11 @@ describe("NotesEditor", () => {
     render(<NotesEditor initialNotes="Original content" />);
     const editButton = screen.getByRole("button");
     await userEvent.click(editButton);
-    
+
     const textarea = screen.getByRole("textbox");
     await userEvent.type(textarea, "Changed content");
     await userEvent.keyboard("{Escape}");
-    
+
     expect(screen.getByText("Original content")).toBeInTheDocument();
   });
 
@@ -88,11 +88,11 @@ describe("NotesEditor", () => {
     render(<NotesEditor onSave={mockOnSave} />);
     const editButton = screen.getByRole("button");
     await userEvent.click(editButton);
-    
+
     const textarea = screen.getByRole("textbox");
     await userEvent.type(textarea, "New content");
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    
+
     expect(mockOnSave).toHaveBeenCalledWith("New content");
   });
 });

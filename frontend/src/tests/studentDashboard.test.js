@@ -5,7 +5,7 @@ import axios from "axios";
 import StudentDashboard from "../pages/studentDashboard";
 
 // Ensure React is available globally
-if (typeof global.React === 'undefined') {
+if (typeof global.React === "undefined") {
   global.React = React;
 }
 
@@ -19,7 +19,11 @@ jest.mock("../components/studentListTable", () => {
 });
 
 jest.mock("../components/studentToolBar", () => {
-  return function MockStudentToolBar({ onAddStudent, onAllocateStudent, totalStudents }) {
+  return function MockStudentToolBar({
+    onAddStudent,
+    onAllocateStudent,
+    totalStudents,
+  }) {
     return (
       <div data-testid="student-toolbar">
         <span>Total: {totalStudents}</span>
@@ -59,8 +63,18 @@ describe("StudentDashboard", () => {
 
   it("loads and displays students", async () => {
     const mockStudents = [
-      { _id: "1", firstName: "John", lastName: "Doe", mostRecentEnrollment: "PPL" },
-      { _id: "2", firstName: "Jane", lastName: "Smith", mostRecentEnrollment: "CPL" }
+      {
+        _id: "1",
+        firstName: "John",
+        lastName: "Doe",
+        mostRecentEnrollment: "PPL",
+      },
+      {
+        _id: "2",
+        firstName: "Jane",
+        lastName: "Smith",
+        mostRecentEnrollment: "CPL",
+      },
     ];
 
     axios.get.mockResolvedValue({ data: { students: mockStudents } });
@@ -154,7 +168,12 @@ describe("StudentDashboard", () => {
   it("refreshes student list after adding student", async () => {
     const initialStudents = [];
     const updatedStudents = [
-      { _id: "1", firstName: "New", lastName: "Student", mostRecentEnrollment: "PPL" }
+      {
+        _id: "1",
+        firstName: "New",
+        lastName: "Student",
+        mostRecentEnrollment: "PPL",
+      },
     ];
 
     axios.get

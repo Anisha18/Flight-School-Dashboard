@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import "../css/studentGroupListTable.css";
-import SuccessMessage from "../components/successMessage.js"; 
+import SuccessMessage from "../components/successMessage.js";
 import axios from "axios";
 const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -12,7 +12,7 @@ export default function StudentGroupListTable({
   selectedGroupName = null,
   selectedGroupId = null,
   onStudentRemoved = null,
-  onAddNewStudents = null,   // ⬅️ NEW
+  onAddNewStudents = null,
 }) {
   const tableRef = useRef(null);
   const [columnCount, setColumnCount] = useState(1);
@@ -70,7 +70,10 @@ export default function StudentGroupListTable({
       }
 
       setStudentList((prev) => prev.filter((s) => s.id !== student.id));
-      setSuccessMsg({ show: true, text: `${student.name} removed successfully!` });
+      setSuccessMsg({
+        show: true,
+        text: `${student.name} removed successfully!`,
+      });
       setTimeout(() => setMsg({ text: "", type: "" }), 3000);
     } catch (err) {
       console.error(err);
@@ -86,7 +89,7 @@ export default function StudentGroupListTable({
 
   const visibleStudents = studentList.slice(0, visibleCount);
   const hasMore = visibleCount < studentList.length;
-  const hasGroup = Boolean(selectedGroupId); // ⬅️ convenience
+  const hasGroup = Boolean(selectedGroupId); // convenience
 
   return (
     <div className="mt-4 bg-white p-6 shadow text-black">
@@ -97,9 +100,7 @@ export default function StudentGroupListTable({
       />
 
       {msg.text && msg.type === "error" && (
-        <div className="alert alert-error">
-          {msg.text}
-        </div>
+        <div className="alert alert-error">{msg.text}</div>
       )}
 
       {loading ? (
@@ -113,9 +114,15 @@ export default function StudentGroupListTable({
               {selectedGroupName} Group List
             </h4>
           )}
-          <div className="rounded-xl ring-[3px] student-table-container-sgp" style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}>
+          <div
+            className="rounded-xl ring-[3px] student-table-container-sgp"
+            style={{ border: "1.5px solid #1271ff", borderRadius: "20px" }}
+          >
             <div className="student-table-scroll-sgp rounded-[inherit] p-4 md:p-6">
-              <table ref={tableRef} className="student-table-sgp w-full text-left">
+              <table
+                ref={tableRef}
+                className="student-table-sgp w-full text-left"
+              >
                 <thead>
                   <tr>
                     <th
@@ -130,8 +137,11 @@ export default function StudentGroupListTable({
                           className="add-new-students-btn-sgp"
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (hasGroup && typeof onAddNewStudents === "function") {
-                              onAddNewStudents();      // ⬅️ OPEN MODAL
+                            if (
+                              hasGroup &&
+                              typeof onAddNewStudents === "function"
+                            ) {
+                              onAddNewStudents(); // OPEN MODAL
                             }
                           }}
                           title={
@@ -139,7 +149,7 @@ export default function StudentGroupListTable({
                               ? `Add students to “${selectedGroupName}”`
                               : "Select a group first"
                           }
-                          disabled={!hasGroup}         // ⬅️ prevent clicks if no group
+                          disabled={!hasGroup} // prevent clicks if no group
                         >
                           Add New Students
                         </button>
@@ -159,7 +169,9 @@ export default function StudentGroupListTable({
                               .join("")
                               .toUpperCase()}
                           </div>
-                          <span className="student-name-sgp">{student.name}</span>
+                          <span className="student-name-sgp">
+                            {student.name}
+                          </span>
                         </div>
                       </td>
                       {showActionColumn && (
@@ -180,7 +192,10 @@ export default function StudentGroupListTable({
 
                   {studentList.length === 0 && (
                     <tr>
-                      <td colSpan={columnCount} className="py-8 text-center text-gray-500">
+                      <td
+                        colSpan={columnCount}
+                        className="py-8 text-center text-gray-500"
+                      >
                         No students found.
                       </td>
                     </tr>
@@ -190,7 +205,11 @@ export default function StudentGroupListTable({
                     <tr>
                       <td colSpan={2} className="py-4">
                         <div className="button-container-sgp">
-                          <button type="button" onClick={handleViewMore} aria-label="View more students">
+                          <button
+                            type="button"
+                            onClick={handleViewMore}
+                            aria-label="View more students"
+                          >
                             View More Students
                           </button>
                         </div>
@@ -205,48 +224,44 @@ export default function StudentGroupListTable({
       )}
 
       {confirmRemove.visible && (
-      <div
-        className="confirm-modal-backdrop"
-        onClick={cancelRemoveStudent}
-        tabIndex={-1}
-      >
         <div
-          className="confirm-modal"
-          onClick={(e) => e.stopPropagation()}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-remove-title"
+          className="confirm-modal-backdrop"
+          onClick={cancelRemoveStudent}
+          tabIndex={-1}
         >
-          <div className="confirm-head">
-            <div className="confirm-icon" aria-hidden>
-              <span className="material-symbols-outlined">warning</span>
+          <div
+            className="confirm-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-remove-title"
+          >
+            <div className="confirm-head">
+              <div className="confirm-icon" aria-hidden>
+                <span className="material-symbols-outlined">warning</span>
+              </div>
+              <h3 id="confirm-remove-title" className="confirm-title">
+                Confirm Removal?
+              </h3>
             </div>
-            <h3 id="confirm-remove-title" className="confirm-title">
-              Confirm Removal?
-            </h3>
-          </div>
 
-          <p className="confirm-body">
-            Are you sure you want to remove <strong>{confirmRemove.student?.name}</strong> from <strong>{selectedGroupName}</strong>?
-          </p>
+            <p className="confirm-body">
+              Are you sure you want to remove{" "}
+              <strong>{confirmRemove.student?.name}</strong> from{" "}
+              <strong>{selectedGroupName}</strong>?
+            </p>
 
-          <div className="confirm-actions">
-            <button
-              className="btn btn-outline"
-              onClick={cancelRemoveStudent}
-            >
-              No
-            </button>
-            <button
-              className="btn btn-danger"
-              onClick={confirmRemoveStudent}
-            >
-              Yes, remove
-            </button>
+            <div className="confirm-actions">
+              <button className="btn btn-outline" onClick={cancelRemoveStudent}>
+                No
+              </button>
+              <button className="btn btn-danger" onClick={confirmRemoveStudent}>
+                Yes, remove
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    )}
+      )}
     </div>
   );
 }

@@ -52,8 +52,7 @@ const renderModal = (props = {}) => {
 
   const getUploadBtn = () =>
     screen.getByRole("button", { name: /upload|uploading…/i });
-  const getCancelBtn = () =>
-    screen.getByRole("button", { name: /cancel/i });
+  const getCancelBtn = () => screen.getByRole("button", { name: /cancel/i });
   const getCloseBtn = () => document.querySelector(".amodal-close");
   const getBackdrop = () => document.querySelector(".amodal-backdrop");
   const getModal = () => document.querySelector(".amodal");
@@ -174,10 +173,7 @@ describe("UploadFileModal", () => {
 
   it("file input has proper accept attribute", () => {
     const { getFileInput } = renderModal();
-    expect(getFileInput()).toHaveAttribute(
-      "accept",
-      ".mp4,.pdf,.ppt,.pptx"
-    );
+    expect(getFileInput()).toHaveAttribute("accept", ".mp4,.pdf,.ppt,.pptx");
   });
 
   /* ------------------------------- Validation -------------------------------- */
@@ -225,9 +221,7 @@ describe("UploadFileModal", () => {
     });
 
     await userEvent.upload(getFileInput(), big);
-    expect(
-      await screen.findByText(/file exceeds 1gb\./i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/file exceeds 1gb\./i)).toBeInTheDocument();
     expect(screen.queryByText(/huge\.mp4/i)).not.toBeInTheDocument();
   });
 
@@ -262,7 +256,10 @@ describe("UploadFileModal", () => {
   it("successful upload passes file and _willConvertSlides=false for non-slides, closes the modal", async () => {
     const onUpload = jest.fn(() => Promise.resolve());
     const onClose = jest.fn();
-    const { getFileInput, clickUpload, flush } = renderModal({ onUpload, onClose });
+    const { getFileInput, clickUpload, flush } = renderModal({
+      onUpload,
+      onClose,
+    });
 
     const f = mkFile("briefing.pdf", "application/pdf");
     await userEvent.upload(getFileInput(), f);
@@ -313,15 +310,16 @@ describe("UploadFileModal", () => {
     const onUpload = jest.fn(() => Promise.reject(err));
     const onClose = jest.fn();
 
-    const { getFileInput, clickUpload, flush } = renderModal({ onUpload, onClose });
+    const { getFileInput, clickUpload, flush } = renderModal({
+      onUpload,
+      onClose,
+    });
 
     await userEvent.upload(getFileInput(), mkFile("ok.pdf", "application/pdf"));
     await screen.findByText("ok.pdf");
 
     await clickUpload();
-    expect(
-      await screen.findByText(/server broke/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/server broke/i)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /upload/i })).toBeEnabled()
@@ -356,9 +354,7 @@ describe("UploadFileModal", () => {
     await act(async () => {
       await userEvent.click(getUploadBtn());
     });
-    expect(
-      screen.getByRole("button", { name: /uploading…/i })
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: /uploading…/i })).toBeDisabled();
     expect(getCancelBtn()).toBeDisabled();
     expect(getCloseBtn()).toBeDisabled();
     expect(getUploadArea().className).toMatch(/\bis-disabled\b/);
@@ -453,7 +449,10 @@ describe("UploadFileModal", () => {
     const input = getFileInput();
 
     // Pick an invalid file once
-    await userEvent.upload(input, new File(["x"], "bad.xyz", { type: "text/plain" }));
+    await userEvent.upload(
+      input,
+      new File(["x"], "bad.xyz", { type: "text/plain" })
+    );
     expect(
       await screen.findByText(/only \.mp4, \.pdf, \.ppt, \.pptx allowed/i)
     ).toBeInTheDocument();
@@ -464,9 +463,15 @@ describe("UploadFileModal", () => {
 
   it("successful upload with no onClose prop keeps the modal open (onClose?.() no-op)", async () => {
     const onUpload = jest.fn(() => Promise.resolve());
-    const { getFileInput, clickUpload, flush } = renderModal({ onUpload, onClose: undefined });
+    const { getFileInput, clickUpload, flush } = renderModal({
+      onUpload,
+      onClose: undefined,
+    });
 
-    await userEvent.upload(getFileInput(), new File(["x"], "ok.pdf", { type: "application/pdf" }));
+    await userEvent.upload(
+      getFileInput(),
+      new File(["x"], "ok.pdf", { type: "application/pdf" })
+    );
     await screen.findByText("ok.pdf");
 
     await clickUpload();
@@ -477,7 +482,9 @@ describe("UploadFileModal", () => {
   });
 
   it("uses default empty lessonTitle when prop is omitted", () => {
-    const { container, unmount } = render(<UploadFileModal visible={true} onUpload={jest.fn()} />);
+    const { container, unmount } = render(
+      <UploadFileModal visible={true} onUpload={jest.fn()} />
+    );
     const input = container.querySelector(".amodal-input");
     expect(input).toHaveValue("");
     unmount();
@@ -507,11 +514,9 @@ describe("UploadFileModal", () => {
     const { getFileInput } = renderModal();
     await userEvent.upload(
       getFileInput(),
-      new File(
-        ["x"],
-        "deck.pptx",
-        { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }
-      )
+      new File(["x"], "deck.pptx", {
+        type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      })
     );
     await screen.findByText("deck.pptx");
     // Note span exists (content is intentionally empty)
@@ -522,7 +527,10 @@ describe("UploadFileModal", () => {
     const { rerender, getFileInput } = renderModal();
 
     // Put the component into a non-trivial state first
-    await userEvent.upload(getFileInput(), new File(["x"], "ok.pdf", { type: "application/pdf" }));
+    await userEvent.upload(
+      getFileInput(),
+      new File(["x"], "ok.pdf", { type: "application/pdf" })
+    );
     await screen.findByText("ok.pdf");
 
     // Toggle to not visible -> effect runs the `if (!visible) return;` branch, component unmounts
@@ -537,7 +545,10 @@ describe("UploadFileModal", () => {
     const onUpload = jest.fn(() => Promise.reject({}));
     const { getFileInput, clickUpload, flush } = renderModal({ onUpload });
 
-    await userEvent.upload(getFileInput(), new File(["x"], "ok.pdf", { type: "application/pdf" }));
+    await userEvent.upload(
+      getFileInput(),
+      new File(["x"], "ok.pdf", { type: "application/pdf" })
+    );
     await screen.findByText("ok.pdf");
 
     await clickUpload();
@@ -552,7 +563,12 @@ describe("UploadFileModal", () => {
 
   it("chip remove button is disabled while busy and does not clear file until upload resolves", async () => {
     let resolveUpload;
-    const onUpload = jest.fn(() => new Promise(res => { resolveUpload = res; }));
+    const onUpload = jest.fn(
+      () =>
+        new Promise((res) => {
+          resolveUpload = res;
+        })
+    );
     const { getFileInput, getUploadBtn } = renderModal({ onUpload });
 
     const f = new File(["x"], "keepme.pdf", { type: "application/pdf" });
@@ -584,26 +600,48 @@ describe("UploadFileModal", () => {
   it("backdrop click is a no-op when onClose is undefined (both idle and busy)", async () => {
     // ---------- IDLE CASE ----------
     const idle = render(
-      <UploadFileModal visible lessonTitle="Idle" onClose={undefined} onUpload={jest.fn()} />
+      <UploadFileModal
+        visible
+        lessonTitle="Idle"
+        onClose={undefined}
+        onUpload={jest.fn()}
+      />
     );
     const idleBackdrop = idle.container.querySelector(".amodal-backdrop");
     await userEvent.click(idleBackdrop);
-    expect(within(idle.container).getByText(/upload file/i)).toBeInTheDocument();
+    expect(
+      within(idle.container).getByText(/upload file/i)
+    ).toBeInTheDocument();
     idle.unmount();
 
     // ---------- BUSY CASE ----------
     let resolveUpload;
-    const onUpload = jest.fn(() => new Promise(res => { resolveUpload = res; }));
+    const onUpload = jest.fn(
+      () =>
+        new Promise((res) => {
+          resolveUpload = res;
+        })
+    );
     const busy = render(
-      <UploadFileModal visible lessonTitle="Busy" onClose={undefined} onUpload={onUpload} />
+      <UploadFileModal
+        visible
+        lessonTitle="Busy"
+        onClose={undefined}
+        onUpload={onUpload}
+      />
     );
 
     const busyInput = busy.container.querySelector(".amodal-file-input");
-    await userEvent.upload(busyInput, new File(["x"], "busy.pdf", { type: "application/pdf" }));
+    await userEvent.upload(
+      busyInput,
+      new File(["x"], "busy.pdf", { type: "application/pdf" })
+    );
     await screen.findByText("busy.pdf");
 
     await act(async () => {
-      await userEvent.click(within(busy.container).getByRole("button", { name: /upload/i }));
+      await userEvent.click(
+        within(busy.container).getByRole("button", { name: /upload/i })
+      );
     });
 
     const busyBackdrop = busy.container.querySelector(".amodal-backdrop");
@@ -612,7 +650,9 @@ describe("UploadFileModal", () => {
 
     await act(async () => resolveUpload());
     await waitFor(() =>
-      expect(within(busy.container).queryByRole("button", { name: /uploading…/i })).not.toBeInTheDocument()
+      expect(
+        within(busy.container).queryByRole("button", { name: /uploading…/i })
+      ).not.toBeInTheDocument()
     );
 
     busy.unmount();
@@ -622,14 +662,20 @@ describe("UploadFileModal", () => {
     const { getFileInput, getUploadArea } = renderModal();
 
     // First invalid selection
-    await userEvent.upload(getFileInput(), new File(["x"], "bad.xyz", { type: "text/plain" }));
+    await userEvent.upload(
+      getFileInput(),
+      new File(["x"], "bad.xyz", { type: "text/plain" })
+    );
     expect(
       await screen.findByText(/Only \.mp4, \.pdf, \.ppt, \.pptx allowed\./i)
     ).toBeInTheDocument();
     expect(getUploadArea().className).toMatch(/\bis-invalid\b/);
 
     // Second invalid selection repeats the same error path
-    await userEvent.upload(getFileInput(), new File(["x"], "stillbad.xyz", { type: "text/plain" }));
+    await userEvent.upload(
+      getFileInput(),
+      new File(["x"], "stillbad.xyz", { type: "text/plain" })
+    );
     expect(
       await screen.findByText(/Only \.mp4, \.pdf, \.ppt, \.pptx allowed\./i)
     ).toBeInTheDocument();

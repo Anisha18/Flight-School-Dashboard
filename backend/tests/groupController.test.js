@@ -100,7 +100,9 @@ describe("groupController - functions", () => {
       await createGroup(req, res);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ message: "Group name is required" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Group name is required",
+      });
       expect(Group.findOne).not.toHaveBeenCalled();
     });
 
@@ -116,11 +118,16 @@ describe("groupController - functions", () => {
       await createGroup(req, res);
 
       expect(Group.findOne).toHaveBeenCalledWith({ name: "Alpha" });
-      expect(chain.collation).toHaveBeenCalledWith({ locale: "en", strength: 2 });
+      expect(chain.collation).toHaveBeenCalledWith({
+        locale: "en",
+        strength: 2,
+      });
       expect(chain.lean).toHaveBeenCalledTimes(1);
 
       expect(res.status).toHaveBeenCalledWith(409);
-      expect(res.json).toHaveBeenCalledWith({ message: "Group name already exists" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Group name already exists",
+      });
     });
 
     /**
@@ -172,7 +179,9 @@ describe("groupController - functions", () => {
       await createGroup(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to create group" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to create group",
+      });
     });
 
     /**
@@ -191,7 +200,9 @@ describe("groupController - functions", () => {
       await createGroup(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to create group" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to create group",
+      });
     });
   });
 
@@ -247,7 +258,9 @@ describe("groupController - functions", () => {
       await getAllGroups(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to fetch groups" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to fetch groups",
+      });
     });
   });
 
@@ -262,7 +275,10 @@ describe("groupController - functions", () => {
         firstName: "Alice",
         lastName: "Zephyr",
         email: "alice@example.com",
-        groups: [{ _id: "g1", name: "Alpha" }, { _id: "g2", name: "Beta" }],
+        groups: [
+          { _id: "g1", name: "Alpha" },
+          { _id: "g2", name: "Beta" },
+        ],
       },
       {
         _id: "u2",
@@ -275,7 +291,12 @@ describe("groupController - functions", () => {
 
     // What the controller maps to (only group names)
     const expectedMapped = [
-      { _id: "u1", firstName: "Alice", lastName: "Zephyr", groups: ["Alpha", "Beta"] },
+      {
+        _id: "u1",
+        firstName: "Alice",
+        lastName: "Zephyr",
+        groups: ["Alpha", "Beta"],
+      },
       { _id: "u2", firstName: "Bob", lastName: "Yellow", groups: ["Alpha"] },
     ];
 
@@ -309,7 +330,9 @@ describe("groupController - functions", () => {
       expect(queryArg).toMatchObject({ enabled: true });
       expect(queryArg.groups).toBeUndefined();
 
-      expect(chain.select).toHaveBeenCalledWith("firstName lastName email groups");
+      expect(chain.select).toHaveBeenCalledWith(
+        "firstName lastName email groups"
+      );
       expect(chain.populate).toHaveBeenCalledWith("groups", "name _id");
       expect(chain.sort).toHaveBeenCalledWith({ lastName: 1, firstName: 1 });
 
@@ -330,7 +353,9 @@ describe("groupController - functions", () => {
       const queryArg = User.find.mock.calls[0][0];
       expect(queryArg).toMatchObject({ enabled: true, groups: "g1" });
 
-      expect(chain.select).toHaveBeenCalledWith("firstName lastName email groups");
+      expect(chain.select).toHaveBeenCalledWith(
+        "firstName lastName email groups"
+      );
       expect(chain.populate).toHaveBeenCalledWith("groups", "name _id");
 
       expect(res.json).toHaveBeenCalledWith(expectedMapped);
@@ -396,7 +421,9 @@ describe("groupController - functions", () => {
       await getUsersWithGroups(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to fetch users with groups" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to fetch users with groups",
+      });
     });
 
     /**
@@ -414,7 +441,9 @@ describe("groupController - functions", () => {
       await getUsersWithGroups(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to fetch users with groups" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to fetch users with groups",
+      });
     });
   });
 
@@ -472,7 +501,9 @@ describe("groupController - functions", () => {
       await updateGroup(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to update group name" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to update group name",
+      });
     });
   });
 
@@ -526,7 +557,9 @@ describe("groupController - functions", () => {
      * Expected: 500 + { message: "Failed to add user to group" }
      */
     it("500 when query throws", async () => {
-      const chain = { populate: jest.fn().mockRejectedValue(new Error("fail")) };
+      const chain = {
+        populate: jest.fn().mockRejectedValue(new Error("fail")),
+      };
       User.findByIdAndUpdate.mockReturnValue(chain);
 
       const req = mockReq({}, {}, { userId: "u1", groupId: "g1" });
@@ -534,7 +567,9 @@ describe("groupController - functions", () => {
       await addUserToGroup(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to add user to group" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to add user to group",
+      });
     });
   });
 
@@ -596,7 +631,9 @@ describe("groupController - functions", () => {
       await removeUserFromGroup(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to remove user from group" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to remove user from group",
+      });
     });
   });
 
@@ -659,7 +696,9 @@ describe("groupController - functions", () => {
       await deleteGroupAndCleanup(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to delete group" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to delete group",
+      });
     });
   });
 
@@ -668,11 +707,23 @@ describe("groupController - functions", () => {
   // ==========================================================================================
   describe("getUnassignedUsers", () => {
     const mockUsers = [
-      { _id: "u1", firstName: "A", lastName: "Z", email: "a@a.com", groups: [] },
-      { _id: "u2", firstName: "B", lastName: "Y", email: "b@b.com", groups: [] },
+      {
+        _id: "u1",
+        firstName: "A",
+        lastName: "Z",
+        email: "a@a.com",
+        groups: [],
+      },
+      {
+        _id: "u2",
+        firstName: "B",
+        lastName: "Y",
+        email: "b@b.com",
+        groups: [],
+      },
     ];
 
-    const expected = mockUsers.map(u => ({
+    const expected = mockUsers.map((u) => ({
       _id: u._id,
       firstName: u.firstName,
       lastName: u.lastName,
@@ -704,8 +755,13 @@ describe("groupController - functions", () => {
       const res = mockRes();
       await getUnassignedUsers(req, res);
 
-      expect(User.find).toHaveBeenCalledWith({ groups: { $size: 0 }, enabled: true });
-      expect(chain.select).toHaveBeenCalledWith("firstName lastName email groups");
+      expect(User.find).toHaveBeenCalledWith({
+        groups: { $size: 0 },
+        enabled: true,
+      });
+      expect(chain.select).toHaveBeenCalledWith(
+        "firstName lastName email groups"
+      );
       expect(chain.sort).toHaveBeenCalledWith({ lastName: 1, firstName: 1 });
       expect(res.json).toHaveBeenCalledWith(expected);
     });
@@ -723,7 +779,9 @@ describe("groupController - functions", () => {
       await getUnassignedUsers(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Failed to fetch unassigned users" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Failed to fetch unassigned users",
+      });
     });
   });
 });

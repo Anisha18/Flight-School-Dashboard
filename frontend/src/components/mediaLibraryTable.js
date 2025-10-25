@@ -24,12 +24,17 @@ export default function MediaLibraryTable() {
         const { data } = await axios.get(`${API_BASE}/api/course/library-lite`);
         if (alive) setRows(Array.isArray(data) ? data : []);
       } catch (e) {
-        if (alive) setErr(e?.response?.data?.message || e.message || "Failed to load courses");
+        if (alive)
+          setErr(
+            e?.response?.data?.message || e.message || "Failed to load courses"
+          );
       } finally {
         if (alive) setLoading(false);
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // 🔹 Close dropdown when clicking outside
@@ -69,8 +74,12 @@ export default function MediaLibraryTable() {
   const toggleStatus = async (course) => {
     const newStatus = course.status === "Active" ? "Inactive" : "Active";
     try {
-      await axios.put(`${API_BASE}/api/course/${course.id}/status`, { status: newStatus });
-      setRows((prev) => prev.map((r) => (r.id === course.id ? { ...r, status: newStatus } : r)));
+      await axios.put(`${API_BASE}/api/course/${course.id}/status`, {
+        status: newStatus,
+      });
+      setRows((prev) =>
+        prev.map((r) => (r.id === course.id ? { ...r, status: newStatus } : r))
+      );
       setSuccessMsg({
         show: true,
         text: `“${course.name}” status updated to ${newStatus}.`,
@@ -110,62 +119,97 @@ export default function MediaLibraryTable() {
             </thead>
             <tbody>
               {loading && (
-                <tr><td colSpan={6} style={{ textAlign: "center", padding: 16 }}>Loading…</td></tr>
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", padding: 16 }}>
+                    Loading…
+                  </td>
+                </tr>
               )}
 
               {!!err && !loading && (
-                <tr><td colSpan={6} style={{ color: "#b91c1c", padding: 16 }}>{err}</td></tr>
+                <tr>
+                  <td colSpan={6} style={{ color: "#b91c1c", padding: 16 }}>
+                    {err}
+                  </td>
+                </tr>
               )}
 
-              {!loading && !err && visibleRows.map((r) => (
-                <tr key={r.id}>
-                  <td className="course-col">
-                    <span
-                      className="course-name clickable"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => goToEdit(r.id)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") goToEdit(r.id); }}
-                      title="Click to edit course"
-                    >
-                      {r.name}
-                    </span>
-                  </td>
-                  <td className="center-col">{r.studentsEnrolled}</td>
-                  <td className="center-col">
-                    <div className="status-wrapper" ref={editingStatusId === r.id ? dropdownRef : null}>
-                      <span className="status-text">{r.status}</span>
-                      <button
-                        className="status-edit-btn"
-                        onClick={() => setEditingStatusId(editingStatusId === r.id ? null : r.id)}
-                        title="Edit Status"
+              {!loading &&
+                !err &&
+                visibleRows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="course-col">
+                      <span
+                        className="course-name clickable"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => goToEdit(r.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ")
+                            goToEdit(r.id);
+                        }}
+                        title="Click to edit course"
                       >
-                        <span className="material-symbols-outlined">edit</span>
-                      </button>
+                        {r.name}
+                      </span>
+                    </td>
+                    <td className="center-col">{r.studentsEnrolled}</td>
+                    <td className="center-col">
+                      <div
+                        className="status-wrapper"
+                        ref={editingStatusId === r.id ? dropdownRef : null}
+                      >
+                        <span className="status-text">{r.status}</span>
+                        <button
+                          className="status-edit-btn"
+                          onClick={() =>
+                            setEditingStatusId(
+                              editingStatusId === r.id ? null : r.id
+                            )
+                          }
+                          title="Edit Status"
+                        >
+                          <span className="material-symbols-outlined">
+                            edit
+                          </span>
+                        </button>
 
-                      {editingStatusId === r.id && (
-                        <div className="status-dropdown">
-                          <button onClick={() => toggleStatus(r)}>
-                            Set {r.status === "Active" ? "Inactive" : "Active"}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </td>
-                  <td className="center-col">{r.updatedAt ? formatLastAccessed(r.updatedAt) : "—"}</td>
-                  <td className="version-col">{r.version != null ? `${r.version}.0` : "—"}</td>
-                </tr>
-              ))}
+                        {editingStatusId === r.id && (
+                          <div className="status-dropdown">
+                            <button onClick={() => toggleStatus(r)}>
+                              Set{" "}
+                              {r.status === "Active" ? "Inactive" : "Active"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                    <td className="center-col">
+                      {r.updatedAt ? formatLastAccessed(r.updatedAt) : "—"}
+                    </td>
+                    <td className="version-col">
+                      {r.version != null ? `${r.version}.0` : "—"}
+                    </td>
+                  </tr>
+                ))}
 
               {!loading && !err && rows.length === 0 && (
-                <tr><td colSpan={6} style={{ textAlign: "center", padding: 16 }}>No courses yet.</td></tr>
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", padding: 16 }}>
+                    No courses yet.
+                  </td>
+                </tr>
               )}
 
               {hasMore && (
                 <tr>
                   <td colSpan={6}>
                     <div className="button-container">
-                      <button type="button" onClick={handleViewMore} aria-label="View more courses">
+                      <button
+                        type="button"
+                        onClick={handleViewMore}
+                        aria-label="View more courses"
+                      >
                         View More Courses
                       </button>
                     </div>

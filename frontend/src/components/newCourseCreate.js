@@ -239,7 +239,11 @@ export default function NewCourseCreate() {
     <div className="dashboard-fsl">
       <div className="dashboard-header">
         <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
-          <button className="back-button" onClick={handleBackClick} disabled={busy}>
+          <button
+            className="back-button"
+            onClick={handleBackClick}
+            disabled={busy}
+          >
             <IconBack />
           </button>
 
@@ -372,7 +376,11 @@ export default function NewCourseCreate() {
         {/* Upload (optional) */}
         <div className="modules-section-ncc">
           <h2 className="section-header-ncc">Upload (optional)</h2>
-          <div className={`modules-list-ncc ${!canUpload ? "disabled-upload" : ""}`}>
+          <div
+            className={`modules-list-ncc ${
+              !canUpload ? "disabled-upload" : ""
+            }`}
+          >
             <div className="upload-button-container-ncc">
               {/* Hidden input */}
               <input
@@ -388,7 +396,9 @@ export default function NewCourseCreate() {
               <div
                 role="button"
                 tabIndex={0}
-                className={`upload-dropzone-ncc ${fileError ? "is-invalid" : ""}`}
+                className={`upload-dropzone-ncc ${
+                  fileError ? "is-invalid" : ""
+                }`}
                 onClick={() => canUpload && fileInputRef.current?.click()}
                 onKeyDown={(e) => {
                   if (canUpload && (e.key === "Enter" || e.key === " ")) {
@@ -413,7 +423,9 @@ export default function NewCourseCreate() {
                 {file && (
                   <div className="upload-selected-file-ncc">
                     <span className="file-name">{file.name}</span>
-                    {fileHint && <span className="file-size">• {fileHint}</span>}
+                    {fileHint && (
+                      <span className="file-size">• {fileHint}</span>
+                    )}
                     <button
                       type="button"
                       className="file-remove-btn"

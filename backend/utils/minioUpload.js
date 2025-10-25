@@ -13,15 +13,15 @@ const minioClient = new Minio.Client({
 const bucketName = process.env.MINIO_BUCKET || "aviationacademy";
 
 const allowedFileTypes = new Set([
-  'application/pdf',
-  'video/mp4',
-  'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-  'image/jpg',
+  "application/pdf",
+  "video/mp4",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/jpg",
 ]);
 
 const MAX_UPLOAD_BYTES = Number(
@@ -90,7 +90,10 @@ async function uploadFileToMinio(file) {
         objectKey,
         file.tempFilePath,
         { "Content-Type": mimetype },
-        (err) => (err ? reject(new Error(`MinIO upload failed: ${err.message}`)) : resolve())
+        (err) =>
+          err
+            ? reject(new Error(`MinIO upload failed: ${err.message}`))
+            : resolve()
       );
     });
 
@@ -117,7 +120,10 @@ async function uploadFileToMinio(file) {
       data,
       data.length,
       { "Content-Type": mimetype },
-      (err) => (err ? reject(new Error(`MinIO upload failed: ${err.message}`)) : resolve())
+      (err) =>
+        err
+          ? reject(new Error(`MinIO upload failed: ${err.message}`))
+          : resolve()
     );
   });
 
@@ -154,7 +160,11 @@ async function statSafe(objectKey) {
 
 async function copySafe(destKey, srcKey) {
   try {
-    await minioClient.copyObject(bucketName, destKey, `/${bucketName}/${srcKey}`);
+    await minioClient.copyObject(
+      bucketName,
+      destKey,
+      `/${bucketName}/${srcKey}`
+    );
     return true;
   } catch (e) {
     return false;

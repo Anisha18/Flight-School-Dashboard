@@ -14,7 +14,9 @@ export default function Toast({ message, type = "success", onClose }) {
   return (
     <div className={`toast ${type}`}>
       {message}
-      <button className="toast-close" onClick={onClose}>✖</button>
+      <button className="toast-close" onClick={onClose}>
+        ✖
+      </button>
     </div>
   );
 }

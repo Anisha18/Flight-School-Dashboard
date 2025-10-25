@@ -17,7 +17,7 @@ export default function MediaLibrary() {
         <button
           className="create-btn"
           type="button"
-          onClick={() => navigate("/media/new")} 
+          onClick={() => navigate("/media/new")}
           title="Create New Course"
         >
           Create New Course

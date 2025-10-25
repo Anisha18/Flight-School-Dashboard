@@ -40,7 +40,9 @@ export default function AddLesson({
 
   const titleClash = useMemo(() => {
     const t = title.trim().toLowerCase();
-    return t && existingTitles.some((x) => String(x).trim().toLowerCase() === t);
+    return (
+      t && existingTitles.some((x) => String(x).trim().toLowerCase() === t)
+    );
   }, [title, existingTitles]);
 
   const validateFile = (f) => {
@@ -61,7 +63,10 @@ export default function AddLesson({
     const mimeOk = type === "" ? extOk : ALLOWED_MIME.has(type);
 
     if (!extOk || !mimeOk) {
-      return { ok: false, message: "Only .mp4, .pdf, .ppt, .pptx files are allowed." };
+      return {
+        ok: false,
+        message: "Only .mp4, .pdf, .ppt, .pptx files are allowed.",
+      };
     }
     return { ok: true };
   };
@@ -124,7 +129,8 @@ export default function AddLesson({
     try {
       setBusy(true);
       const fname = file?.name?.toLowerCase?.() || "";
-      const willConvert = !!file && (fname.endsWith(".ppt") || fname.endsWith(".pptx"));
+      const willConvert =
+        !!file && (fname.endsWith(".ppt") || fname.endsWith(".pptx"));
       await onAddDraft?.({
         title: title.trim(),
         file,
@@ -144,7 +150,8 @@ export default function AddLesson({
   const canUpload = title.trim().length > 0 && !busy;
 
   const pickedName = file?.name?.toLowerCase?.() || "";
-  const willConvertToSlides = pickedName.endsWith(".ppt") || pickedName.endsWith(".pptx");
+  const willConvertToSlides =
+    pickedName.endsWith(".ppt") || pickedName.endsWith(".pptx");
 
   return (
     <div className="amodal-backdrop" onClick={() => !busy && onClose?.()}>
@@ -161,7 +168,9 @@ export default function AddLesson({
           </button>
         </div>
 
-        {banner && <div className="amodal-alert amodal-alert-error">{banner}</div>}
+        {banner && (
+          <div className="amodal-alert amodal-alert-error">{banner}</div>
+        )}
 
         <div className="amodal-body">
           <label className="amodal-label">Lesson Title</label>
@@ -187,7 +196,9 @@ export default function AddLesson({
 
           <div className="amodal-upload-outer">
             <div
-              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${!canUpload ? "is-disabled" : ""}`}
+              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${
+                !canUpload ? "is-disabled" : ""
+              }`}
               onDragOver={(e) => canUpload && e.preventDefault()}
               onDrop={(e) => canUpload && onDrop(e)}
             >
@@ -195,7 +206,8 @@ export default function AddLesson({
                 <div className="amodal-upload-title">Drag and Drop</div>
                 <div className="amodal-upload-sub">Or click to upload</div>
                 <div className="amodal-upload-hint">
-                  Accepted File Type: mp4, pdf, ppt, pptx (slides convert on the server)
+                  Accepted File Type: mp4, pdf, ppt, pptx (slides convert on the
+                  server)
                 </div>
               </div>
               <input
@@ -212,8 +224,12 @@ export default function AddLesson({
                 <span className="amodal-filechip-name">{file.name}</span>
 
                 {willConvertToSlides && (
-                  <span className="amodal-filechip-note" style={{ marginLeft: 8 }}>
-                    This presentation will be converted to slide images on Save (server-side).
+                  <span
+                    className="amodal-filechip-note"
+                    style={{ marginLeft: 8 }}
+                  >
+                    This presentation will be converted to slide images on Save
+                    (server-side).
                   </span>
                 )}
 

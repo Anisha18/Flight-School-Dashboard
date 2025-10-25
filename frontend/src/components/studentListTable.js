@@ -47,7 +47,7 @@ export default function StudentListTable({
   // normalize students so we always have id + name
   const visibleStudents = students.slice(0, visibleCount).map((s) => ({
     ...s,
-    id: s.userId || s._id || s.id, // ✅ ensure we always pass MongoDB ObjectId
+    id: s.userId || s._id || s.id, // ensure we always pass MongoDB ObjectId
     name: s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
   }));
 

@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import MediaLibrary from "../pages/mediaLibrary";
 
 // Ensure React is available globally
-if (typeof global.React === 'undefined') {
+if (typeof global.React === "undefined") {
   global.React = React;
 }
 

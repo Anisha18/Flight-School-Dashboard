@@ -6,7 +6,13 @@
  */
 
 import React from "react";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import {
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AddLesson from "../components/addLesson";
 
@@ -17,7 +23,9 @@ beforeAll(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
     const msg = args[0] && String(args[0]);
     if (
-      /not wrapped in act|ReactDOMTestUtils\.act|Warning:.*(update|layout|act)/i.test(msg)
+      /not wrapped in act|ReactDOMTestUtils\.act|Warning:.*(update|layout|act)/i.test(
+        msg
+      )
     ) {
       return; // swallow only the known noisy warnings
     }
@@ -57,11 +65,9 @@ const renderAddLesson = (props = {}) => {
 const getTitleInput = () =>
   screen.getByPlaceholderText(/Eg\. Medium Level Turns/i);
 
-const getSaveBtn = () =>
-  screen.getByRole("button", { name: /save/i });
+const getSaveBtn = () => screen.getByRole("button", { name: /save/i });
 
-const getCloseBtn = () =>
-  screen.getByRole("button", { name: /close/i });
+const getCloseBtn = () => screen.getByRole("button", { name: /close/i });
 
 const getUploadArea = () => {
   const el = document.querySelector(".amodal-upload");
@@ -94,20 +100,41 @@ describe("AddLesson modal", () => {
 
     // Trigger a validation error (populate banner + errors)
     await userEvent.click(getSaveBtn());
-    expect(await screen.findByText(/Lesson title is required/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Lesson title is required/i)
+    ).toBeInTheDocument();
 
     // Type and attach a file
     await userEvent.type(getTitleInput(), "Temp");
-    await userEvent.upload(getFileInput(), mkFile("lecture.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("lecture.pdf", "application/pdf")
+    );
     expect(await screen.findByText("lecture.pdf")).toBeInTheDocument();
 
     // Close then reopen
-    rerender(<AddLesson visible={false} existingTitles={[]} onClose={jest.fn()} onAddDraft={jest.fn()} />);
-    rerender(<AddLesson visible={true}  existingTitles={[]} onClose={jest.fn()} onAddDraft={jest.fn()} />);
+    rerender(
+      <AddLesson
+        visible={false}
+        existingTitles={[]}
+        onClose={jest.fn()}
+        onAddDraft={jest.fn()}
+      />
+    );
+    rerender(
+      <AddLesson
+        visible={true}
+        existingTitles={[]}
+        onClose={jest.fn()}
+        onAddDraft={jest.fn()}
+      />
+    );
 
     // All prior state cleared
     await screen.findByText(/Add Lesson/i);
-    expect(screen.queryByText(/Lesson title is required/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Lesson title is required/i)
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("lecture.pdf")).not.toBeInTheDocument();
     expect(getTitleInput()).toHaveValue("");
   });
@@ -117,25 +144,35 @@ describe("AddLesson modal", () => {
   it("shows banner when title is missing", async () => {
     renderAddLesson();
     await userEvent.click(getSaveBtn());
-    expect(await screen.findByText(/Lesson title is required/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Lesson title is required/i)
+    ).toBeInTheDocument();
   });
 
   it("shows title clash banner when title already exists (case/space-insensitive)", async () => {
     renderAddLesson({ existingTitles: ["  medium level turns  ", "Intro"] });
     await userEvent.type(getTitleInput(), "Medium Level Turns");
     await userEvent.click(getSaveBtn());
-    expect(await screen.findByText(/A lesson with this title already exists/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/A lesson with this title already exists/i)
+    ).toBeInTheDocument();
   });
 
   it("clears inline title error and banner as the user types", async () => {
     renderAddLesson();
     await userEvent.click(getSaveBtn());
-    expect(await screen.findByText(/Lesson title is required/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Lesson title is required/i)
+    ).toBeInTheDocument();
 
     await userEvent.type(getTitleInput(), "N");
     await waitFor(() => {
-      expect(screen.queryByText(/Lesson title is required/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/A lesson with this title already exists/i)).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/Lesson title is required/i)
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/A lesson with this title already exists/i)
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -151,7 +188,9 @@ describe("AddLesson modal", () => {
     // Drag/drop ignored (no banner, no chip)
     const area = getUploadArea();
     fireEvent.dragOver(area, { preventDefault: () => {} });
-    fireEvent.drop(area, { dataTransfer: { files: [mkFile("briefing.pdf", "application/pdf")] } });
+    fireEvent.drop(area, {
+      dataTransfer: { files: [mkFile("briefing.pdf", "application/pdf")] },
+    });
     expect(screen.queryByText("briefing.pdf")).not.toBeInTheDocument();
 
     // Provide a title → input enabled
@@ -165,22 +204,34 @@ describe("AddLesson modal", () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "X"); // enable upload
 
-    await userEvent.upload(getFileInput(), mkFile("malware.exe", "application/octet-stream"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("malware.exe", "application/octet-stream")
+    );
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove file/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Remove file/i })
+    ).not.toBeInTheDocument();
 
     const area = getUploadArea();
     fireEvent.dragOver(area, { preventDefault: () => {} });
-    fireEvent.drop(area, { dataTransfer: { files: [mkFile("weird.xyz", "text/plain")] } });
+    fireEvent.drop(area, {
+      dataTransfer: { files: [mkFile("weird.xyz", "text/plain")] },
+    });
     expect(screen.getByText(bannerRx)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove file/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Remove file/i })
+    ).not.toBeInTheDocument();
   });
 
   it("accepts allowed files picked via file input (MIME or empty MIME)", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
 
-    await userEvent.upload(getFileInput(), mkFile("briefing.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("briefing.pdf", "application/pdf")
+    );
     expect(await screen.findByText("briefing.pdf")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /Remove file/i }));
@@ -211,7 +262,10 @@ describe("AddLesson modal", () => {
     const { onAddDraft } = renderAddLesson();
 
     await userEvent.type(getTitleInput(), "Solid Title"); // enable upload
-    await userEvent.upload(getFileInput(), mkFile("oops.exe", "application/octet-stream"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("oops.exe", "application/octet-stream")
+    );
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
 
     await userEvent.click(getSaveBtn());
@@ -227,10 +281,16 @@ describe("AddLesson modal", () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
 
-    await userEvent.upload(getFileInput(), mkFile("bad.exe", "application/octet-stream"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("bad.exe", "application/octet-stream")
+    );
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
 
-    await userEvent.upload(getFileInput(), mkFile("briefing.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("briefing.pdf", "application/pdf")
+    );
     await screen.findByText("briefing.pdf");
     await waitFor(() => {
       expect(screen.queryByText(bannerRx)).not.toBeInTheDocument();
@@ -241,7 +301,10 @@ describe("AddLesson modal", () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
 
-    await userEvent.upload(getFileInput(), mkFile("virus.exe", "application/octet-stream"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("virus.exe", "application/octet-stream")
+    );
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
 
     const area = getUploadArea();
@@ -273,7 +336,9 @@ describe("AddLesson modal", () => {
     fireEvent.dragOver(area, { preventDefault: () => {} });
     fireEvent.drop(area, { dataTransfer: { files: [] } });
     expect(screen.queryByText(bannerRx)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove file/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Remove file/i })
+    ).not.toBeInTheDocument();
   });
 
   it("ignores file input change when no file selected (onPick early return)", async () => {
@@ -283,7 +348,9 @@ describe("AddLesson modal", () => {
     const input = getFileInput();
     fireEvent.change(input, { target: { files: [] } });
     expect(screen.queryByText(bannerRx)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove file/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Remove file/i })
+    ).not.toBeInTheDocument();
   });
 
   it("with a valid file present, missing title still blocks save and keeps the chip", async () => {
@@ -298,7 +365,9 @@ describe("AddLesson modal", () => {
     const titleInput = getTitleInput();
     await userEvent.clear(titleInput);
     await userEvent.click(getSaveBtn());
-    expect(await screen.findByText(/Lesson title is required/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Lesson title is required/i)
+    ).toBeInTheDocument();
     expect(screen.getByText("ok.pdf")).toBeInTheDocument();
   });
 
@@ -306,11 +375,16 @@ describe("AddLesson modal", () => {
     renderAddLesson({ existingTitles: ["Intro Briefing"] });
 
     await userEvent.type(getTitleInput(), "Intro briefing");
-    await userEvent.upload(getFileInput(), mkFile("slides.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("slides.pdf", "application/pdf")
+    );
     await screen.findByText("slides.pdf");
 
     await userEvent.click(getSaveBtn());
-    expect(await screen.findByText(/A lesson with this title already exists/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/A lesson with this title already exists/i)
+    ).toBeInTheDocument();
     expect(screen.getByText("slides.pdf")).toBeInTheDocument();
   });
 
@@ -322,10 +396,17 @@ describe("AddLesson modal", () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
 
-    await userEvent.upload(getFileInput(), mkFile("looks-like-a-pdf.pdf", "text/plain"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("looks-like-a-pdf.pdf", "text/plain")
+    );
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
-    expect(screen.queryByText(/looks-like-a-pdf\.pdf/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove file/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/looks-like-a-pdf\.pdf/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Remove file/i })
+    ).not.toBeInTheDocument();
   });
 
   /**
@@ -338,10 +419,16 @@ describe("AddLesson modal", () => {
 
     const area = getUploadArea();
     fireEvent.dragOver(area, { preventDefault: () => {} });
-    fireEvent.drop(area, { dataTransfer: { files: [mkFile("video.mp4", "application/octet-stream")] } });
+    fireEvent.drop(area, {
+      dataTransfer: {
+        files: [mkFile("video.mp4", "application/octet-stream")],
+      },
+    });
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
     expect(screen.queryByText(/video\.mp4/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove file/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Remove file/i })
+    ).not.toBeInTheDocument();
   });
 
   /* ------------------------------ Precedence tests ------------------------------ */
@@ -351,13 +438,18 @@ describe("AddLesson modal", () => {
 
     // Title must exist to attempt an invalid file, then clear it
     await userEvent.type(getTitleInput(), "T");
-    await userEvent.upload(getFileInput(), mkFile("bad.exe", "application/octet-stream"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("bad.exe", "application/octet-stream")
+    );
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
 
     // Clear title and try saving
     await userEvent.clear(getTitleInput());
     await userEvent.click(getSaveBtn());
-    expect(await screen.findByText(/Lesson title is required/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Lesson title is required/i)
+    ).toBeInTheDocument();
   });
 
   it("when title clashes AND an invalid file was attempted, clash banner is shown", async () => {
@@ -390,7 +482,10 @@ describe("AddLesson modal", () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
 
-    await userEvent.upload(getFileInput(), mkFile("oops.exe", "application/octet-stream"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("oops.exe", "application/octet-stream")
+    );
     const upload = getUploadArea();
     expect(upload.className).toMatch(/\bis-invalid\b/);
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
@@ -409,7 +504,10 @@ describe("AddLesson modal", () => {
 
     // Need an initial title to enable invalid upload, then type more to clear banner
     await userEvent.type(getTitleInput(), "A");
-    await userEvent.upload(getFileInput(), mkFile("bad.exe", "application/octet-stream"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("bad.exe", "application/octet-stream")
+    );
     expect(await screen.findByText(bannerRx)).toBeInTheDocument();
 
     await userEvent.type(getTitleInput(), "dded text");
@@ -426,7 +524,10 @@ describe("AddLesson modal", () => {
     await userEvent.type(getTitleInput(), "Slides Lesson");
     await userEvent.upload(
       getFileInput(),
-      mkFile("deck.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+      mkFile(
+        "deck.pptx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      )
     );
 
     // Chip note rendered
@@ -448,7 +549,10 @@ describe("AddLesson modal", () => {
     const { onAddDraft, onClose } = renderAddLesson();
 
     await userEvent.type(getTitleInput(), "   New  Lesson   ");
-    await userEvent.upload(getFileInput(), mkFile("lesson.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("lesson.pdf", "application/pdf")
+    );
     await userEvent.click(getSaveBtn());
 
     expect(onAddDraft).toHaveBeenCalledWith({
@@ -481,7 +585,11 @@ describe("AddLesson modal", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /save/i })).toBeEnabled()
     );
-    expect(onAddDraft).toHaveBeenCalledWith({ title: "Quick", file: null, _willConvertSlides: false });
+    expect(onAddDraft).toHaveBeenCalledWith({
+      title: "Quick",
+      file: null,
+      _willConvertSlides: false,
+    });
   });
 
   /* ------------------------------- File chip UX ------------------------------- */
@@ -490,7 +598,10 @@ describe("AddLesson modal", () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
 
-    await userEvent.upload(getFileInput(), mkFile("keepme.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      mkFile("keepme.pdf", "application/pdf")
+    );
     await screen.findByText("keepme.pdf");
 
     await userEvent.click(screen.getByRole("button", { name: /Remove file/i }));
@@ -522,7 +633,9 @@ describe("AddLesson modal", () => {
 
     // render: test Cancel button, scoped to this container only
     const second = renderAddLesson();
-    const cancelBtn = within(second.container).getByRole("button", { name: /cancel/i });
+    const cancelBtn = within(second.container).getByRole("button", {
+      name: /cancel/i,
+    });
     await userEvent.click(cancelBtn);
     expect(second.onClose).toHaveBeenCalledTimes(1);
   });
@@ -593,7 +706,10 @@ describe("AddLesson modal", () => {
   /* ---------------------------- Tiny extra edges for 100% lines ---------------------------- */
 
   it("uses default existingTitles=[] when prop is undefined (no clash path covered)", async () => {
-    const { onAddDraft } = renderAddLesson({ existingTitles: undefined, onAddDraft: jest.fn() });
+    const { onAddDraft } = renderAddLesson({
+      existingTitles: undefined,
+      onAddDraft: jest.fn(),
+    });
 
     await userEvent.type(getTitleInput(), "Unique Lesson Title");
     await userEvent.click(getSaveBtn());
@@ -631,7 +747,9 @@ it("re-validates file at save time and sets file error + banner (size becomes >1
   await userEvent.click(getSaveBtn());
 
   // Save should be blocked (no onAddDraft), banner shown, chip remains
-  expect(await screen.findByText(/File exceeds 1GB limit\./i)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/File exceeds 1GB limit\./i)
+  ).toBeInTheDocument();
   expect(onAddDraft).not.toHaveBeenCalled();
   expect(screen.getByText("ok.pdf")).toBeInTheDocument(); // file not cleared by validate()
 });

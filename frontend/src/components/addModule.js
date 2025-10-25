@@ -233,10 +233,7 @@ export default function AddModule({
   const canUpload = lessonTitle.trim().length > 0 && !busy;
 
   return (
-    <div
-      className="amodal-backdrop"
-      onClick={() => !busy && onClose?.()}
-    >
+    <div className="amodal-backdrop" onClick={() => !busy && onClose?.()}>
       <div className="amodal" onClick={(e) => e.stopPropagation()}>
         <div className="amodal-head">
           <h3>Add Module</h3>
@@ -289,7 +286,9 @@ export default function AddModule({
 
           <div className="amodal-upload-outer">
             <div
-              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${!canUpload ? "is-disabled" : ""}`}
+              className={`amodal-upload ${errors.file ? "is-invalid" : ""} ${
+                !canUpload ? "is-disabled" : ""
+              }`}
               onDragOver={(e) => canUpload && e.preventDefault()}
               onDrop={(e) => canUpload && onDrop(e)}
             >

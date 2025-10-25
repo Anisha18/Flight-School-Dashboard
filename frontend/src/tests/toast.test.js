@@ -10,7 +10,13 @@
  */
 
 import React from "react";
-import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+  act,
+} from "@testing-library/react";
 import Toast from "../components/Toast";
 
 /* ----------------------------- Helpers & Fixtures ----------------------------- */
@@ -37,7 +43,9 @@ describe("Toast component", () => {
     const { container } = render(<Toast message={null} onClose={jest.fn()} />);
     expect(container.firstChild).toBeNull();
 
-    const { container: empty } = render(<Toast message="" onClose={jest.fn()} />);
+    const { container: empty } = render(
+      <Toast message="" onClose={jest.fn()} />
+    );
     expect(empty.firstChild).toBeNull();
   });
 
@@ -48,7 +56,9 @@ describe("Toast component", () => {
 
   it("renders toast with correct type class (success/error/info/warning)", () => {
     const { rerender } = renderToast({ type: "success" });
-    expect(screen.getByText(/Operation successful/i).closest(".toast")).toHaveClass("success");
+    expect(
+      screen.getByText(/Operation successful/i).closest(".toast")
+    ).toHaveClass("success");
 
     rerender(<Toast message="Oops" type="error" onClose={jest.fn()} />);
     expect(screen.getByText("Oops").closest(".toast")).toHaveClass("error");
@@ -57,7 +67,9 @@ describe("Toast component", () => {
     expect(screen.getByText("Heads up").closest(".toast")).toHaveClass("info");
 
     rerender(<Toast message="Warning!" type="warning" onClose={jest.fn()} />);
-    expect(screen.getByText("Warning!").closest(".toast")).toHaveClass("warning");
+    expect(screen.getByText("Warning!").closest(".toast")).toHaveClass(
+      "warning"
+    );
   });
 
   /* --------------------------- Auto-hide & timing logic --------------------------- */

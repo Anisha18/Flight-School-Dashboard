@@ -1,4 +1,3 @@
-
 const {
   createInstructor,
   getInstructors,
@@ -7,7 +6,6 @@ const {
 const Instructor = require("../models/instructorModel");
 
 jest.mock("../models/instructorModel");
-
 
 const mockReq = (body = {}) => ({
   body,
@@ -41,10 +39,8 @@ describe("Instructor Controller Tests", () => {
     res = mockRes();
   });
 
-
   describe("createInstructor", () => {
     it("should create a new instructor and return 201 status with the saved object", async () => {
-     
       Instructor.mockImplementation(() => ({
         ...MOCK_INSTRUCTOR_DATA,
         save: jest.fn().mockResolvedValue(MOCK_SAVED_INSTRUCTOR),
@@ -54,10 +50,8 @@ describe("Instructor Controller Tests", () => {
 
       await createInstructor(req, res);
 
-     
       expect(Instructor).toHaveBeenCalledWith(MOCK_INSTRUCTOR_DATA);
 
-   
       const instructorInstance = Instructor.mock.results[0].value;
       expect(instructorInstance.save).toHaveBeenCalledTimes(1);
 
@@ -77,15 +71,12 @@ describe("Instructor Controller Tests", () => {
 
       await createInstructor(req, res);
 
-      
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({
         message: "Failed to create instructor",
       });
     });
   });
-
- 
 
   describe("getInstructors", () => {
     it("should fetch all instructors and return them as JSON", async () => {
@@ -94,7 +85,6 @@ describe("Instructor Controller Tests", () => {
         { _id: "id2", firstName: "Bob", lastName: "Jones" },
       ];
 
-      
       Instructor.find.mockReturnValue({
         select: jest.fn().mockReturnThis(),
         lean: jest.fn().mockResolvedValue(mockInstructorsList),
@@ -106,11 +96,9 @@ describe("Instructor Controller Tests", () => {
 
       expect(Instructor.find).toHaveBeenCalledTimes(1);
 
-     
       const selectCall = Instructor.find().select.mock.calls[0][0];
       expect(selectCall).toBe("_id firstName lastName");
 
-  
       expect(res.json).toHaveBeenCalledWith(mockInstructorsList);
       expect(res.status).not.toHaveBeenCalled();
     });
@@ -118,7 +106,6 @@ describe("Instructor Controller Tests", () => {
     it("should handle server errors during fetching and return 500 status", async () => {
       const mockError = new Error("DB read error");
 
-  
       Instructor.find.mockReturnValue({
         select: jest.fn().mockReturnThis(),
         lean: jest.fn().mockRejectedValue(mockError),
@@ -128,7 +115,6 @@ describe("Instructor Controller Tests", () => {
 
       await getInstructors(req, res);
 
-      
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({
         message: "Failed to fetch instructors",

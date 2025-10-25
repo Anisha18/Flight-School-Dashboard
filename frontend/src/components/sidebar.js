@@ -18,15 +18,13 @@ const IconLogout = () => (
   <span className="material-symbols-outlined">logout</span>
 );
 
-const IconMenu = () => (
-  <span className="material-symbols-outlined">menu</span>
-);
+const IconMenu = () => <span className="material-symbols-outlined">menu</span>;
 
 const IconClose = () => (
   <span className="material-symbols-outlined">close</span>
 );
 
-// ❗ No "Flying Syllabus" here
+// No "Flying Syllabus" here
 
 const MENU = [
   {
@@ -59,9 +57,9 @@ export default function Sidebar() {
     };
 
     checkIsMobile();
-    window.addEventListener('resize', checkIsMobile);
+    window.addEventListener("resize", checkIsMobile);
 
-    return () => window.removeEventListener('resize', checkIsMobile);
+    return () => window.removeEventListener("resize", checkIsMobile);
   }, []);
 
   const toggleMobileMenu = () => {
@@ -87,7 +85,15 @@ export default function Sidebar() {
         </div>
       )}
 
-      <aside className={`aa-sidebar ${isMobile ? (isMobileMenuOpen ? 'aa-sidebar-open' : 'aa-sidebar-closed') : ''}`}>
+      <aside
+        className={`aa-sidebar ${
+          isMobile
+            ? isMobileMenuOpen
+              ? "aa-sidebar-open"
+              : "aa-sidebar-closed"
+            : ""
+        }`}
+      >
         {isMobile && (
           <div className="aa-mobile-close">
             <button
@@ -109,7 +115,9 @@ export default function Sidebar() {
             <NavLink
               key={item.key}
               to={item.to}
-              className={({ isActive }) => `aa-link ${isActive ? "active" : ""}`}
+              className={({ isActive }) =>
+                `aa-link ${isActive ? "active" : ""}`
+              }
               end={item.to === "/dashboard"}
               onClick={isMobile ? closeMobileMenu : undefined}
             >
