@@ -2,7 +2,7 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import axios from "axios";
-import StudentGroup from "./studentGroup";
+import StudentGroup from "../pages/studentGroup";
 
 // Mock axios for API calls
 jest.mock("axios");

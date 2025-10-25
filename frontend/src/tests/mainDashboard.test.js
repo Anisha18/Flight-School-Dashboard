@@ -1,17 +1,17 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import Dashboard from "../pages/dashboard";
+import Dashboard from "../pages/mainDashboard";
 
 describe("Dashboard", () => {
   it("renders welcome message", () => {
     render(<Dashboard />);
-    expect(screen.getByText("Welcome Back !")).toBeInTheDocument();
+    expect(screen.getByText("Welcome back, Flight ABC!")).toBeInTheDocument();
   });
 
   it("has correct styling classes", () => {
     render(<Dashboard />);
     const container = screen
-      .getByText("Welcome Back !")
+      .getByText("Welcome back, Flight ABC!")
       .closest(".studentDashboard");
     expect(container).toBeInTheDocument();
   });
@@ -19,7 +19,7 @@ describe("Dashboard", () => {
   it("renders dashboard header", () => {
     render(<Dashboard />);
     const header = screen
-      .getByText("Welcome Back !")
+      .getByText("Welcome back, Flight ABC!")
       .closest(".dashboard-header");
     expect(header).toBeInTheDocument();
   });

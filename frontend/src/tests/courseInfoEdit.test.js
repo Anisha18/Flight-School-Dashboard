@@ -560,7 +560,7 @@ describe("CourseInfoEdit component (.js)", () => {
     await userEvent.click(deleteButton);
 
     // Confirm deletion dialog should appear
-    expect(screen.getByText("Confirm Course Deletion?")).toBeInTheDocument();
+    expect(screen.getByText("Delete Course?")).toBeInTheDocument();
 
     // Click the confirm delete button
     const confirmDeleteButton = screen.getByText("Delete");
