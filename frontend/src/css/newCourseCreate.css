@@ -419,6 +419,6 @@
 }
 
 .disabled-upload {
-  opacity: 0.5;         /* Greyed out */
-  pointer-events: none;  /* Prevent clicks & drag events */
+  opacity: 0.5; /* Greyed out */
+  pointer-events: none; /* Prevent clicks & drag events */
 }

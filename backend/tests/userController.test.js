@@ -1,4 +1,7 @@
-const { createUser, updateStudentStatus } = require("../controllers/userController");
+const {
+  createUser,
+  updateStudentStatus,
+} = require("../controllers/userController");
 const User = require("../models/userModel");
 const { validationResult } = require("express-validator");
 
@@ -148,7 +151,9 @@ describe("userController.createUser", () => {
   it("500 when findOne throws an error", async () => {
     validationResult.mockReturnValue({ isEmpty: () => true });
 
-    const findOneChain = { lean: jest.fn().mockRejectedValue(new Error("broken")) };
+    const findOneChain = {
+      lean: jest.fn().mockRejectedValue(new Error("broken")),
+    };
     User.findOne.mockReturnValue(findOneChain);
 
     req = mockReq({}, baseUser);

@@ -18,7 +18,11 @@ beforeEach(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
     const first = args[0];
     const msg = first && (first.message || String(first));
-    if (/not wrapped in act|ReactDOMTestUtils\.act|Warning:.*(update|layout|act)/i.test(msg)) {
+    if (
+      /not wrapped in act|ReactDOMTestUtils\.act|Warning:.*(update|layout|act)/i.test(
+        msg
+      )
+    ) {
       return;
     }
     __origConsoleError(...args);
@@ -61,17 +65,19 @@ const load = () => {
 const DataTransferStub = () => {
   const store = {};
   return {
-    setData: (t, v) => { store[t] = String(v); },
+    setData: (t, v) => {
+      store[t] = String(v);
+    },
     getData: (t) => store[t] || "",
     dropEffect: "move",
     effectAllowed: "move",
   };
 };
 
-const mkSlides = () => ([
+const mkSlides = () => [
   { id: 101, title: "A", visible: true, _rev: 5, objectKey: "obj/one.png" },
   { id: 202, title: "B", visible: false, etag: "etag-2" }, // no objectKey → lesson path
-]);
+];
 
 const mount = (props = {}) => {
   const Comp = load();
@@ -92,9 +98,12 @@ const mount = (props = {}) => {
 
 const getList = () => document.querySelector(".lsm-list");
 const getRows = () => Array.from(document.querySelectorAll(".lsm-row"));
-const getDragHandle = (row) => within(row).getByRole("button", { name: /reorder slide/i });
+const getDragHandle = (row) =>
+  within(row).getByRole("button", { name: /reorder slide/i });
 const getDeleteBtn = (row, idx) =>
-  within(row).getByRole("button", { name: new RegExp(`Delete Page ${idx + 1}`, "i") });
+  within(row).getByRole("button", {
+    name: new RegExp(`Delete Page ${idx + 1}`, "i"),
+  });
 
 /* --------------------------------- Tests --------------------------------- */
 
@@ -140,10 +149,14 @@ test("renders rows with correct preview URLs (objectKey vs lesson/idx) and hidde
 
   const img0 = rows[0].querySelector("img.lsm-img");
   expect(img0).toBeTruthy();
-  expect(img0.src).toMatch(/^http:\/\/api\.test\/api\/media\/object\/obj%2Fone\.png\/stream\?b=5(&|$)/);
+  expect(img0.src).toMatch(
+    /^http:\/\/api\.test\/api\/media\/object\/obj%2Fone\.png\/stream\?b=5(&|$)/
+  );
 
   const img1 = rows[1].querySelector("img.lsm-img");
-  expect(img1.src).toMatch(/^http:\/\/api\.test\/api\/media\/lesson\/L-123\/slide\/1\?b=etag-2/);
+  expect(img1.src).toMatch(
+    /^http:\/\/api\.test\/api\/media\/lesson\/L-123\/slide\/1\?b=etag-2/
+  );
 
   expect(rows[1].className).toMatch(/is-hidden/);
   expect(within(rows[1]).getByText(/Hidden/i)).toBeInTheDocument();
@@ -158,7 +171,9 @@ test("title change and visibility toggle invoke callbacks with rowId", async () 
   fireEvent.change(titleInput, { target: { value: "New Title" } });
   expect(onTitleChange).toHaveBeenLastCalledWith(101, "New Title");
 
-  const vis = within(rows[1]).getByRole("checkbox", { name: /Show this slide/i });
+  const vis = within(rows[1]).getByRole("checkbox", {
+    name: /Show this slide/i,
+  });
   expect(vis).not.toBeChecked();
   await userEvent.click(vis);
   expect(onVisibilityChange).toHaveBeenLastCalledWith(202, true);
@@ -299,7 +314,9 @@ test("list drop: ignores when no drag origin and no payload present", () => {
   document.elementsFromPoint = () => [];
   const dt = new (function DT() {
     this.store = {};
-    this.setData = (t, v) => { this.store[t] = String(v); };
+    this.setData = (t, v) => {
+      this.store[t] = String(v);
+    };
     this.getData = (t) => this.store[t] || "";
   })();
 
@@ -339,7 +356,9 @@ test("drag handle sets payload for multiple MIME types", () => {
 
   const dt = new (function DT() {
     this.store = {};
-    this.setData = (t, v) => { this.store[t] = String(v); };
+    this.setData = (t, v) => {
+      this.store[t] = String(v);
+    };
     this.getData = (t) => this.store[t] || "";
     this.dropEffect = "";
     this.effectAllowed = "";
@@ -390,9 +409,7 @@ test("last row 'Move down' is disabled", () => {
 
 test("image alt falls back to 'Slide N' when title is empty", () => {
   mount({
-    slides: [
-      { id: 1, title: "", visible: true, objectKey: "obj/with.png" },
-    ],
+    slides: [{ id: 1, title: "", visible: true, objectKey: "obj/with.png" }],
   });
   const img = screen.getByRole("img", { name: /Slide 1/i });
   expect(img).toBeInTheDocument();
@@ -407,7 +424,9 @@ test("placeholder is shown with no preview URL (no objectKey + no lessonId) and 
   const wrap = document.querySelector(".lsm-placeholder");
   expect(wrap).toBeTruthy();
   expect(within(wrap).getByText(/^Page 1$/i)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Retry/i })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /Retry/i })
+  ).not.toBeInTheDocument();
 });
 
 test("bust cache uses updatedAt when _rev/etag are absent", () => {

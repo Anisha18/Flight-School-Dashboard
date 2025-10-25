@@ -8,7 +8,7 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [errors, setErrors] = useState({});
-  const [banner, setBanner] = useState("");      // ⬅️ top error banner text
+  const [banner, setBanner] = useState(""); // top error banner text
 
   const [groups, setGroups] = useState([]);
   const [users, setUsers] = useState([]);
@@ -18,7 +18,7 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
     if (!visible) return;
     setName("");
     setErrors({});
-    setBanner("");                                 // reset banner on open
+    setBanner(""); // reset banner on open
     setLoadingLists(true);
 
     const fetchLists = async () => {
@@ -40,7 +40,8 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
 
   const counts = useMemo(() => {
     const m = new Map();
-    for (const u of users) (u.groups || []).forEach(g => g && m.set(g, (m.get(g) || 0) + 1));
+    for (const u of users)
+      (u.groups || []).forEach((g) => g && m.set(g, (m.get(g) || 0) + 1));
     return m;
   }, [users]);
 
@@ -51,7 +52,7 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
   }, [groups, counts]);
 
   const dupSet = useMemo(
-    () => new Set(groups.map(g => (g.name || "").toLowerCase().trim())),
+    () => new Set(groups.map((g) => (g.name || "").toLowerCase().trim())),
     [groups]
   );
 
@@ -85,13 +86,14 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
         { name: name.trim() },
         { timeout: 10000 }
       );
-      setGroups(prev => [...prev, saved]);
+      setGroups((prev) => [...prev, saved]);
       onSaved?.(saved);
     } catch (err) {
-      const text = err?.response?.status === 409
-        ? "A group with this name already exists"
-        : err?.response?.data?.message || "Failed to create group.";
-      setBanner(text);                            // show server error in banner
+      const text =
+        err?.response?.status === 409
+          ? "A group with this name already exists"
+          : err?.response?.data?.message || "Failed to create group.";
+      setBanner(text); // show server error in banner
     } finally {
       setCreating(false);
     }
@@ -126,7 +128,10 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
-                if (errors.name || banner) { setErrors({}); setBanner(""); }
+                if (errors.name || banner) {
+                  setErrors({});
+                  setBanner("");
+                }
               }}
               maxLength={60}
               autoFocus
@@ -139,7 +144,11 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
             <button type="button" className="btn btn-outline" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={creating}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={creating}
+            >
               {creating ? "Creating..." : "Create"}
             </button>
           </div>
@@ -148,7 +157,9 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
         <section className="ag-section ag-section--extra-space">
           <div className="ag-section-title">Current Groups</div>
 
-          <div className={`group-table-outer ${needsScroll ? "" : "no-scroll"}`}>
+          <div
+            className={`group-table-outer ${needsScroll ? "" : "no-scroll"}`}
+          >
             <div className="group-table-scroller">
               <table className="group-table">
                 <thead>
@@ -158,25 +169,53 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {loadingLists && <tr><td colSpan="2">Loading…</td></tr>}
+                  {loadingLists && (
+                    <tr>
+                      <td colSpan="2">Loading…</td>
+                    </tr>
+                  )}
                   {!loadingLists && sortedGroups.length === 0 && (
-                    <tr><td colSpan="2">No groups yet.</td></tr>
+                    <tr>
+                      <td colSpan="2">No groups yet.</td>
+                    </tr>
                   )}
                   {sortedGroups.map((g) => (
                     <tr key={g._id || g.name}>
-                      <td><span className="ag-name">{g.name}</span></td>
+                      <td>
+                        <span className="ag-name">{g.name}</span>
+                      </td>
                       <td className="num">
                         <div className="count-cell">
-                          <span className="count-num">{counts.get(g.name) || 0}</span>
+                          <span className="count-num">
+                            {counts.get(g.name) || 0}
+                          </span>
                           <button
                             className="icon-btn"
-                            onClick={() => { onJumpToGroup?.(g); onClose?.(); }}
+                            onClick={() => {
+                              onJumpToGroup?.(g);
+                              onClose?.();
+                            }}
                             title="Open this group in Student Group page"
                             aria-label="Open group"
                           >
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                              <path d="M12 20h9" strokeWidth="2" strokeLinecap="round"/>
-                              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                            <svg
+                              width="18"
+                              height="18"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                            >
+                              <path
+                                d="M12 20h9"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                              />
+                              <path
+                                d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
                             </svg>
                           </button>
                         </div>

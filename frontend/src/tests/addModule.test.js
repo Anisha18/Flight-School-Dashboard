@@ -42,7 +42,11 @@ beforeEach(() => {
     const msg = first && (first.message || String(first));
 
     // React act() / state-update warnings
-    if (/not wrapped in act|ReactDOMTestUtils\.act|Warning:.*(update|layout|act)/i.test(msg)) {
+    if (
+      /not wrapped in act|ReactDOMTestUtils\.act|Warning:.*(update|layout|act)/i.test(
+        msg
+      )
+    ) {
       return;
     }
     // Expected error objects thrown in specific tests:
@@ -87,14 +91,12 @@ afterEach(() => {
 const makeFile = (name, type = "application/pdf", content = "x") =>
   new File([content], name, { type });
 
-const getModuleTitle = () =>
-  screen.getByPlaceholderText(/Eg\. Pre Solo/i);
+const getModuleTitle = () => screen.getByPlaceholderText(/Eg\. Pre Solo/i);
 
 const getLessonTitle = () =>
   screen.getByPlaceholderText(/Eg\. Medium Level Turns/i);
 
-const getSaveBtn = () =>
-  screen.getByRole("button", { name: /^Save$/i });
+const getSaveBtn = () => screen.getByRole("button", { name: /^Save$/i });
 
 const getCloseBtn = (container) =>
   within(container.querySelector(".amodal")).getByRole("button", {
@@ -124,19 +126,38 @@ describe("AddModule modal", () => {
     // set titles + file
     await userEvent.type(getModuleTitle(), "Pre Solo");
     await userEvent.type(getLessonTitle(), "Lesson");
-    await userEvent.upload(getFileInput(), makeFile("ok.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      makeFile("ok.pdf", "application/pdf")
+    );
     expect(await screen.findByText("ok.pdf")).toBeInTheDocument();
 
     // close then reopen
-    rerender(<AddModule visible={false} existingTitles={[]} onClose={jest.fn()} onAddDraft={jest.fn()} />);
-    rerender(<AddModule visible={true} existingTitles={[]} onClose={jest.fn()} onAddDraft={jest.fn()} />);
+    rerender(
+      <AddModule
+        visible={false}
+        existingTitles={[]}
+        onClose={jest.fn()}
+        onAddDraft={jest.fn()}
+      />
+    );
+    rerender(
+      <AddModule
+        visible={true}
+        existingTitles={[]}
+        onClose={jest.fn()}
+        onAddDraft={jest.fn()}
+      />
+    );
 
     // state cleared
     expect(await screen.findByText(/Add Module/i)).toBeInTheDocument();
     expect(getModuleTitle()).toHaveValue("");
     expect(getLessonTitle()).toHaveValue("");
     expect(screen.queryByText("ok.pdf")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Module title is required\./i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Module title is required\./i)
+    ).not.toBeInTheDocument();
   });
 
   /* ----------------------------- Validation & banners ---------------------------- */
@@ -277,7 +298,10 @@ describe("AddModule modal", () => {
         bubbles: true,
         cancelable: true,
         dataTransfer: {
-          files: [makeFile("a.pdf", "application/pdf"), makeFile("b.pdf", "application/pdf")],
+          files: [
+            makeFile("a.pdf", "application/pdf"),
+            makeFile("b.pdf", "application/pdf"),
+          ],
         },
       });
     });
@@ -326,7 +350,9 @@ describe("AddModule modal", () => {
     await userEvent.upload(getFileInput(), f);
 
     expect(await screen.findByText(ALLOWED_BANNER_RX)).toBeInTheDocument();
-    expect(screen.queryByText(/looks-like-a-pdf\.pdf/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/looks-like-a-pdf\.pdf/i)
+    ).not.toBeInTheDocument();
     expect(getUpload().className).toMatch(/is-invalid/);
   });
 
@@ -339,7 +365,9 @@ describe("AddModule modal", () => {
         bubbles: true,
         cancelable: true,
         dataTransfer: {
-          files: [new File(["x"], "video.mp4", { type: "application/octet-stream" })],
+          files: [
+            new File(["x"], "video.mp4", { type: "application/octet-stream" }),
+          ],
         },
       });
     });
@@ -354,7 +382,10 @@ describe("AddModule modal", () => {
   test("clears selected file when lessonTitle becomes empty", async () => {
     mount();
     await userEvent.type(getLessonTitle(), "Has lesson");
-    await userEvent.upload(getFileInput(), makeFile("ok.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      makeFile("ok.pdf", "application/pdf")
+    );
     expect(await screen.findByText("ok.pdf")).toBeInTheDocument();
 
     await userEvent.clear(getLessonTitle());
@@ -372,7 +403,10 @@ describe("AddModule modal", () => {
 
     await userEvent.type(getModuleTitle(), "  My Title  ");
     await userEvent.type(getLessonTitle(), "  Lesson 1  ");
-    await userEvent.upload(getFileInput(), makeFile("deck.ppt", "application/vnd.ms-powerpoint"));
+    await userEvent.upload(
+      getFileInput(),
+      makeFile("deck.ppt", "application/vnd.ms-powerpoint")
+    );
 
     await userEvent.click(getSaveBtn());
 
@@ -458,7 +492,10 @@ describe("AddModule modal", () => {
 
     await userEvent.type(getModuleTitle(), "Uploader");
     await userEvent.type(getLessonTitle(), "L");
-    const localFile = makeFile("deck.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    const localFile = makeFile(
+      "deck.pptx",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    );
     await userEvent.upload(getFileInput(), localFile);
 
     await userEvent.click(getSaveBtn());
@@ -483,8 +520,7 @@ describe("AddModule modal", () => {
         file: {
           fileName: "server_deck.pptx",
           fileUrl: "https://cdn.example/abc",
-          mime:
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
           size: 12345,
         },
       })
@@ -507,7 +543,10 @@ describe("AddModule modal", () => {
 
     await userEvent.type(getModuleTitle(), "Uploader");
     await userEvent.type(getLessonTitle(), "L");
-    await userEvent.upload(getFileInput(), makeFile("briefing.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      makeFile("briefing.pdf", "application/pdf")
+    );
 
     await userEvent.click(getSaveBtn());
 
@@ -525,7 +564,10 @@ describe("AddModule modal", () => {
 
     await userEvent.type(getModuleTitle(), "Uploader");
     await userEvent.type(getLessonTitle(), "L");
-    await userEvent.upload(getFileInput(), makeFile("briefing.pdf", "application/pdf"));
+    await userEvent.upload(
+      getFileInput(),
+      makeFile("briefing.pdf", "application/pdf")
+    );
     await userEvent.click(getSaveBtn());
 
     expect(
@@ -648,13 +690,17 @@ describe("AddModule modal", () => {
   test("uploadOnSave: missing fileUrl & size → falls back to '' and localFile.size; sends auth headers", async () => {
     // Local file with known byte length
     const localContent = "abcde"; // 5 bytes
-    const localFile = new File([localContent], "briefing.pdf", { type: "application/pdf" });
+    const localFile = new File([localContent], "briefing.pdf", {
+      type: "application/pdf",
+    });
 
     const fetchSpy = jest
       .spyOn(global, "fetch")
       .mockImplementation((url, opts) => {
         // Headers merged from getAuthHeaders
-        expect(opts.headers).toMatchObject({ Authorization: "Bearer token123" });
+        expect(opts.headers).toMatchObject({
+          Authorization: "Bearer token123",
+        });
         // Content-Type should not be manually set when using FormData
         expect(opts.headers["Content-Type"]).toBeUndefined();
 
@@ -719,7 +765,9 @@ describe("AddModule modal", () => {
     await userEvent.click(getSaveBtn());
 
     // Save should be blocked (no onAddDraft), banner shown, chip remains
-    expect(await screen.findByText(/File exceeds 1GB limit\./i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/File exceeds 1GB limit\./i)
+    ).toBeInTheDocument();
     expect(onAddDraft).not.toHaveBeenCalled();
     expect(screen.getByText("ok.pdf")).toBeInTheDocument(); // file not cleared by validate()
   });

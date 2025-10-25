@@ -30,7 +30,8 @@ const mockNavigate = jest.fn();
 jest.mock("react-router-dom", () => {
   const React = require("react");
   return {
-    BrowserRouter: ({ children }) => React.createElement(React.Fragment, null, children),
+    BrowserRouter: ({ children }) =>
+      React.createElement(React.Fragment, null, children),
     useNavigate: () => mockNavigate,
   };
 });
@@ -46,7 +47,12 @@ jest.mock("react-select", () => {
     ),
   };
 
-  function MockSelect({ options = [], onChange, placeholder, components: injected }) {
+  function MockSelect({
+    options = [],
+    onChange,
+    placeholder,
+    components: injected,
+  }) {
     const [currentValue, setCurrentValue] = React.useState("");
 
     const handleChange = (e) => {
@@ -65,10 +71,16 @@ jest.mock("react-select", () => {
           <injected.SingleValue selectProps={{ placeholder }} />
         ) : null}
 
-        <select data-testid="group-select" value={currentValue} onChange={handleChange}>
+        <select
+          data-testid="group-select"
+          value={currentValue}
+          onChange={handleChange}
+        >
           <option value="">{placeholder}</option>
           {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
           ))}
         </select>
       </div>
@@ -82,16 +94,23 @@ jest.mock("react-select", () => {
 jest.mock("../components/toast.js", () => ({ message, type, onClose }) => (
   <div data-testid="toast" className={`toast-${type}`}>
     <span>{message}</span>
-    <button onClick={onClose} data-testid="toast-close">×</button>
+    <button onClick={onClose} data-testid="toast-close">
+      ×
+    </button>
   </div>
 ));
-jest.mock("../components/successMessage.js", () => ({ show, message, onClose }) =>
-  show ? (
-    <div data-testid="success-message">
-      <span>{message}</span>
-      <button onClick={onClose} data-testid="success-close">×</button>
-    </div>
-  ) : null
+jest.mock(
+  "../components/successMessage.js",
+  () =>
+    ({ show, message, onClose }) =>
+      show ? (
+        <div data-testid="success-message">
+          <span>{message}</span>
+          <button onClick={onClose} data-testid="success-close">
+            ×
+          </button>
+        </div>
+      ) : null
 );
 
 // Quiet console for clean output on green runs
@@ -123,7 +142,9 @@ const renderNewCourseCreate = (opts = {}) => {
     ],
     postShouldFail = false,
     getGroupsShouldFail = false,
-    errorResponse = { response: { data: { message: "Course creation failed" } } },
+    errorResponse = {
+      response: { data: { message: "Course creation failed" } },
+    },
   } = opts;
 
   process.env.REACT_APP_API_BASE = "http://api";
@@ -141,7 +162,9 @@ const renderNewCourseCreate = (opts = {}) => {
   if (postShouldFail) {
     axios.post.mockRejectedValue(errorResponse);
   } else {
-    axios.post.mockResolvedValue({ data: { _id: "new-course-id", title: "Test Course" } });
+    axios.post.mockResolvedValue({
+      data: { _id: "new-course-id", title: "Test Course" },
+    });
   }
 
   return render(<NewCourseCreate />);
@@ -158,7 +181,9 @@ describe("NewCourseCreate component (.js)", () => {
     expect(screen.getByText("Module Title (optional)")).toBeInTheDocument();
     expect(screen.getByText("Lesson Title (optional)")).toBeInTheDocument();
     expect(screen.getByText("Upload (optional)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Create Course/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Create Course/i })
+    ).toBeInTheDocument();
   });
 
   test("loads and displays groups correctly", async () => {
@@ -191,7 +216,9 @@ describe("NewCourseCreate component (.js)", () => {
     const selectedTag = document.querySelector(".group-tag-ncc.selected");
     await userEvent.click(selectedTag);
     await waitFor(() =>
-      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBeGreaterThanOrEqual(0)
+      expect(
+        document.querySelectorAll(".group-tag-ncc.selected").length
+      ).toBeGreaterThanOrEqual(0)
     );
   });
 
@@ -199,15 +226,21 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
     // precise, non-ambiguous checks
-    expect(screen.getByTestId("rs-placeholder")).toHaveTextContent("Search here…");
-    expect(screen.getByTestId("group-select")).toHaveDisplayValue("Search here…");
+    expect(screen.getByTestId("rs-placeholder")).toHaveTextContent(
+      "Search here…"
+    );
+    expect(screen.getByTestId("group-select")).toHaveDisplayValue(
+      "Search here…"
+    );
   });
 
   // Executes NoSingleValue -> components.Placeholder
   test("NoSingleValue renders Placeholder text via components.Placeholder", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId("rs-placeholder")).toHaveTextContent("Search here…");
+    expect(screen.getByTestId("rs-placeholder")).toHaveTextContent(
+      "Search here…"
+    );
   });
 
   test("Create button enables only with title; busy label shown while saving", async () => {
@@ -222,7 +255,9 @@ describe("NewCourseCreate component (.js)", () => {
 
     axios.post.mockImplementationOnce(() => new Promise(() => {}));
     await userEvent.click(btn);
-    expect(screen.getByRole("button", { name: /Creating…/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Creating…/i })
+    ).toBeInTheDocument();
   });
 
   test("accepts input in all fields", async () => {
@@ -246,7 +281,9 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
     expect(screen.getByText("Upload (optional)")).toBeInTheDocument();
-    expect(screen.getByText("Drag and Drop or Click to upload")).toBeInTheDocument();
+    expect(
+      screen.getByText("Drag and Drop or Click to upload")
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/Accepted File Type:\s*mp4,\s*pdf,\s*ppt,\s*pptx/i)
     ).toBeInTheDocument();
@@ -257,8 +294,13 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Course X");
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Course X"
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
     expect(await screen.findByTestId("success-message")).toBeInTheDocument();
 
     act(() => jest.advanceTimersByTime(1300));
@@ -270,41 +312,71 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate({ postShouldFail: true });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Fail");
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Fail"
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     // mocked errorResponse.message is "Course creation failed"
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/Course creation failed/i);
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /Course creation failed/i
+    );
   });
 
   test("specific 400 error bubbles to toast", async () => {
-    const error400 = { response: { status: 400, data: { message: "Course already exists" } } };
+    const error400 = {
+      response: { status: 400, data: { message: "Course already exists" } },
+    };
     renderNewCourseCreate({ postShouldFail: true, errorResponse: error400 });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Dup");
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Dup"
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
-    expect(await screen.findByText("Course already exists")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Course already exists")
+    ).toBeInTheDocument();
   });
 
   test("close error toast and success message", async () => {
     renderNewCourseCreate({ postShouldFail: true });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "X");
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "X"
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
     await userEvent.click(await screen.findByTestId("toast-close"));
-    await waitFor(() => expect(screen.queryByTestId("toast")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByTestId("toast")).not.toBeInTheDocument()
+    );
 
     jest.useFakeTimers();
     axios.post.mockResolvedValueOnce({ data: { ok: 1 } });
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Y");
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Y"
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
     const sm = await screen.findByTestId("success-message");
     expect(sm).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("success-close"));
-    await waitFor(() => expect(screen.queryByTestId("success-message")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByTestId("success-message")).not.toBeInTheDocument()
+    );
     jest.useRealTimers();
   });
 
@@ -321,7 +393,9 @@ describe("NewCourseCreate component (.js)", () => {
     await userEvent.type(lesson, "L");
     await userEvent.selectOptions(screen.getByTestId("group-select"), "g1");
 
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
     await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
     await waitFor(() => {
       expect(course).toHaveValue("");
@@ -333,7 +407,9 @@ describe("NewCourseCreate component (.js)", () => {
   test("groups loading error shows toast", async () => {
     renderNewCourseCreate({ getGroupsShouldFail: true });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/Failed to load groups/i);
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /Failed to load groups/i
+    );
   });
 
   test("back button triggers navigate('/media')", async () => {
@@ -366,7 +442,10 @@ describe("NewCourseCreate component (.js)", () => {
   test("file picker: no files -> no-op", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
     const input = document.querySelector('input[type="file"]');
     fireEvent.change(input, { target: { files: [] } });
     expect(screen.queryByTestId("toast")).toBeNull();
@@ -375,28 +454,42 @@ describe("NewCourseCreate component (.js)", () => {
   test("busy guards: onDrop/onPick ignored during save", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "C");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "C"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
+    });
     const input = document.querySelector('input[type="file"]');
 
     // keep POST pending => busy
     axios.post.mockImplementationOnce(() => new Promise(() => {}));
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     await act(async () => {
       fireEvent.drop(dz, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: { files: [new File(["x"], "d.pdf", { type: "application/pdf" })] },
+        dataTransfer: {
+          files: [new File(["x"], "d.pdf", { type: "application/pdf" })],
+        },
       });
     });
     expect(screen.queryByText("d.pdf")).toBeNull();
 
     await act(async () => {
       fireEvent.change(input, {
-        target: { files: [new File(["x"], "p.pdf", { type: "application/pdf" })] },
+        target: {
+          files: [new File(["x"], "p.pdf", { type: "application/pdf" })],
+        },
       });
     });
     expect(screen.queryByText("p.pdf")).toBeNull();
@@ -406,13 +499,18 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
+    });
 
     let evt = new Event("dragover", { bubbles: true, cancelable: true });
     dz.dispatchEvent(evt);
     expect(evt.defaultPrevented).toBe(false);
 
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
     evt = new Event("dragover", { bubbles: true, cancelable: true });
     dz.dispatchEvent(evt);
     expect(evt.defaultPrevented).toBe(true);
@@ -421,9 +519,14 @@ describe("NewCourseCreate component (.js)", () => {
   test("dropzone click triggers hidden input click (onClick branch)", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
+    });
     const input = document.querySelector('input[type="file"]');
     const spy = jest.spyOn(input, "click");
 
@@ -435,9 +538,14 @@ describe("NewCourseCreate component (.js)", () => {
   test("dropzone ignores non-Enter/Space keys (negative onKeyDown path)", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
+    });
     const input = document.querySelector('input[type="file"]');
     const spy = jest.spyOn(input, "click");
 
@@ -451,9 +559,14 @@ describe("NewCourseCreate component (.js)", () => {
   test("drag & drop: multi-file, bad MIME, valid, no-files no-op", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
+    });
 
     await act(async () => {
       fireEvent.drop(dz, {
@@ -467,22 +580,30 @@ describe("NewCourseCreate component (.js)", () => {
         },
       });
     });
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/Please drop a single file/i);
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /Please drop a single file/i
+    );
 
     await act(async () => {
       fireEvent.drop(dz, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: { files: [new File(["x"], "bad.pdf", { type: "text/plain" })] },
+        dataTransfer: {
+          files: [new File(["x"], "bad.pdf", { type: "text/plain" })],
+        },
       });
     });
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/Only \.mp4, \.pdf, \.ppt, \.pptx/i);
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /Only \.mp4, \.pdf, \.ppt, \.pptx/i
+    );
 
     await act(async () => {
       fireEvent.drop(dz, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: { files: [new File(["x"], "ok.pdf", { type: "application/pdf" })] },
+        dataTransfer: {
+          files: [new File(["x"], "ok.pdf", { type: "application/pdf" })],
+        },
       });
     });
     expect(await screen.findByText("ok.pdf")).toBeInTheDocument();
@@ -490,7 +611,11 @@ describe("NewCourseCreate component (.js)", () => {
     // dropping with no files is a pure no-op
     const chip = screen.getByText("ok.pdf");
     await act(async () => {
-      fireEvent.drop(dz, { bubbles: true, cancelable: true, dataTransfer: { files: [] } });
+      fireEvent.drop(dz, {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: { files: [] },
+      });
     });
     expect(chip).toBeInTheDocument();
   });
@@ -498,11 +623,16 @@ describe("NewCourseCreate component (.js)", () => {
   test("file size hint shows MB; MIME '' + valid ext allowed", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
-      new File([new Uint8Array(1024)], "one-kb.pdf", { type: "application/pdf" })
+      new File([new Uint8Array(1024)], "one-kb.pdf", {
+        type: "application/pdf",
+      })
     );
     expect(screen.getByText(/•\s*0\.0 MB/i)).toBeInTheDocument();
 
@@ -516,20 +646,38 @@ describe("NewCourseCreate component (.js)", () => {
   test("very large file (size > 1GB) rejected with specific message", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
-    const huge = { name: "huge.mp4", type: "video/mp4", size: 1024 * 1024 * 1024 + 1 };
-    await act(async () => {
-      fireEvent.drop(dz, { bubbles: true, cancelable: true, dataTransfer: { files: [huge] } });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
     });
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/File exceeds 1GB limit/i);
+    const huge = {
+      name: "huge.mp4",
+      type: "video/mp4",
+      size: 1024 * 1024 * 1024 + 1,
+    };
+    await act(async () => {
+      fireEvent.drop(dz, {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: { files: [huge] },
+      });
+    });
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /File exceeds 1GB limit/i
+    );
   });
 
   test("remove-file button clears chip when canUpload is true", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
@@ -538,15 +686,22 @@ describe("NewCourseCreate component (.js)", () => {
     expect(await screen.findByText("remove-me.pdf")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /Remove file/i }));
-    await waitFor(() => expect(screen.queryByText("remove-me.pdf")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText("remove-me.pdf")).not.toBeInTheDocument()
+    );
   });
 
   test("dropzone Enter/Space invoke hidden input click (onKeyDown positive path)", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
+    });
     const input = document.querySelector('input[type="file"]');
     const spy = jest.spyOn(input, "click");
 
@@ -574,13 +729,21 @@ describe("NewCourseCreate component (.js)", () => {
 
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "C");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "C"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L"
+    );
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
       new File(["x"], "local.pdf", { type: "application/pdf" })
     );
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     await waitFor(() =>
       expect(axios.post).toHaveBeenCalledWith(
@@ -615,15 +778,23 @@ describe("NewCourseCreate component (.js)", () => {
 
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "C2");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L2");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "C2"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L2"
+    );
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
       new File(["x"], "local.pptx", {
         type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       })
     );
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     await waitFor(() =>
       expect(axios.post).toHaveBeenCalledWith(
@@ -650,15 +821,25 @@ describe("NewCourseCreate component (.js)", () => {
 
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "X");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "X"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L"
+    );
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
       new File(["x"], "local.pdf", { type: "application/pdf" })
     );
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/Upload response missing fileName\/mime/i);
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /Upload response missing fileName\/mime/i
+    );
 
     act(() => jest.advanceTimersByTime(1300));
     jest.useRealTimers();
@@ -674,13 +855,21 @@ describe("NewCourseCreate component (.js)", () => {
 
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Y");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Y"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L"
+    );
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
       new File(["x"], "local.pdf", { type: "application/pdf" })
     );
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     expect(await screen.findByTestId("toast")).toHaveTextContent(/Nope/);
 
@@ -707,16 +896,28 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "WithSizeFallback");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "Lesson");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "WithSizeFallback"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "Lesson"
+    );
 
-    const local = new File([new Uint8Array(2048)], "local.pdf", { type: "application/pdf" }); // 2KB
+    const local = new File([new Uint8Array(2048)], "local.pdf", {
+      type: "application/pdf",
+    }); // 2KB
     await userEvent.upload(document.querySelector('input[type="file"]'), local);
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     // Expect posted payload file.size to equal local file size (2048)
     await waitFor(() => {
-      const [, payload] = axios.post.mock.calls.find(c => c[0] === "http://api/api/course");
+      const [, payload] = axios.post.mock.calls.find(
+        (c) => c[0] === "http://api/api/course"
+      );
       expect(payload.file.fileName).toBe("no-size.pdf");
       expect(payload.file.mime).toBe("application/pdf");
       expect(payload.file.size).toBe(local.size); // fallback to local size
@@ -733,15 +934,25 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
       new File(["x"], "bad.txt", { type: "text/plain" })
     );
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Now Title");
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Now Title"
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/Only \.mp4, \.pdf, \.ppt, \.pptx/i);
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /Only \.mp4, \.pdf, \.ppt, \.pptx/i
+    );
   });
 
   /* -------------------------- Extra coverage edges -------------------------- */
@@ -773,7 +984,9 @@ describe("NewCourseCreate component (.js)", () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+    const dz = screen.getByRole("button", {
+      name: /Drag and Drop or Click to upload/i,
+    });
     const input = document.querySelector('input[type="file"]');
     const spy = jest.spyOn(input, "click");
 
@@ -786,7 +999,9 @@ describe("NewCourseCreate component (.js)", () => {
       fireEvent.drop(dz, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: { files: [new File(["x"], "ignored.pdf", { type: "application/pdf" })] },
+        dataTransfer: {
+          files: [new File(["x"], "ignored.pdf", { type: "application/pdf" })],
+        },
       });
     });
     expect(screen.queryByText("ignored.pdf")).toBeNull();
@@ -797,23 +1012,35 @@ describe("NewCourseCreate component (.js)", () => {
 
   test("uploadToServer: fetch rejects -> error surfaces in toast", async () => {
     jest.useFakeTimers();
-    jest.spyOn(global, "fetch").mockImplementationOnce(() => Promise.reject(new Error("network broke")));
+    jest
+      .spyOn(global, "fetch")
+      .mockImplementationOnce(() => Promise.reject(new Error("network broke")));
 
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "C");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "C"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L"
+    );
 
     await userEvent.upload(
       document.querySelector('input[type="file"]'),
       new File(["x"], "local.pdf", { type: "application/pdf" })
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     // The thrown error should be surfaced by the error toast
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/network broke/i);
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /network broke/i
+    );
 
     act(() => jest.advanceTimersByTime(1300));
     jest.useRealTimers();
@@ -831,19 +1058,28 @@ describe("NewCourseCreate component (.js)", () => {
     );
     await userEvent.selectOptions(sel, "g1");
     await waitFor(() =>
-      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(1)
+      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(
+        1
+      )
     );
 
     // Enter title to enable submit, then force busy by keeping POST pending
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Busy");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Busy"
+    );
     axios.post.mockImplementationOnce(() => new Promise(() => {}));
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     // Try to deselect a selected tag while busy -> should be ignored
     const tag = document.querySelector(".group-tag-ncc.selected");
     await userEvent.click(tag);
     await waitFor(() =>
-      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(1)
+      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(
+        1
+      )
     );
   });
 
@@ -852,8 +1088,14 @@ describe("NewCourseCreate component (.js)", () => {
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
     // allow submit
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "HasTitle");
-    await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "HasTitle"
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/Medium Level Turns/i),
+      "L1"
+    );
 
     // Name without an allowed extension but with application/pdf MIME
     await userEvent.upload(
@@ -862,8 +1104,12 @@ describe("NewCourseCreate component (.js)", () => {
     );
 
     // Submit -> validateFile should reject due to extension
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
-    expect(await screen.findByTestId("toast")).toHaveTextContent(/Only \.mp4, \.pdf, \.ppt, \.pptx/i);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
+    expect(await screen.findByTestId("toast")).toHaveTextContent(
+      /Only \.mp4, \.pdf, \.ppt, \.pptx/i
+    );
   });
 
   test("resets selected groups after successful submission", async () => {
@@ -878,18 +1124,27 @@ describe("NewCourseCreate component (.js)", () => {
     );
     await userEvent.selectOptions(sel, "g2");
     await waitFor(() =>
-      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(1)
+      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(
+        1
+      )
     );
 
-    await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Course Z");
-    await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
+    await userEvent.type(
+      screen.getByPlaceholderText(/Please enter course title/i),
+      "Course Z"
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Create Course/i })
+    );
 
     // success -> navigate after timer
     expect(await screen.findByTestId("success-message")).toBeInTheDocument();
 
     // groups should be reset too
     await waitFor(() =>
-      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(0)
+      expect(document.querySelectorAll(".group-tag-ncc.selected").length).toBe(
+        0
+      )
     );
 
     act(() => jest.advanceTimersByTime(1300));
@@ -901,7 +1156,9 @@ describe("NewCourseCreate component (.js)", () => {
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
     // With empty lesson title, canUpload=false -> wrapper should have 'disabled-upload'
-    const wrappers = document.querySelectorAll(".modules-list-ncc.disabled-upload");
+    const wrappers = document.querySelectorAll(
+      ".modules-list-ncc.disabled-upload"
+    );
     expect(wrappers.length).toBeGreaterThan(0);
   });
 });
@@ -926,19 +1183,29 @@ test("uploadToServer: top-level shape without fileUrl -> defaults to '' (and siz
   renderNewCourseCreate();
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-  await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "WithUrlFallback");
-  await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "Lesson");
+  await userEvent.type(
+    screen.getByPlaceholderText(/Please enter course title/i),
+    "WithUrlFallback"
+  );
+  await userEvent.type(
+    screen.getByPlaceholderText(/Medium Level Turns/i),
+    "Lesson"
+  );
 
-  const local = new File([new Uint8Array(4096)], "local.pdf", { type: "application/pdf" }); // 4 KB
+  const local = new File([new Uint8Array(4096)], "local.pdf", {
+    type: "application/pdf",
+  }); // 4 KB
   await userEvent.upload(document.querySelector('input[type="file"]'), local);
   await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
 
   await waitFor(() => {
-    const [, payload] = axios.post.mock.calls.find(c => c[0] === "http://api/api/course");
+    const [, payload] = axios.post.mock.calls.find(
+      (c) => c[0] === "http://api/api/course"
+    );
     expect(payload.file.fileName).toBe("nourl.pdf");
-    expect(payload.file.fileUrl).toBe("");          // <- defaulted here
+    expect(payload.file.fileUrl).toBe(""); // <- defaulted here
     expect(payload.file.mime).toBe("application/pdf");
-    expect(payload.file.size).toBe(local.size);     // <- local size fallback
+    expect(payload.file.size).toBe(local.size); // <- local size fallback
   });
 
   act(() => jest.advanceTimersByTime(1300));
@@ -958,7 +1225,10 @@ test("uploadToServer: json() rejects -> 'Upload response missing fileName/mime.'
   renderNewCourseCreate();
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-  await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "FailJson");
+  await userEvent.type(
+    screen.getByPlaceholderText(/Please enter course title/i),
+    "FailJson"
+  );
   await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L");
   await userEvent.upload(
     document.querySelector('input[type="file"]'),
@@ -966,7 +1236,9 @@ test("uploadToServer: json() rejects -> 'Upload response missing fileName/mime.'
   );
 
   await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
-  expect(await screen.findByTestId("toast")).toHaveTextContent(/Upload response missing fileName\/mime/i);
+  expect(await screen.findByTestId("toast")).toHaveTextContent(
+    /Upload response missing fileName\/mime/i
+  );
 
   act(() => jest.advanceTimersByTime(1300));
   jest.useRealTimers();
@@ -978,7 +1250,10 @@ test("back button is disabled while busy=true during create", async () => {
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
   // enter title to enable submit
-  await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "BusyCheck");
+  await userEvent.type(
+    screen.getByPlaceholderText(/Please enter course title/i),
+    "BusyCheck"
+  );
 
   // keep POST pending so busy stays true
   axios.post.mockImplementationOnce(() => new Promise(() => {}));
@@ -1009,7 +1284,9 @@ test("race: clicking Create right after clearing title triggers required-title b
 
   // Should not attempt POST; should surface required-title error
   expect(axios.post).not.toHaveBeenCalled();
-  expect(await screen.findByTestId("toast")).toHaveTextContent(/Course title is required/i);
+  expect(await screen.findByTestId("toast")).toHaveTextContent(
+    /Course title is required/i
+  );
 });
 
 test("re-validate: file becomes invalid before submit -> error branch in handleCreateCourse", async () => {
@@ -1020,12 +1297,18 @@ test("re-validate: file becomes invalid before submit -> error branch in handleC
   const lesson = screen.getByPlaceholderText(/Medium Level Turns/i);
   await userEvent.type(lesson, "L1");
 
-  const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+  const dz = screen.getByRole("button", {
+    name: /Drag and Drop or Click to upload/i,
+  });
 
   // Use a plain object so we can mutate it after it's stored in state
   const f = { name: "ok.pdf", type: "application/pdf", size: 100 };
   await act(async () => {
-    fireEvent.drop(dz, { bubbles: true, cancelable: true, dataTransfer: { files: [f] } });
+    fireEvent.drop(dz, {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: { files: [f] },
+    });
   });
   expect(await screen.findByText("ok.pdf")).toBeInTheDocument();
 
@@ -1034,11 +1317,16 @@ test("re-validate: file becomes invalid before submit -> error branch in handleC
   f.type = "text/plain";
 
   // Enable submit and click
-  await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Has Title");
+  await userEvent.type(
+    screen.getByPlaceholderText(/Please enter course title/i),
+    "Has Title"
+  );
   await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
 
   // handleCreateCourse re-validation should trip and block submit
-  expect(await screen.findByTestId("toast")).toHaveTextContent(/Only \.mp4, \.pdf, \.ppt, \.pptx/i);
+  expect(await screen.findByTestId("toast")).toHaveTextContent(
+    /Only \.mp4, \.pdf, \.ppt, \.pptx/i
+  );
   expect(axios.post).not.toHaveBeenCalled();
 });
 test("uploadToServer: HTTP !ok and text() rejects -> generic 'Upload failed' surfaces", async () => {
@@ -1052,8 +1340,14 @@ test("uploadToServer: HTTP !ok and text() rejects -> generic 'Upload failed' sur
   renderNewCourseCreate();
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-  await userEvent.type(screen.getByPlaceholderText(/Please enter course title/i), "Z");
-  await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
+  await userEvent.type(
+    screen.getByPlaceholderText(/Please enter course title/i),
+    "Z"
+  );
+  await userEvent.type(
+    screen.getByPlaceholderText(/Medium Level Turns/i),
+    "L1"
+  );
   await userEvent.upload(
     document.querySelector('input[type="file"]'),
     new File(["x"], "up.pdf", { type: "application/pdf" })
@@ -1062,7 +1356,9 @@ test("uploadToServer: HTTP !ok and text() rejects -> generic 'Upload failed' sur
   await userEvent.click(screen.getByRole("button", { name: /Create Course/i }));
 
   // Should show generic fallback because text() rejected
-  expect(await screen.findByTestId("toast")).toHaveTextContent(/Upload failed/i);
+  expect(await screen.findByTestId("toast")).toHaveTextContent(
+    /Upload failed/i
+  );
 
   act(() => jest.advanceTimersByTime(1300));
   jest.useRealTimers();
@@ -1074,8 +1370,13 @@ test("fileError toast onClose clears the toast (multi-file drop path)", async ()
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
   // allow upload
-  await userEvent.type(screen.getByPlaceholderText(/Medium Level Turns/i), "L1");
-  const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+  await userEvent.type(
+    screen.getByPlaceholderText(/Medium Level Turns/i),
+    "L1"
+  );
+  const dz = screen.getByRole("button", {
+    name: /Drag and Drop or Click to upload/i,
+  });
 
   // Drop multiple files -> fileError toast
   await act(async () => {
@@ -1096,14 +1397,18 @@ test("fileError toast onClose clears the toast (multi-file drop path)", async ()
 
   // Close via Toast onClose handler (the fileError path)
   await userEvent.click(screen.getByTestId("toast-close"));
-  await waitFor(() => expect(screen.queryByTestId("toast")).not.toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.queryByTestId("toast")).not.toBeInTheDocument()
+  );
 });
 
 test("dropzone Enter key is ignored when canUpload=false (no hidden input click)", async () => {
   renderNewCourseCreate();
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
 
-  const dz = screen.getByRole("button", { name: /Drag and Drop or Click to upload/i });
+  const dz = screen.getByRole("button", {
+    name: /Drag and Drop or Click to upload/i,
+  });
   const input = document.querySelector('input[type="file"]');
   const spy = jest.spyOn(input, "click");
 

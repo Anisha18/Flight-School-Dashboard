@@ -31,9 +31,14 @@ export default function AddStudent({ visible, onClose, onSaved }) {
   useEffect(() => {
     if (!visible) return;
 
-    setFirstName(""); setLastName(""); setEmail(""); setDob("");
-    setGroupId(""); setInstructorId("");
-    setGroupSearch(""); setInstructorSearch("");
+    setFirstName("");
+    setLastName("");
+    setEmail("");
+    setDob("");
+    setGroupId("");
+    setInstructorId("");
+    setGroupSearch("");
+    setInstructorSearch("");
     setErrors({});
     setMsg(null);
 
@@ -41,7 +46,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
       try {
         const [g, i] = await Promise.all([
           axios.get(`${API_BASE}/api/groups`),
-          axios.get(`${API_BASE}/api/instructors`)
+          axios.get(`${API_BASE}/api/instructors`),
         ]);
         setGroups(g.data || []);
         setInstructors(i.data || []);
@@ -57,15 +62,19 @@ export default function AddStudent({ visible, onClose, onSaved }) {
   const validate = () => {
     const e = {};
     if (!firstName.trim()) e.firstName = "First name required";
-    else if (!NAME_RX.test(firstName.trim())) e.firstName = "Only letters are allowed";
+    else if (!NAME_RX.test(firstName.trim()))
+      e.firstName = "Only letters are allowed";
     if (!lastName.trim()) e.lastName = "Last name required";
-    else if (!NAME_RX.test(lastName.trim())) e.lastName = "Only letters are allowed";
+    else if (!NAME_RX.test(lastName.trim()))
+      e.lastName = "Only letters are allowed";
 
     if (!email.trim()) e.email = "Email required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Invalid email";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      e.email = "Invalid email";
 
     if (!dob) e.dob = "Date of birth required";
-    else if (new Date(dob) > new Date()) e.dob = "Date of birth cannot be in the future";
+    else if (new Date(dob) > new Date())
+      e.dob = "Date of birth cannot be in the future";
 
     if (!groupId) e.groupId = "Select a group";
     if (!instructorId) e.instructorId = "Select an instructor";
@@ -81,7 +90,14 @@ export default function AddStudent({ visible, onClose, onSaved }) {
     setMsg(null);
 
     try {
-      const payload = { firstName, lastName, email, dob, groupId, instructorId };
+      const payload = {
+        firstName,
+        lastName,
+        email,
+        dob,
+        groupId,
+        instructorId,
+      };
       await axios.post(`${API_BASE}/api/user`, payload);
       onSaved();
     } catch (err) {
@@ -101,23 +117,29 @@ export default function AddStudent({ visible, onClose, onSaved }) {
 
         <div className="row">
           <div className="field">
-            <label className="label" htmlFor="firstName-input">First Name</label>
+            <label className="label" htmlFor="firstName-input">
+              First Name
+            </label>
             <input
               id="firstName-input"
               className="input"
               value={firstName}
-              onChange={e => setFirstName(e.target.value)}
+              onChange={(e) => setFirstName(e.target.value)}
               placeholder="e.g., John"
             />
-            {errors.firstName && <div className="error">{errors.firstName}</div>}
+            {errors.firstName && (
+              <div className="error">{errors.firstName}</div>
+            )}
           </div>
           <div className="field">
-            <label className="label" htmlFor="lastName-input">Last Name</label>
+            <label className="label" htmlFor="lastName-input">
+              Last Name
+            </label>
             <input
               id="lastName-input"
               className="input"
               value={lastName}
-              onChange={e => setLastName(e.target.value)}
+              onChange={(e) => setLastName(e.target.value)}
               placeholder="e.g., Blair"
             />
             {errors.lastName && <div className="error">{errors.lastName}</div>}
@@ -125,32 +147,38 @@ export default function AddStudent({ visible, onClose, onSaved }) {
         </div>
 
         <div className="field">
-          <label className="label" htmlFor="email-input">Email</label>
+          <label className="label" htmlFor="email-input">
+            Email
+          </label>
           <input
             id="email-input"
             className="input"
             value={email}
-            onChange={e => setEmail(e.target.value)}
+            onChange={(e) => setEmail(e.target.value)}
             placeholder="e.g., jblair@gmail.com"
           />
           {errors.email && <div className="error">{errors.email}</div>}
         </div>
-        
+
         <div className="field">
-          <label className="label" htmlFor="dob-input">Date of Birth</label>
+          <label className="label" htmlFor="dob-input">
+            Date of Birth
+          </label>
           <input
             id="dob-input"
             className="input"
             type="date"
             value={dob}
-            onChange={e => setDob(e.target.value)}
+            onChange={(e) => setDob(e.target.value)}
           />
           {errors.dob && <div className="error">{errors.dob}</div>}
         </div>
 
         {/* Group Dropdown */}
         <div className="field">
-          <label className="label" htmlFor="group-search">Assign to Group</label>
+          <label className="label" htmlFor="group-search">
+            Assign to Group
+          </label>
 
           <div className="combo">
             <input
@@ -158,28 +186,36 @@ export default function AddStudent({ visible, onClose, onSaved }) {
               className="input"
               placeholder="Select or start typing..."
               value={groupSearch}
-              onFocus={() => { setFilteredGroups(groups); setGroupOpen(true); }}
+              onFocus={() => {
+                setFilteredGroups(groups);
+                setGroupOpen(true);
+              }}
               onBlur={() => setTimeout(() => setGroupOpen(false), 150)}
-              onChange={e => {
+              onChange={(e) => {
                 const value = e.target.value;
                 setGroupSearch(value);
                 setGroupId(""); // nothing selected while typing
                 setGroupOpen(true);
                 setFilteredGroups(
-                  groups.filter(g => g.name.toLowerCase().includes(value.toLowerCase()))
+                  groups.filter((g) =>
+                    g.name.toLowerCase().includes(value.toLowerCase())
+                  )
                 );
               }}
             />
 
-            {groupOpen && groupSearch && !groupId && filteredGroups.length === 0 && (
-              <ul className="suggestion-list">
-                <li className="empty">No results found</li>
-              </ul>
-            )}
+            {groupOpen &&
+              groupSearch &&
+              !groupId &&
+              filteredGroups.length === 0 && (
+                <ul className="suggestion-list">
+                  <li className="empty">No results found</li>
+                </ul>
+              )}
 
             {groupOpen && filteredGroups.length > 0 && (
               <ul className="suggestion-list">
-                {filteredGroups.map(g => (
+                {filteredGroups.map((g) => (
                   <li
                     key={g._id}
                     onMouseDown={() => {
@@ -201,7 +237,9 @@ export default function AddStudent({ visible, onClose, onSaved }) {
 
         {/* Instructor Dropdown */}
         <div className="field">
-          <label className="label" htmlFor="instructor-search">Assign to Instructor</label>
+          <label className="label" htmlFor="instructor-search">
+            Assign to Instructor
+          </label>
 
           <div className="combo">
             <input
@@ -209,30 +247,38 @@ export default function AddStudent({ visible, onClose, onSaved }) {
               className="input"
               placeholder="Select or start typing..."
               value={instructorSearch}
-              onFocus={() => { setFilteredInstructors(instructors); setInstrOpen(true); }}
+              onFocus={() => {
+                setFilteredInstructors(instructors);
+                setInstrOpen(true);
+              }}
               onBlur={() => setTimeout(() => setInstrOpen(false), 150)}
-              onChange={e => {
+              onChange={(e) => {
                 const value = e.target.value;
                 setInstructorSearch(value);
                 setInstructorId(""); // nothing selected while typing
                 setInstrOpen(true);
                 setFilteredInstructors(
-                  instructors.filter(i =>
-                    `${i.firstName} ${i.lastName}`.toLowerCase().includes(value.toLowerCase())
+                  instructors.filter((i) =>
+                    `${i.firstName} ${i.lastName}`
+                      .toLowerCase()
+                      .includes(value.toLowerCase())
                   )
                 );
               }}
             />
 
-            {instrOpen && instructorSearch && !instructorId && filteredInstructors.length === 0 && (
-              <ul className="suggestion-list">
-                <li className="empty">No results found</li>
-              </ul>
-            )}
+            {instrOpen &&
+              instructorSearch &&
+              !instructorId &&
+              filteredInstructors.length === 0 && (
+                <ul className="suggestion-list">
+                  <li className="empty">No results found</li>
+                </ul>
+              )}
 
             {instrOpen && filteredInstructors.length > 0 && (
               <ul className="suggestion-list">
-                {filteredInstructors.map(i => (
+                {filteredInstructors.map((i) => (
                   <li
                     key={i._id}
                     onMouseDown={() => {
@@ -249,12 +295,20 @@ export default function AddStudent({ visible, onClose, onSaved }) {
             )}
           </div>
 
-          {errors.instructorId && <div className="error">{errors.instructorId}</div>}
+          {errors.instructorId && (
+            <div className="error">{errors.instructorId}</div>
+          )}
         </div>
 
         <div className="actions">
-          <button className="btn btn-outline" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={loading} onClick={handleSave}>
+          <button className="btn btn-outline" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={loading}
+            onClick={handleSave}
+          >
             {loading ? "Saving..." : "Save"}
           </button>
         </div>

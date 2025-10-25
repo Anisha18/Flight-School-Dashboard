@@ -9,16 +9,16 @@ export default function AddStudentToGroup({
   onClose,
   groupId,
   groupName,
-  existingMemberIds = [],    
-  onAdded,                    
+  existingMemberIds = [],
+  onAdded,
 }) {
   const [allStudents, setAllStudents] = useState([]);
-  const [members, setMembers] = useState([]);   // [{_id, name}]
+  const [members, setMembers] = useState([]); // [{_id, name}]
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
 
-  const [selected, setSelected] = useState(null);     // a picked option (by name)
-  const [needEmail, setNeedEmail] = useState(false);  // only when duplicates exist
+  const [selected, setSelected] = useState(null); // a picked option (by name)
+  const [needEmail, setNeedEmail] = useState(false); // only when duplicates exist
   const [confirmEmail, setConfirmEmail] = useState("");
 
   const [busy, setBusy] = useState(false);
@@ -38,10 +38,15 @@ export default function AddStudentToGroup({
     const load = async () => {
       try {
         // 1) All students (include email)
-        const sRes = await axios.get(`${API_BASE}/api/students`, { timeout: 15000 });
+        const sRes = await axios.get(`${API_BASE}/api/students`, {
+          timeout: 15000,
+        });
         const list = (sRes.data?.students || []).map((s) => ({
           _id: s.userId || s._id,
-          name: `${(s.firstName || "").trim()} ${(s.lastName || "").trim()}`.trim() || "Unknown",
+          name:
+            `${(s.firstName || "").trim()} ${(
+              s.lastName || ""
+            ).trim()}`.trim() || "Unknown",
           email: (s.email || "").trim(),
         }));
         setAllStudents(list);
@@ -53,7 +58,10 @@ export default function AddStudentToGroup({
         });
         const mem = (mRes.data || []).map((u) => ({
           _id: u._id,
-          name: `${(u.firstName || "").trim()} ${(u.lastName || "").trim()}`.trim() || "Unknown",
+          name:
+            `${(u.firstName || "").trim()} ${(
+              u.lastName || ""
+            ).trim()}`.trim() || "Unknown",
         }));
         setMembers(mem);
       } catch (e) {
@@ -83,7 +91,9 @@ export default function AddStudentToGroup({
     const q = (query || "").toLowerCase().trim();
     if (!q) return available;
     return available.filter(
-      (s) => s.name.toLowerCase().includes(q) || (s.email && s.email.toLowerCase().includes(q))
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.email && s.email.toLowerCase().includes(q))
     );
   }, [available, query]);
 
@@ -155,7 +165,8 @@ export default function AddStudentToGroup({
       setBusy(false);
       onClose?.();
     } catch (e) {
-      const text = e?.response?.data?.message || "Failed to add student to group.";
+      const text =
+        e?.response?.data?.message || "Failed to add student to group.";
       setBanner(text);
       setBusy(false);
     }
@@ -258,12 +269,19 @@ export default function AddStudentToGroup({
               <div className="ag-empty-icon">
                 <span className="material-symbols-outlined">group_off</span>
               </div>
-              <div className="ag-empty-title">No students in this group yet.</div>
-              <div className="ag-empty-sub">Use the search above to add the first member.</div>
+              <div className="ag-empty-title">
+                No students in this group yet.
+              </div>
+              <div className="ag-empty-sub">
+                Use the search above to add the first member.
+              </div>
             </div>
           ) : (
             // Only render the table when there are members
-            <div className="group-table-outer" style={{ border: "1.5px solid #1271ff", borderRadius: 12 }}>
+            <div
+              className="group-table-outer"
+              style={{ border: "1.5px solid #1271ff", borderRadius: 12 }}
+            >
               <div
                 className="group-table-scroller"
                 style={{
@@ -282,7 +300,13 @@ export default function AddStudentToGroup({
                     {members.map((m) => (
                       <tr key={m._id}>
                         <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 10,
+                            }}
+                          >
                             <div
                               style={{
                                 width: 32,
@@ -314,7 +338,6 @@ export default function AddStudentToGroup({
             </div>
           )}
         </section>
-
       </div>
     </div>
   );

@@ -10,13 +10,17 @@ describe("Dashboard", () => {
 
   it("has correct styling classes", () => {
     render(<Dashboard />);
-    const container = screen.getByText("Welcome Back !").closest('.studentDashboard');
+    const container = screen
+      .getByText("Welcome Back !")
+      .closest(".studentDashboard");
     expect(container).toBeInTheDocument();
   });
 
   it("renders dashboard header", () => {
     render(<Dashboard />);
-    const header = screen.getByText("Welcome Back !").closest('.dashboard-header');
+    const header = screen
+      .getByText("Welcome Back !")
+      .closest(".dashboard-header");
     expect(header).toBeInTheDocument();
   });
 });

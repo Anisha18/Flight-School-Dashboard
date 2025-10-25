@@ -6,20 +6,23 @@ const Question = require("../models/questionModel");
 const { validationResult } = require("express-validator");
 const Enrollment = require("../models/enrolmentModel");
 const mongoose = require("mongoose");
-const Module = require("../models/moduleModel")
-const Group = require("../models/groupModel") // Assuming you have a Group model
+const Module = require("../models/moduleModel");
+const Group = require("../models/groupModel"); // Assuming you have a Group model
 
 // ---- Create User ----
 exports.createUser = async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty())
-    return res.status(400).json({ message: "Invalid input", errors: errors.array() });
+    return res
+      .status(400)
+      .json({ message: "Invalid input", errors: errors.array() });
 
   const { firstName, lastName, email, dob, groupId, instructorId } = req.body;
 
   try {
     const exists = await User.findOne({ email }).lean();
-    if (exists) return res.status(409).json({ message: "Email already exists" });
+    if (exists)
+      return res.status(409).json({ message: "Email already exists" });
 
     const user = new User({
       firstName,
@@ -27,7 +30,7 @@ exports.createUser = async (req, res) => {
       email: (email || "").trim().toLowerCase(),
       dob,
       groups: groupId ? [groupId] : [],
-      instructor: instructorId
+      instructor: instructorId,
     });
 
     const saved = await user.save();
@@ -43,10 +46,9 @@ exports.createUser = async (req, res) => {
       lastName: savedUser.lastName,
       email: savedUser.email,
       dob: savedUser.dob,
-      groups: savedUser.groups.map(g => g.name), // array of group names
-      instructor: savedUser.instructor
+      groups: savedUser.groups.map((g) => g.name), // array of group names
+      instructor: savedUser.instructor,
     });
-
   } catch (err) {
     console.error("Error creating user:", err);
     res.status(500).json({ message: "Server error while creating user" });
@@ -58,7 +60,7 @@ async function getWeakestArea(userId) {
   try {
     const results = await ExamRecord.aggregate([
       {
-        $match: { "user.$id": new mongoose.Types.ObjectId(userId) }
+        $match: { "user.$id": new mongoose.Types.ObjectId(userId) },
       },
       { $sort: { cts: -1 } },
       { $limit: 5 },
@@ -70,43 +72,45 @@ async function getWeakestArea(userId) {
             {
               $match: {
                 $expr: { $eq: ["$examRecord.$id", "$$examId"] },
-                correct: false
-              }
+                correct: false,
+              },
             },
             {
               $lookup: {
                 from: "question",
                 localField: "question.$id",
                 foreignField: "_id",
-                as: "q"
-              }
+                as: "q",
+              },
             },
             { $unwind: "$q" },
             { $unwind: "$q.tags" },
             {
               $match: {
-                "q.tags": { $in: ["PERF", "AERO", "HUF", "LAW", "BAK", "NAV", "MET"] }
-              }
+                "q.tags": {
+                  $in: ["PERF", "AERO", "HUF", "LAW", "BAK", "NAV", "MET"],
+                },
+              },
             },
             {
               $group: {
                 _id: "$q.tags",
-                wrongCount: { $sum: 1 }
-              }
-            }
+                wrongCount: { $sum: 1 },
+              },
+            },
           ],
-          as: "wrongByTag"
-        }
+          as: "wrongByTag",
+        },
       },
       { $unwind: "$wrongByTag" },
       {
         $group: {
           _id: "$wrongByTag._id",
-          totalWrong: { $sum: "$wrongByTag.wrongCount" }
-        }
+          totalWrong: { $sum: "$wrongByTag.wrongCount" },
+        },
       },
       { $sort: { totalWrong: -1 } },
-      { $limit: 1 }
+      { $limit: 1 },
     ]);
 
     if (results.length > 0) {
@@ -127,28 +131,30 @@ exports.listStudents = async (req, res, next) => {
     // 1. Overall Theory Pipeline
     // ----------------------------
     const overallTheory = await User.aggregate([
-      { $match: {enabled:true} },
+      { $match: { enabled: true } },
       {
         $lookup: {
           from: "enrollment",
           localField: "_id",
           foreignField: "user.$id",
-          as: "enrollments"
-        }
+          as: "enrollments",
+        },
       },
       { $unwind: { path: "$enrollments", preserveNullAndEmptyArrays: true } },
       {
         $addFields: {
-          completedLessonsCount: { $size: { $ifNull: ["$enrollments.completedLessons", []] } }
-        }
+          completedLessonsCount: {
+            $size: { $ifNull: ["$enrollments.completedLessons", []] },
+          },
+        },
       },
       {
         $lookup: {
           from: "course",
           localField: "enrollments.course.$id",
           foreignField: "_id",
-          as: "courseDetails"
-        }
+          as: "courseDetails",
+        },
       },
       { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
       {
@@ -156,8 +162,8 @@ exports.listStudents = async (req, res, next) => {
           from: "module",
           localField: "courseDetails.modules.$id",
           foreignField: "_id",
-          as: "moduleDetails"
-        }
+          as: "moduleDetails",
+        },
       },
       {
         $addFields: {
@@ -166,23 +172,23 @@ exports.listStudents = async (req, res, next) => {
               $map: {
                 input: "$moduleDetails",
                 as: "mod",
-                in: { $size: { $ifNull: ["$$mod.lessons", []] } }
-              }
-            }
-          }
-        }
+                in: { $size: { $ifNull: ["$$mod.lessons", []] } },
+              },
+            },
+          },
+        },
       },
       {
         $group: {
           _id: "$_id",
           firstName: { $first: "$firstName" },
           lastName: { $first: "$lastName" },
-          email:     { $first: "$email" }, 
+          email: { $first: "$email" },
           // ---- groups: { $first: "$groups" }, // <-- keep array of group ObjectIds
           totalLessons: { $sum: "$totalLessons" },
           completedLessonsCount: { $sum: "$completedLessonsCount" },
-          allGroups: { $first: "$groups" } // keep full array for lookup
-        }
+          allGroups: { $first: "$groups" }, // keep full array for lookup
+        },
       },
       {
         $addFields: {
@@ -194,18 +200,28 @@ exports.listStudents = async (req, res, next) => {
                   {
                     $toString: {
                       $round: [
-                        { $multiply: [{ $divide: ["$completedLessonsCount", "$totalLessons"] }, 100] },
-                        0
-                      ]
-                    }
+                        {
+                          $multiply: [
+                            {
+                              $divide: [
+                                "$completedLessonsCount",
+                                "$totalLessons",
+                              ],
+                            },
+                            100,
+                          ],
+                        },
+                        0,
+                      ],
+                    },
                   },
-                  "%"
-                ]
+                  "%",
+                ],
               },
-              "0%"
-            ]
-          }
-        }
+              "0%",
+            ],
+          },
+        },
       },
       // ---- Fetch all groups as array ----
       {
@@ -213,8 +229,8 @@ exports.listStudents = async (req, res, next) => {
           from: "groups",
           localField: "allGroups",
           foreignField: "_id",
-          as: "groupDetails"
-        }
+          as: "groupDetails",
+        },
       },
       {
         $addFields: {
@@ -226,18 +242,18 @@ exports.listStudents = async (req, res, next) => {
                   $filter: {
                     input: "$groupDetails",
                     as: "g",
-                    cond: { $eq: ["$$g._id", "$$lastGroupId"] }
-                  }
-                }
-              }
-            }
-          }
-        }
+                    cond: { $eq: ["$$g._id", "$$lastGroupId"] },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
       {
         $addFields: {
-          groups: { $ifNull: ["$mostRecentGroup.name", "-"] }
-        }
+          groups: { $ifNull: ["$mostRecentGroup.name", "-"] },
+        },
       },
       {
         $project: {
@@ -245,11 +261,11 @@ exports.listStudents = async (req, res, next) => {
           userId: "$_id",
           firstName: 1,
           lastName: 1,
-          email: 1, 
+          email: 1,
           groups: 1,
-          overallTheoryCompleted: 1
-        }
-      }
+          overallTheoryCompleted: 1,
+        },
+      },
     ]);
 
     // ----------------------------
@@ -270,29 +286,48 @@ exports.listStudents = async (req, res, next) => {
                 from: "exam",
                 localField: "exam.$id",
                 foreignField: "_id",
-                as: "examDetails"
-              }
+                as: "examDetails",
+              },
             },
-            { $unwind: { path: "$examDetails", preserveNullAndEmptyArrays: true } },
+            {
+              $unwind: {
+                path: "$examDetails",
+                preserveNullAndEmptyArrays: true,
+              },
+            },
             {
               $addFields: {
                 examPercentage: {
                   $cond: [
-                    { $gt: [{ $size: { $ifNull: ["$examDetails.questions", []] } }, 0] },
+                    {
+                      $gt: [
+                        { $size: { $ifNull: ["$examDetails.questions", []] } },
+                        0,
+                      ],
+                    },
                     {
                       $multiply: [
-                        { $divide: ["$correctAnswers", { $size: { $ifNull: ["$examDetails.questions", []] } }] },
-                        100
-                      ]
+                        {
+                          $divide: [
+                            "$correctAnswers",
+                            {
+                              $size: {
+                                $ifNull: ["$examDetails.questions", []],
+                              },
+                            },
+                          ],
+                        },
+                        100,
+                      ],
                     },
-                    null
-                  ]
-                }
-              }
-            }
+                    null,
+                  ],
+                },
+              },
+            },
           ],
-          as: "recentExams"
-        }
+          as: "recentExams",
+        },
       },
       {
         $addFields: {
@@ -301,34 +336,63 @@ exports.listStudents = async (req, res, next) => {
               { $gt: [{ $size: "$recentExams" }, 0] },
               {
                 $concat: [
-                  { $toString: { $round: [{ $arrayElemAt: ["$recentExams.examPercentage", 0] }, 1] } },
-                  "%"
-                ]
+                  {
+                    $toString: {
+                      $round: [
+                        { $arrayElemAt: ["$recentExams.examPercentage", 0] },
+                        1,
+                      ],
+                    },
+                  },
+                  "%",
+                ],
               },
-              "-"
-            ]
+              "-",
+            ],
           },
           examReadiness: {
             $let: {
               vars: {
-                percentages: { $map: { input: "$recentExams", as: "e", in: "$$e.examPercentage" } }
+                percentages: {
+                  $map: {
+                    input: "$recentExams",
+                    as: "e",
+                    in: "$$e.examPercentage",
+                  },
+                },
               },
               in: {
                 $switch: {
                   branches: [
                     { case: { $eq: ["$$percentages", []] }, then: "-" },
-                    { case: { $gte: [{ $avg: "$$percentages" }, 80] }, then: "High" },
-                    { case: { $gte: [{ $avg: "$$percentages" }, 70] }, then: "Moderate" },
-                    { case: { $lt: [{ $avg: "$$percentages" }, 70] }, then: "Low" }
+                    {
+                      case: { $gte: [{ $avg: "$$percentages" }, 80] },
+                      then: "High",
+                    },
+                    {
+                      case: { $gte: [{ $avg: "$$percentages" }, 70] },
+                      then: "Moderate",
+                    },
+                    {
+                      case: { $lt: [{ $avg: "$$percentages" }, 70] },
+                      then: "Low",
+                    },
                   ],
-                  default: "-"
-                }
-              }
-            }
-          }
-        }
+                  default: "-",
+                },
+              },
+            },
+          },
+        },
       },
-      { $project: { _id: 0, userId: "$_id", mostRecentExamResults: 1, examReadiness: 1 } }
+      {
+        $project: {
+          _id: 0,
+          userId: "$_id",
+          mostRecentExamResults: 1,
+          examReadiness: 1,
+        },
+      },
     ]);
 
     // ----------------------------
@@ -349,19 +413,24 @@ exports.listStudents = async (req, res, next) => {
                 from: "course",
                 localField: "course.$id",
                 foreignField: "_id",
-                as: "courseDetails"
-              }
+                as: "courseDetails",
+              },
             },
-            { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
+            {
+              $unwind: {
+                path: "$courseDetails",
+                preserveNullAndEmptyArrays: true,
+              },
+            },
             {
               $project: {
                 shortTitle: { $ifNull: ["$courseDetails.shortTitle", "-"] },
-                createdDate: 1
-              }
-            }
+                createdDate: 1,
+              },
+            },
           ],
-          as: "mostRecentEnrollment"
-        }
+          as: "mostRecentEnrollment",
+        },
       },
       {
         $addFields: {
@@ -369,26 +438,28 @@ exports.listStudents = async (req, res, next) => {
             $cond: [
               { $gt: [{ $size: "$mostRecentEnrollment" }, 0] },
               { $arrayElemAt: ["$mostRecentEnrollment.shortTitle", 0] },
-              "-"
-            ]
-          }
-        }
+              "-",
+            ],
+          },
+        },
       },
       {
         $project: {
           _id: 0,
           userId: "$_id",
           mostRecentEnrollment: 1,
-          mostRecentEnrollmentDate: 1
-        }
-      }
+          mostRecentEnrollmentDate: 1,
+        },
+      },
     ]);
 
     // ----------------------------
     // 4. Merge results (add Weakest Area + Enrollment)
     // ----------------------------
     const examMap = new Map(examResults.map((e) => [e.userId.toString(), e]));
-    const enrollMap = new Map(recentEnrollment.map((e) => [e.userId.toString(), e]));
+    const enrollMap = new Map(
+      recentEnrollment.map((e) => [e.userId.toString(), e])
+    );
 
     const students = await Promise.all(
       overallTheory.map(async (s) => {
@@ -401,7 +472,7 @@ exports.listStudents = async (req, res, next) => {
           mostRecentEnrollment: enroll.mostRecentEnrollment || "-",
           mostRecentExamResults: exam.mostRecentExamResults || "-",
           examReadiness: exam.examReadiness || "Low",
-          weakestArea
+          weakestArea,
         };
       })
     );
@@ -412,8 +483,6 @@ exports.listStudents = async (req, res, next) => {
   }
 };
 
-
-
 // ---- Get Student by ID ----
 exports.getStudentById = async (req, res, next) => {
   try {
@@ -422,14 +491,14 @@ exports.getStudentById = async (req, res, next) => {
 
     // --- Basic info with groups ---
     const user = await User.aggregate([
-      { $match: { _id: objectId, enabled:true } },
+      { $match: { _id: objectId, enabled: true } },
       {
         $lookup: {
           from: "groups",
           localField: "groups",
           foreignField: "_id",
-          as: "groupDetails"
-        }
+          as: "groupDetails",
+        },
       },
       {
         $project: {
@@ -449,16 +518,16 @@ exports.getStudentById = async (req, res, next) => {
                     $cond: [
                       { $eq: ["$$value", ""] },
                       "$$this",
-                      { $concat: ["$$value", ", ", "$$this"] }
-                    ]
-                  }
-                }
+                      { $concat: ["$$value", ", ", "$$this"] },
+                    ],
+                  },
+                },
               },
-              "-"
-            ]
-          }
-        }
-      }
+              "-",
+            ],
+          },
+        },
+      },
     ]);
 
     const student = user[0];
@@ -466,18 +535,18 @@ exports.getStudentById = async (req, res, next) => {
 
     // --- Subject mapping ---
     const subject_mapping = {
-      "Aerodynamics": "AERO",
+      Aerodynamics: "AERO",
       "Duc's Version of Aerodynamics": "AERO",
       "Human Factors": "HUF",
       "Dupe of Human Factors": "HUF",
-      "Performance": "PERF",
-      "Navigation": "NAV",
-      "Meteorology": "MET",
-      "Law": "LAW",
+      Performance: "PERF",
+      Navigation: "NAV",
+      Meteorology: "MET",
+      Law: "LAW",
       "Basic Aeronautical Knowledge": "BAK",
       "Aircraft General Knowledge": "AGK",
       "Radio Telephony": "COM",
-      "Flight Planning": "FPL"
+      "Flight Planning": "FPL",
     };
 
     // --- Enrollments ---
@@ -488,8 +557,8 @@ exports.getStudentById = async (req, res, next) => {
           from: "course",
           localField: "course.$id",
           foreignField: "_id",
-          as: "courseDetails"
-        }
+          as: "courseDetails",
+        },
       },
       { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
       {
@@ -497,8 +566,8 @@ exports.getStudentById = async (req, res, next) => {
           from: "module",
           localField: "courseDetails.modules.$id",
           foreignField: "_id",
-          as: "modules"
-        }
+          as: "modules",
+        },
       },
       {
         $project: {
@@ -514,12 +583,12 @@ exports.getStudentById = async (req, res, next) => {
                 title: "$$mod.title",
                 code: "$$mod.code",
                 lessonIds: "$$mod.lessons.$id",
-                totalLessons: { $size: { $ifNull: ["$$mod.lessons", []] } }
-              }
-            }
-          }
-        }
-      }
+                totalLessons: { $size: { $ifNull: ["$$mod.lessons", []] } },
+              },
+            },
+          },
+        },
+      },
     ]);
 
     // --- Exams with course linkage ---
@@ -530,8 +599,8 @@ exports.getStudentById = async (req, res, next) => {
           from: "exam",
           localField: "exam.$id",
           foreignField: "_id",
-          as: "examDetails"
-        }
+          as: "examDetails",
+        },
       },
       { $unwind: "$examDetails" },
       {
@@ -539,23 +608,25 @@ exports.getStudentById = async (req, res, next) => {
           from: "course",
           localField: "examDetails.course.$id",
           foreignField: "_id",
-          as: "courseDetails"
-        }
+          as: "courseDetails",
+        },
       },
       { $unwind: { path: "$courseDetails", preserveNullAndEmptyArrays: true } },
       {
         $project: {
           correctAnswers: 1,
-          totalQuestions: { $size: { $ifNull: ["$examDetails.questions", []] } },
+          totalQuestions: {
+            $size: { $ifNull: ["$examDetails.questions", []] },
+          },
           course: {
             $cond: [
               { $gt: [{ $size: { $ifNull: ["$courseDetails", []] } }, 0] },
               "$courseDetails.shortTitle",
-              { $arrayElemAt: ["$examDetails.tags", 0] }
-            ]
-          }
-        }
-      }
+              { $arrayElemAt: ["$examDetails.tags", 0] },
+            ],
+          },
+        },
+      },
     ]);
 
     // --- Build response ---
@@ -570,10 +641,8 @@ exports.getStudentById = async (req, res, next) => {
 
       const courseSubjects = [
         ...new Set(
-          enr.modules.map(
-            (m) => subject_mapping[m.title] || m.code || m.title
-          )
-        )
+          enr.modules.map((m) => subject_mapping[m.title] || m.code || m.title)
+        ),
       ];
 
       courseSubjects.forEach((s) => allSubjectsInvolvedSet.add(s));
@@ -597,7 +666,7 @@ exports.getStudentById = async (req, res, next) => {
           percentage:
             data.total > 0
               ? Math.round((data.completed / data.total) * 100)
-              : 0
+              : 0,
         };
       });
 
@@ -620,7 +689,7 @@ exports.getStudentById = async (req, res, next) => {
         createdDate: enr.createdDate,
         modules,
         overall,
-        subjects: courseSubjects
+        subjects: courseSubjects,
       });
 
       let breakdown = [];
@@ -632,8 +701,8 @@ exports.getStudentById = async (req, res, next) => {
               from: "question",
               localField: "question.$id",
               foreignField: "_id",
-              as: "q"
-            }
+              as: "q",
+            },
           },
           { $unwind: "$q" },
           { $unwind: "$q.tags" },
@@ -642,8 +711,8 @@ exports.getStudentById = async (req, res, next) => {
             $group: {
               _id: "$q.tags",
               total: { $sum: 1 },
-              correct: { $sum: { $cond: ["$correct", 1, 0] } }
-            }
+              correct: { $sum: { $cond: ["$correct", 1, 0] } },
+            },
           },
           {
             $project: {
@@ -654,14 +723,14 @@ exports.getStudentById = async (req, res, next) => {
                   {
                     $round: [
                       { $multiply: [{ $divide: ["$correct", "$total"] }, 100] },
-                      0
-                    ]
+                      0,
+                    ],
                   },
-                  0
-                ]
-              }
-            }
-          }
+                  0,
+                ],
+              },
+            },
+          },
         ]);
 
         breakdown = courseSubjects.map((code) => {
@@ -673,7 +742,7 @@ exports.getStudentById = async (req, res, next) => {
       subjectBreakdowns.push({
         enrollmentId: enr.enrollmentId,
         course: enr.course,
-        breakdown
+        breakdown,
       });
     }
 
@@ -687,7 +756,7 @@ exports.getStudentById = async (req, res, next) => {
       if (!courseExamResults[course]) {
         courseExamResults[course] = {
           examHistoryTrend: [],
-          mostRecentExamResult: null
+          mostRecentExamResult: null,
         };
       }
       courseExamResults[course].examHistoryTrend.push(percentage);
@@ -706,16 +775,17 @@ exports.getStudentById = async (req, res, next) => {
       enabled: student.enabled,
       groups: student.groups,
       theoryProgress,
-      enrolledDate: theoryProgress.length > 0 ? theoryProgress[0].createdDate : null,
+      enrolledDate:
+        theoryProgress.length > 0 ? theoryProgress[0].createdDate : null,
       subjectBreakdowns,
       subjectsInvolved: [...allSubjectsInvolvedSet],
-      courseExamResults
+      courseExamResults,
     });
   } catch (err) {
     console.error("Error in getStudentById:", err);
     res.status(500).json({
       message: "Internal server error",
-      error: err.message
+      error: err.message,
     });
   }
 };
@@ -729,11 +799,17 @@ exports.updateStudentStatus = async (req, res) => {
       return res.status(400).json({ message: "enabled must be true or false" });
     }
 
-    const updated = await User.findByIdAndUpdate(id, { enabled }, { new: true }).lean();
+    const updated = await User.findByIdAndUpdate(
+      id,
+      { enabled },
+      { new: true }
+    ).lean();
     if (!updated) return res.status(404).json({ message: "Student not found" });
 
     res.json({
-      message: `Student status updated to ${updated.enabled ? "Active" : "Inactive"}`,
+      message: `Student status updated to ${
+        updated.enabled ? "Active" : "Inactive"
+      }`,
       student: {
         id: updated._id,
         firstName: updated.firstName,

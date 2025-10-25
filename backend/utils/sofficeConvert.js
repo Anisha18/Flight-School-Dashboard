@@ -16,7 +16,9 @@ function run(cmd, args, { cwd, timeoutMs } = {}) {
     const to = timeoutMs
       ? setTimeout(() => {
           killed = true;
-          try { p.kill("SIGKILL"); } catch {}
+          try {
+            p.kill("SIGKILL");
+          } catch {}
         }, timeoutMs)
       : null;
 
@@ -34,7 +36,9 @@ function run(cmd, args, { cwd, timeoutMs } = {}) {
         return reject(new Error(`[${cmd}] timed out after ${timeoutMs}ms`));
       }
       if (code !== 0) {
-        const e = new Error(`[${cmd}] exit ${code}\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+        const e = new Error(
+          `[${cmd}] exit ${code}\nstdout:\n${stdout}\nstderr:\n${stderr}`
+        );
         e.code = code;
         return reject(e);
       }
@@ -65,7 +69,8 @@ async function rimraf(target) {
  * @returns {Promise<string[]>} absolute paths to generated PNGs, sorted
  */
 async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
-  const SOFFICE = process.env.SOFFICE_BIN || process.env.LIBREOFFICE_PATH || "soffice";
+  const SOFFICE =
+    process.env.SOFFICE_BIN || process.env.LIBREOFFICE_PATH || "soffice";
   const PDFTOPPM = process.env.PDFTOPPM_BIN || "pdftoppm";
   const timeoutMs = Number(process.env.SOFFICE_TIMEOUT_MS || 180000);
   const dpi = Number(opts.dpi || 150);
@@ -77,17 +82,23 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
   const pdfPath = path.join(outDir, pdfName);
 
   // LibreOffice writes output into --outdir; it preserves base name.
-  await run(SOFFICE, [
-    "--headless",
-    "--invisible",
-    "--nocrashreport",
-    "--nodefault",
-    "--nologo",
-    "--nofirststartwizard",
-    "--convert-to", "pdf",
-    "--outdir", outDir,
-    srcPath,
-  ], { timeoutMs });
+  await run(
+    SOFFICE,
+    [
+      "--headless",
+      "--invisible",
+      "--nocrashreport",
+      "--nodefault",
+      "--nologo",
+      "--nofirststartwizard",
+      "--convert-to",
+      "pdf",
+      "--outdir",
+      outDir,
+      srcPath,
+    ],
+    { timeoutMs }
+  );
 
   // sanity check
   let pdfStat;
@@ -96,10 +107,11 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
   } catch {
     // sometimes LO writes lowercase/uppercase weirdness; find the single PDF that appeared
     const files = await fsp.readdir(outDir);
-    const fallback = files.find(f => f.toLowerCase().endsWith(".pdf"));
+    const fallback = files.find((f) => f.toLowerCase().endsWith(".pdf"));
     if (fallback) {
       pdfStat = await fsp.stat(path.join(outDir, fallback));
-      if (!pdfStat.isFile()) throw new Error("LibreOffice did not produce a PDF file");
+      if (!pdfStat.isFile())
+        throw new Error("LibreOffice did not produce a PDF file");
       // rename so next steps know the name
       await fsp.rename(path.join(outDir, fallback), pdfPath);
     } else {
@@ -114,17 +126,14 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
   // 2) Poppler pdftoppm -> slide-000.png, slide-001.png, ...
   // pdftoppm out pattern: <prefix>-1.png, <prefix>-2.png, ...
   const prefix = path.join(outDir, "slide");
-  await run(PDFTOPPM, [
-    "-png",
-    "-r", String(dpi),
-    pdfPath,
-    prefix
-  ], { timeoutMs });
+  await run(PDFTOPPM, ["-png", "-r", String(dpi), pdfPath, prefix], {
+    timeoutMs,
+  });
 
   // collect and normalize (zero-pad to 3 digits)
   const files = await fsp.readdir(outDir);
   const pngs = files
-    .filter(f => /^slide-\d+\.png$/i.test(f))
+    .filter((f) => /^slide-\d+\.png$/i.test(f))
     .sort((a, b) => {
       const na = parseInt(a.match(/-(\d+)\.png$/i)[1], 10);
       const nb = parseInt(b.match(/-(\d+)\.png$/i)[1], 10);

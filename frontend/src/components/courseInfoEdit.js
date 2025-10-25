@@ -323,7 +323,9 @@ export default function CourseInfoEdit() {
 
   function slides_onTitleChange(id, val) {
     setSlidesState((s) => {
-      const slides = s.slides.map((x) => (x.id === id ? { ...x, title: val } : x));
+      const slides = s.slides.map((x) =>
+        x.id === id ? { ...x, title: val } : x
+      );
       const next = { ...s, slides, dirty: true };
       setSlidesDrafts((prev) => ({
         ...prev,
@@ -339,7 +341,9 @@ export default function CourseInfoEdit() {
   }
   function slides_onVisibilityChange(id, v) {
     setSlidesState((s) => {
-      const slides = s.slides.map((x) => (x.id === id ? { ...x, visible: v } : x));
+      const slides = s.slides.map((x) =>
+        x.id === id ? { ...x, visible: v } : x
+      );
       const next = { ...s, slides, rev: Date.now(), dirty: true };
       setSlidesDrafts((prev) => ({
         ...prev,
@@ -458,7 +462,11 @@ export default function CourseInfoEdit() {
     if (!l) return;
     const k = (l?.media?.kind || l?._localKind || "").toLowerCase();
     const isId = /^[a-f0-9]{24}$/i.test(String(l._id || ""));
-    if ((k === "ppt" || k === "pptx") && isId && slidesState.lessonId !== l._id) {
+    if (
+      (k === "ppt" || k === "pptx") &&
+      isId &&
+      slidesState.lessonId !== l._id
+    ) {
       (async () => {
         const count = await loadLessonSlides(l._id, { preferCache: true });
         if (count === 0) {
@@ -555,7 +563,9 @@ export default function CourseInfoEdit() {
         const seen = new Set();
         const uniqueLessons = [];
         for (const l of allDraftLessons) {
-          const key = String(l.title || "").trim().toLowerCase();
+          const key = String(l.title || "")
+            .trim()
+            .toLowerCase();
           if (!key || seen.has(key)) continue;
           seen.add(key);
           uniqueLessons.push(l);
@@ -565,10 +575,13 @@ export default function CourseInfoEdit() {
           const fileMeta = await uploadIfAny(l.file);
           await axios.post(
             `${API_BASE}/api/course/modules/${created._id}/lessons`,
-            fileMeta ? { title: l.title.trim(), file: fileMeta } : { title: l.title.trim() }
+            fileMeta
+              ? { title: l.title.trim(), file: fileMeta }
+              : { title: l.title.trim() }
           );
 
-          const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`)).data;
+          const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`))
+            .data;
           const createdModuleNow = (latest2?.modules || []).find(
             (m) => String(m._id) === String(created._id)
           );
@@ -584,50 +597,62 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 4.b Draft lessons under existing modules (safe, no dupes) 
-      const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || "")); 
-      for (const [modId, drafts] of Object.entries(draftLessonsByModule)) { 
-        const belongsToDraftModule = draftModules.some((m) => m._id === modId); 
-        if (belongsToDraftModule) continue; // handled in 4.a 
-      
-        // Only true drafts (not persisted) 
-        const onlyDrafts = (drafts || []).filter( 
-          (l) => !!l?.isDraft || !isObjectId(l?._id) 
-        ); 
-        if (onlyDrafts.length === 0) continue; 
+      // 4.b Draft lessons under existing modules (safe, no dupes)
+      const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
+      for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
+        const belongsToDraftModule = draftModules.some((m) => m._id === modId);
+        if (belongsToDraftModule) continue; // handled in 4.a
 
-        // Fetch latest to know what's already there 
-        const latest = (await axios.get(`${API_BASE}/api/course/${id}`)).data; 
-        const mod = (latest?.modules || []).find((m) => String(m._id) === String(modId)); 
-        const existingTitles = new Set( 
-          (mod?.lessons || []).map((x) => String(x.title || "").trim().toLowerCase()) 
-        ); 
-      
-        for (const l of onlyDrafts) { 
-          const title = (l?.title || "").trim(); 
-          if (!title) continue; 
-          const norm = title.toLowerCase(); 
-          if (existingTitles.has(norm)) { 
-            // Skip: already present 
-            continue; 
-          } 
-          const fileMeta = await uploadIfAny(l.file); 
-          await axios.post( 
-            `${API_BASE}/api/course/modules/${modId}/lessons`, 
-            fileMeta ? { title, file: fileMeta } : { title } 
-          ); 
-          existingTitles.add(norm); 
-      
-          // Map draft id → real id (re-fetch module once is fine here) 
-          const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`)).data; 
-          const mod2 = (latest2?.modules || []).find((m) => String(m._id) === String(modId)); 
-          const createdLesson = (mod2?.lessons || []).find( 
-            (x) => String(x.title || "").trim().toLowerCase() === norm 
-          ); 
-          if (createdLesson?._id) { 
-            draftLessonIdToRealId[l._id] = createdLesson._id; 
-          } 
-        } 
+        // Only true drafts (not persisted)
+        const onlyDrafts = (drafts || []).filter(
+          (l) => !!l?.isDraft || !isObjectId(l?._id)
+        );
+        if (onlyDrafts.length === 0) continue;
+
+        // Fetch latest to know what's already there
+        const latest = (await axios.get(`${API_BASE}/api/course/${id}`)).data;
+        const mod = (latest?.modules || []).find(
+          (m) => String(m._id) === String(modId)
+        );
+        const existingTitles = new Set(
+          (mod?.lessons || []).map((x) =>
+            String(x.title || "")
+              .trim()
+              .toLowerCase()
+          )
+        );
+
+        for (const l of onlyDrafts) {
+          const title = (l?.title || "").trim();
+          if (!title) continue;
+          const norm = title.toLowerCase();
+          if (existingTitles.has(norm)) {
+            // Skip: already present
+            continue;
+          }
+          const fileMeta = await uploadIfAny(l.file);
+          await axios.post(
+            `${API_BASE}/api/course/modules/${modId}/lessons`,
+            fileMeta ? { title, file: fileMeta } : { title }
+          );
+          existingTitles.add(norm);
+
+          // Map draft id → real id (re-fetch module once is fine here)
+          const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`))
+            .data;
+          const mod2 = (latest2?.modules || []).find(
+            (m) => String(m._id) === String(modId)
+          );
+          const createdLesson = (mod2?.lessons || []).find(
+            (x) =>
+              String(x.title || "")
+                .trim()
+                .toLowerCase() === norm
+          );
+          if (createdLesson?._id) {
+            draftLessonIdToRealId[l._id] = createdLesson._id;
+          }
+        }
       }
 
       // 4.c ✅ REPLACE MEDIA for existing (persisted) lessons that have a NEW file attached
@@ -679,7 +704,8 @@ export default function CourseInfoEdit() {
           console.error("Failed to update existing lesson savedItems:", err);
           setErrorMsg({
             show: true,
-            text: err?.response?.data?.message || "Failed to save lesson content",
+            text:
+              err?.response?.data?.message || "Failed to save lesson content",
           });
         }
       }
@@ -722,9 +748,12 @@ export default function CourseInfoEdit() {
             )
           ).filter(Boolean);
           // IMPORTANT: send even if empty to persist deletions
-          await axios.put(`${API_BASE}/api/course/lessons/${lessonId}/content`, {
-            savedItems: ready,
-          });
+          await axios.put(
+            `${API_BASE}/api/course/lessons/${lessonId}/content`,
+            {
+              savedItems: ready,
+            }
+          );
         } catch (err) {
           console.error(
             "Failed to persist cached manual content for persisted lesson:",
@@ -833,7 +862,7 @@ export default function CourseInfoEdit() {
           const ok = new Set(
             n[k].slides.map((s) => s.objectKey).filter(Boolean)
           );
-        n[k] = { ...n[k], dirty: false, originalKeys: ok };
+          n[k] = { ...n[k], dirty: false, originalKeys: ok };
         }
         return n;
       });
@@ -938,7 +967,9 @@ export default function CourseInfoEdit() {
     const conflict = allModulesForCheck.find(
       (m) =>
         String(m._id) !== String(moduleId) &&
-        String(m.title || "").trim().toLowerCase() === norm
+        String(m.title || "")
+          .trim()
+          .toLowerCase() === norm
     );
     if (conflict) {
       setErrorMsg({
@@ -1029,7 +1060,9 @@ export default function CourseInfoEdit() {
     const conflict = inModule.find(
       (l) =>
         String(l._id) !== String(lessonId) &&
-        String(l.title || "").trim().toLowerCase() === norm
+        String(l.title || "")
+          .trim()
+          .toLowerCase() === norm
     );
     if (conflict) {
       setErrorMsg({
@@ -1696,7 +1729,10 @@ export default function CourseInfoEdit() {
                 >
                   Cancel
                 </button>
-                <button className="btn confirm-btn" onClick={handleDeleteCourse}>
+                <button
+                  className="btn confirm-btn"
+                  onClick={handleDeleteCourse}
+                >
                   Delete
                 </button>
               </div>
@@ -1928,7 +1964,9 @@ export default function CourseInfoEdit() {
 
           {selectedModule ? (
             <div className="module-detail-view-cie">
-              <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+              <div
+                style={{ display: "flex", gap: "15px", alignItems: "center" }}
+              >
                 <div className="title-input-container-cie">
                   <input
                     type="text"
@@ -2225,7 +2263,8 @@ export default function CourseInfoEdit() {
                                       localUrl = URL.createObjectURL(f);
                                     } catch {}
                                     const name = (f.name || "").toLowerCase();
-                                    if (name.endsWith(".pdf")) localKind = "pdf";
+                                    if (name.endsWith(".pdf"))
+                                      localKind = "pdf";
                                     else if (name.endsWith(".mp4"))
                                       localKind = "mp4";
                                     else if (name.endsWith(".ppt"))
@@ -2259,7 +2298,8 @@ export default function CourseInfoEdit() {
                                         lesson._id,
                                         { preferCache: true }
                                       );
-                                      if (count === 0) startSlidesPolling(lesson._id);
+                                      if (count === 0)
+                                        startSlidesPolling(lesson._id);
                                       else
                                         setConversionStatus({
                                           state: "done",
@@ -2539,16 +2579,15 @@ export default function CourseInfoEdit() {
             }
             const localUrl = URL.createObjectURL(file);
             const lower = (file?.name || "").toLowerCase();
-            const localKind =
-              lower.endsWith(".pdf")
-                ? "pdf"
-                : lower.endsWith(".mp4")
-                ? "mp4"
-                : lower.endsWith(".ppt")
-                ? "ppt"
-                : lower.endsWith(".pptx")
-                ? "pptx"
-                : "";
+            const localKind = lower.endsWith(".pdf")
+              ? "pdf"
+              : lower.endsWith(".mp4")
+              ? "mp4"
+              : lower.endsWith(".ppt")
+              ? "ppt"
+              : lower.endsWith(".pptx")
+              ? "pptx"
+              : "";
 
             const updatedLesson = {
               ...selectedLessonForUpload.lesson,
@@ -2560,17 +2599,18 @@ export default function CourseInfoEdit() {
               title: selectedLessonForUpload.lesson.title || file.name,
             };
 
-            const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || "")); 
-            const isDraftLesson = !!selectedLessonForUpload.lesson.isDraft || !isObjectId(lessonId); 
-            if (isDraftLesson) { 
-              setDraftLessonsByModule((prev) => ({ 
-                ...prev, 
-                [selectedModule._id]: prev[selectedModule._id] 
-                  ? prev[selectedModule._id].map((l) => 
-                      l._id === lessonId ? updatedLesson : l 
-                    ) 
-                  : [updatedLesson], 
-              })); 
+            const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
+            const isDraftLesson =
+              !!selectedLessonForUpload.lesson.isDraft || !isObjectId(lessonId);
+            if (isDraftLesson) {
+              setDraftLessonsByModule((prev) => ({
+                ...prev,
+                [selectedModule._id]: prev[selectedModule._id]
+                  ? prev[selectedModule._id].map((l) =>
+                      l._id === lessonId ? updatedLesson : l
+                    )
+                  : [updatedLesson],
+              }));
             }
             // Update selectedModule.lessons
             setSelectedModule((prev) =>

@@ -126,7 +126,7 @@ const renderAdd = (opts = {}) => {
  */
 const renderAddWithCustomAxiosGet = ({
   studentsData, // value for sRes.data.students (undefined triggers fallback [])
-  membersData,  // value for mRes.data          (undefined triggers fallback [])
+  membersData, // value for mRes.data          (undefined triggers fallback [])
 }) => {
   process.env.REACT_APP_API_BASE = API_BASE;
   if (!AddStudentToGroup) {
@@ -212,7 +212,9 @@ describe("AddStudentToGroup modal", () => {
     expect(within(list).queryByText(/Dana King/)).not.toBeInTheDocument();
     expect(within(list).getByText("Alice Brown")).toBeInTheDocument();
     expect(within(list).getByText("Bob Carter")).toBeInTheDocument();
-    expect(within(list).getAllByText("Chris Lee").length).toBeGreaterThanOrEqual(1);
+    expect(
+      within(list).getAllByText("Chris Lee").length
+    ).toBeGreaterThanOrEqual(1);
   });
 
   /**
@@ -269,7 +271,9 @@ describe("AddStudentToGroup modal", () => {
     await userEvent.type(input, "a");
 
     const combo = getCombo(input);
-    await waitFor(() => expect(within(combo).getByRole("list")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(combo).getByRole("list")).toBeInTheDocument()
+    );
 
     fireEvent.blur(input);
     await act(async () => {
@@ -335,7 +339,9 @@ describe("AddStudentToGroup modal", () => {
     const chrisOptions = within(list).getAllByText("Chris Lee");
     fireEvent.mouseDown(chrisOptions[0]);
 
-    const emailConfirm = await screen.findByPlaceholderText(/name@example\.com/i);
+    const emailConfirm = await screen.findByPlaceholderText(
+      /name@example\.com/i
+    );
     const addBtn = screen.getByRole("button", { name: /Add to group/i });
     expect(addBtn).toBeDisabled();
 
@@ -362,9 +368,13 @@ describe("AddStudentToGroup modal", () => {
 
     const chrisOptions = within(list).getAllByText("Chris Lee");
     fireEvent.mouseDown(chrisOptions[0]);
-    const emailConfirm = await screen.findByPlaceholderText(/name@example\.com/i);
+    const emailConfirm = await screen.findByPlaceholderText(
+      /name@example\.com/i
+    );
     await userEvent.type(emailConfirm, "chris2@ex.com");
-    await userEvent.click(screen.getByRole("button", { name: /Add to group/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Add to group/i })
+    );
 
     await waitFor(() => expect(axios.put).toHaveBeenCalledTimes(1));
     const [url] = axios.put.mock.calls[0];
@@ -384,7 +394,9 @@ describe("AddStudentToGroup modal", () => {
     const list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getByText("Alice Brown"));
 
-    await userEvent.click(screen.getByRole("button", { name: /Add to group/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Add to group/i })
+    );
     expect(await screen.findByText(/Already in group/i)).toBeInTheDocument();
   });
 
@@ -401,7 +413,9 @@ describe("AddStudentToGroup modal", () => {
     const list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getByText("Bob Carter"));
 
-    await userEvent.click(screen.getByRole("button", { name: /Add to group/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Add to group/i })
+    );
     expect(
       await screen.findByText(/Failed to add student to group\./i)
     ).toBeInTheDocument();
@@ -413,7 +427,9 @@ describe("AddStudentToGroup modal", () => {
    */
   it("shows banner when either dropdown GET fails (students/members)", async () => {
     renderAdd({ getShouldFail: true });
-    expect(await screen.findByText(/Failed to load data\./i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Failed to load data\./i)
+    ).toBeInTheDocument();
   });
 
   /**
@@ -440,7 +456,9 @@ describe("AddStudentToGroup modal", () => {
   it("renders empty state when no members; renders table when members exist", async () => {
     renderAdd({ members: [] });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
-    expect(screen.getByText(/No students in this group yet\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No students in this group yet\./i)
+    ).toBeInTheDocument();
 
     cleanup();
     jest.resetAllMocks();
@@ -470,13 +488,17 @@ describe("AddStudentToGroup modal", () => {
     const list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getByText("Alice Brown"));
 
-    await userEvent.click(screen.getByRole("button", { name: /Add to group/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Add to group/i })
+    );
     const addingBtn = screen.getByRole("button", { name: /Adding…/i });
     expect(addingBtn).toBeDisabled();
 
     resolvePut({ data: { ok: true } });
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Add to group/i })).toBeEnabled()
+      expect(
+        screen.getByRole("button", { name: /Add to group/i })
+      ).toBeEnabled()
     );
   });
 
@@ -551,11 +573,15 @@ describe("AddStudentToGroup modal", () => {
     const list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getByText("Alice Brown"));
 
-    await userEvent.click(screen.getByRole("button", { name: /Add to group/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Add to group/i })
+    );
     expect(await screen.findByText("X")).toBeInTheDocument();
 
     await userEvent.type(input, "A");
-    await waitFor(() => expect(screen.queryByText("X")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText("X")).not.toBeInTheDocument()
+    );
   });
 
   /**
@@ -594,7 +620,9 @@ describe("AddStudentToGroup modal", () => {
       fireEvent.mouseDown(within(list).getByText("Alice Brown"));
     });
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText(/name@example\.com/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByPlaceholderText(/name@example\.com/i)
+      ).not.toBeInTheDocument()
     );
 
     // 3) back to duplicate (Chris) → confirm field reappears empty
@@ -644,13 +672,17 @@ describe("AddStudentToGroup modal", () => {
     const list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getAllByText("Chris Lee")[0]);
 
-    const emailConfirm = await screen.findByPlaceholderText(/name@example\.com/i);
+    const emailConfirm = await screen.findByPlaceholderText(
+      /name@example\.com/i
+    );
     await userEvent.type(emailConfirm, "temp@ex.com");
 
     // change the name field → onChange clears flags
     await userEvent.type(nameInput, " ");
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText(/name@example\.com/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByPlaceholderText(/name@example\.com/i)
+      ).not.toBeInTheDocument()
     );
   });
 
@@ -669,7 +701,9 @@ describe("AddStudentToGroup modal", () => {
     let combo = getCombo(nameInput);
     let list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getByText("Alice Brown"));
-    expect(screen.queryByPlaceholderText(/name@example\.com/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText(/name@example\.com/i)
+    ).not.toBeInTheDocument();
 
     // duplicate → needEmail true
     await userEvent.click(nameInput);
@@ -679,13 +713,17 @@ describe("AddStudentToGroup modal", () => {
     list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getAllByText("Chris Lee")[0]);
 
-    const emailConfirm = await screen.findByPlaceholderText(/name@example\.com/i);
+    const emailConfirm = await screen.findByPlaceholderText(
+      /name@example\.com/i
+    );
     await userEvent.type(emailConfirm, "temp@ex.com");
 
     // name onChange → clears confirm
     await userEvent.type(nameInput, "x");
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText(/name@example\.com/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByPlaceholderText(/name@example\.com/i)
+      ).not.toBeInTheDocument()
     );
 
     // duplicate again → confirm email reappears empty
@@ -696,7 +734,9 @@ describe("AddStudentToGroup modal", () => {
     list = await within(combo).findByRole("list");
     fireEvent.mouseDown(within(list).getAllByText("Chris Lee")[1]);
 
-    const emailConfirm2 = await screen.findByPlaceholderText(/name@example\.com/i);
+    const emailConfirm2 = await screen.findByPlaceholderText(
+      /name@example\.com/i
+    );
     expect(emailConfirm2).toHaveValue("");
   });
 
@@ -713,7 +753,7 @@ describe("AddStudentToGroup modal", () => {
   it("covers fallbacks when API returns undefined for students and members (|| [] branches)", async () => {
     renderAddWithCustomAxiosGet({
       studentsData: undefined, // triggers (sRes.data?.students || [])
-      membersData: undefined,  // triggers (mRes.data || [])
+      membersData: undefined, // triggers (mRes.data || [])
     });
 
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
@@ -743,8 +783,8 @@ describe("AddStudentToGroup modal", () => {
     const sparse = [{ _id: "z1" }];
 
     renderAddWithCustomAxiosGet({
-      studentsData: sparse,  // hits mapping fallbacks
-      membersData: [],       // no members
+      studentsData: sparse, // hits mapping fallbacks
+      membersData: [], // no members
     });
 
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));

@@ -33,7 +33,7 @@ function mapApiStudent(s) {
     : 0;
 
   return {
-    id: s.userId || s._id, 
+    id: s.userId || s._id,
     name,
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
     group: s.groups || "-",
@@ -214,8 +214,7 @@ export default function MainDashboard() {
 
   const enrolledCount = students.length;
   const displayedStudents = useMemo(
-    () =>
-      showAllStudents ? filteredStudents : filteredStudents.slice(0, 3),
+    () => (showAllStudents ? filteredStudents : filteredStudents.slice(0, 3)),
     [showAllStudents, filteredStudents]
   );
   const hasMoreStudents = filteredStudents.length > 3;
@@ -243,9 +242,12 @@ export default function MainDashboard() {
             </h3>
           </div>
         </div>
-        
+
         <div className="student-dashboard-container">
-          <div className="toolbar-container" style={{ display: "flex", gap: "8px" }}>
+          <div
+            className="toolbar-container"
+            style={{ display: "flex", gap: "8px" }}
+          >
             <div
               className="toolbar-section bordered-section toolbar-section--search"
               style={{ border: "1.5px solid #ffffffff" }}
@@ -343,7 +345,10 @@ export default function MainDashboard() {
                 ))}
 
                 {coursesLoading && (
-                  <div className="course-card course-card--status" role="status">
+                  <div
+                    className="course-card course-card--status"
+                    role="status"
+                  >
                     <span className="course-card-label">Loading courses…</span>
                   </div>
                 )}
@@ -449,7 +454,9 @@ export default function MainDashboard() {
                             <div className="progress-bar">
                               <div
                                 className="progress-fill"
-                                style={{ width: student.overallTheoryCompleted }}
+                                style={{
+                                  width: student.overallTheoryCompleted,
+                                }}
                               />
                             </div>
                             <span className="py-4">
@@ -475,7 +482,10 @@ export default function MainDashboard() {
 
                     {!displayedStudents.length && (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-gray-500">
+                        <td
+                          colSpan={6}
+                          className="py-8 text-center text-gray-500"
+                        >
                           No students found.
                         </td>
                       </tr>

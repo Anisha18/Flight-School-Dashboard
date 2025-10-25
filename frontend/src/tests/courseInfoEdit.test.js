@@ -17,7 +17,7 @@ import CourseInfoEdit from "../components/courseInfoEdit";
 import axios from "axios";
 
 // Ensure React is available globally for compatibility
-if (typeof global.React === 'undefined') {
+if (typeof global.React === "undefined") {
   global.React = React;
 }
 

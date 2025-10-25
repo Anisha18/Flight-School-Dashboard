@@ -13,7 +13,7 @@ export default function UploadFileModal({
   visible,
   lessonTitle = "",
   onClose,
-  onUpload, 
+  onUpload,
 }) {
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
@@ -48,7 +48,7 @@ export default function UploadFileModal({
 
   const onPick = (e) => {
     const f = e.target.files?.[0];
-    if (!f) return; 
+    if (!f) return;
     const v = validateFile(f);
     if (!v.ok) {
       setFile(null);
@@ -89,23 +89,38 @@ export default function UploadFileModal({
       <div className="amodal" onClick={(e) => e.stopPropagation()}>
         <div className="amodal-head">
           <h3>Upload File</h3>
-          <button className="amodal-close" onClick={onClose} disabled={busy}>×</button>
+          <button className="amodal-close" onClick={onClose} disabled={busy}>
+            ×
+          </button>
         </div>
 
-        {error && <div className="amodal-alert amodal-alert-error">{error}</div>}
+        {error && (
+          <div className="amodal-alert amodal-alert-error">{error}</div>
+        )}
 
         <div className="amodal-body">
           <label className="amodal-label">Lesson Title</label>
-          <input className="amodal-input" value={lessonTitle} readOnly disabled />
+          <input
+            className="amodal-input"
+            value={lessonTitle}
+            readOnly
+            disabled
+          />
 
           <div className="amodal-field-gap" />
 
           <div className="amodal-upload-outer">
-            <div className={`amodal-upload ${!file && error ? "is-invalid" : ""} ${busy ? "is-disabled" : ""}`}>
+            <div
+              className={`amodal-upload ${!file && error ? "is-invalid" : ""} ${
+                busy ? "is-disabled" : ""
+              }`}
+            >
               <div className="amodal-upload-inner">
                 <div className="amodal-upload-title">Drag and Drop</div>
                 <div className="amodal-upload-sub">Or click to upload</div>
-                <div className="amodal-upload-hint">Accepted: mp4, pdf, ppt, pptx</div>
+                <div className="amodal-upload-hint">
+                  Accepted: mp4, pdf, ppt, pptx
+                </div>
               </div>
               <input
                 ref={inputRef}
@@ -113,7 +128,9 @@ export default function UploadFileModal({
                 className="amodal-file-input"
                 accept=".mp4,.pdf,.ppt,.pptx"
                 disabled={busy}
-                onClick={(e) => { e.currentTarget.value = ""; }}
+                onClick={(e) => {
+                  e.currentTarget.value = "";
+                }}
                 onChange={onPick}
               />
             </div>
@@ -122,7 +139,10 @@ export default function UploadFileModal({
               <div className="amodal-filechip">
                 <span className="amodal-filechip-name">{file.name}</span>
                 {isSlides && (
-                  <span className="amodal-filechip-note" style={{ marginLeft: 8 }}>
+                  <span
+                    className="amodal-filechip-note"
+                    style={{ marginLeft: 8 }}
+                  >
                     {/* optional note for slides */}
                   </span>
                 )}
@@ -140,10 +160,18 @@ export default function UploadFileModal({
         </div>
 
         <div className="amodal-actions amodal-actions-equal">
-          <button className="btn btn-outline amodal-btn-equal" onClick={onClose} disabled={busy}>
+          <button
+            className="btn btn-outline amodal-btn-equal"
+            onClick={onClose}
+            disabled={busy}
+          >
             Cancel
           </button>
-          <button className="btn btn-primary amodal-btn-equal" onClick={handleSave} disabled={busy}>
+          <button
+            className="btn btn-primary amodal-btn-equal"
+            onClick={handleSave}
+            disabled={busy}
+          >
             {busy ? "Uploading…" : "Upload"}
           </button>
         </div>

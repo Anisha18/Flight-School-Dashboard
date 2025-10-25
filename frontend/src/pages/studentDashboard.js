@@ -23,7 +23,7 @@ function mapApiStudent(s) {
   const name = [first, last].filter(Boolean).join(" ") || "Unknown";
 
   return {
-    id: s.userId || s._id, 
+    id: s.userId || s._id,
     name,
     mostRecentEnrollment: s.mostRecentEnrollment || "PPL",
     group: s.groups || "-",
@@ -34,7 +34,6 @@ function mapApiStudent(s) {
   };
 }
 
-
 export default function StudentDashboard() {
   const navigate = useNavigate();
   const [students, setStudents] = useState([]);
@@ -44,7 +43,6 @@ export default function StudentDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState(null);
 
-  
   const [open, setOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
 
@@ -82,7 +80,6 @@ export default function StudentDashboard() {
     return () => controller.abort();
   }, []);
 
-  
   // Filtered + searched students
   const filteredStudents = useMemo(() => {
     let list = students;
@@ -105,7 +102,6 @@ export default function StudentDashboard() {
   return (
     <div className="studentDashboard">
       <div className="mainContent">
-        
         <StudentToolBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -129,7 +125,6 @@ export default function StudentDashboard() {
             setOpen(false);
             setSuccessOpen(true);
 
-           
             axios
               .get(`${API_BASE}/api/students`)
               .then((res) => {

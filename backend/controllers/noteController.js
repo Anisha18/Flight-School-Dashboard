@@ -1,6 +1,5 @@
 const StudentNote = require("../models/StudentNote");
 
-
 exports.getNote = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -25,7 +24,7 @@ exports.addOrUpdateNote = async (req, res) => {
     const note = await StudentNote.findOneAndUpdate(
       { user: userId },
       { content, author: authorId },
-      { new: true, upsert: true } 
+      { new: true, upsert: true }
     );
 
     res.json(note);

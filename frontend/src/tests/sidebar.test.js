@@ -11,7 +11,7 @@ jest.mock("react-router-dom", () => ({
 }));
 
 // Ensure React is available globally
-if (typeof global.React === 'undefined') {
+if (typeof global.React === "undefined") {
   global.React = React;
 }
 
@@ -21,7 +21,7 @@ const renderSidebar = () => {
 
 describe("Sidebar", () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'innerWidth', {
+    Object.defineProperty(window, "innerWidth", {
       writable: true,
       configurable: true,
       value: 1024,
