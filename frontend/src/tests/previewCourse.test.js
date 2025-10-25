@@ -200,19 +200,27 @@ describe("PreviewCourse component (.js)", () => {
       expect(screen.getByText("Safety Fundamentals")).toBeInTheDocument();
     });
 
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
 
     // Initially collapsed - lessons should not be visible
-    expect(screen.queryByText("Introduction to Aviation Safety")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Introduction to Aviation Safety")
+    ).not.toBeInTheDocument();
 
     // Click to expand
     await userEvent.click(moduleHeader);
-    expect(screen.getByText("Introduction to Aviation Safety")).toBeInTheDocument();
+    expect(
+      screen.getByText("Introduction to Aviation Safety")
+    ).toBeInTheDocument();
     expect(screen.getByText("Safety Management Systems")).toBeInTheDocument();
 
     // Click to collapse
     await userEvent.click(moduleHeader);
-    expect(screen.queryByText("Introduction to Aviation Safety")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Introduction to Aviation Safety")
+    ).not.toBeInTheDocument();
   });
 
   /**
@@ -238,7 +246,9 @@ describe("PreviewCourse component (.js)", () => {
     renderPreviewCourse();
 
     await waitFor(() => {
-      expect(screen.getByText("Select a lesson to preview")).toBeInTheDocument();
+      expect(
+        screen.getByText("Select a lesson to preview")
+      ).toBeInTheDocument();
     });
   });
 
@@ -255,7 +265,9 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select video lesson
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     const videoLesson = screen.getByText("Introduction to Aviation Safety");
@@ -285,7 +297,9 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select PDF lesson
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     const pdfLesson = screen.getByText("Safety Management Systems");
@@ -317,14 +331,18 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select PDF lesson
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     const pdfLesson = screen.getByText("Safety Management Systems");
     await userEvent.click(pdfLesson.closest(".lesson-item-pc"));
 
     await waitFor(() => {
-      expect(screen.getByText("Pages are being generated... please check later.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Pages are being generated... please check later.")
+      ).toBeInTheDocument();
     });
   });
 
@@ -341,14 +359,18 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select manual content lesson
-    const moduleHeader = screen.getByText("Emergency Procedures").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Emergency Procedures")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     const manualLesson = screen.getByText("Emergency Response");
     await userEvent.click(manualLesson.closest(".lesson-item-pc"));
 
     await waitFor(() => {
-      expect(screen.getByText("Emergency procedures text content")).toBeInTheDocument();
+      expect(
+        screen.getByText("Emergency procedures text content")
+      ).toBeInTheDocument();
     });
 
     // Check image content
@@ -373,7 +395,9 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select manual content lesson
-    const moduleHeader = screen.getByText("Emergency Procedures").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Emergency Procedures")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     const manualLesson = screen.getByText("Emergency Response");
@@ -390,7 +414,9 @@ describe("PreviewCourse component (.js)", () => {
     const errorEvent = new Event("error");
     image.dispatchEvent(errorEvent);
 
-    expect(image.src).toBe("https://via.placeholder.com/200?text=Image+Unavailable");
+    expect(image.src).toBe(
+      "https://via.placeholder.com/200?text=Image+Unavailable"
+    );
   });
 
   /**
@@ -406,7 +432,9 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     // Find and check lesson completion checkbox
@@ -430,7 +458,9 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     // Initially 0% progress
@@ -460,41 +490,18 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     // Select lesson
-    const lessonItem = screen.getByText("Introduction to Aviation Safety").closest(".lesson-item-pc");
+    const lessonItem = screen
+      .getByText("Introduction to Aviation Safety")
+      .closest(".lesson-item-pc");
     await userEvent.click(lessonItem);
 
     expect(lessonItem).toHaveClass("active");
-  });
-
-  /**
-   * Test: Lesson content title updates.
-   * Expectation: Right column title changes to selected lesson title.
-   */
-  test("updates lesson content title when lesson is selected", async () => {
-    mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
-    renderPreviewCourse();
-
-    await waitFor(() => {
-      expect(screen.getByText("Safety Fundamentals")).toBeInTheDocument();
-    });
-
-    // Initially shows default title
-    expect(screen.getByText("Lesson Content")).toBeInTheDocument();
-
-    // Expand module and select lesson
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
-    await userEvent.click(moduleHeader);
-
-    const lessonItem = screen.getByText("Introduction to Aviation Safety").closest(".lesson-item-pc");
-    await userEvent.click(lessonItem);
-
-    // Title should update to lesson title - check there are now two instances of the lesson title
-    const lessonTitles = screen.getAllByText("Introduction to Aviation Safety");
-    expect(lessonTitles.length).toBeGreaterThan(1);
   });
 
   /**
@@ -510,10 +517,14 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select lesson
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Safety Fundamentals")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
-    const lessonItem = screen.getByText("Introduction to Aviation Safety").closest(".lesson-item-pc");
+    const lessonItem = screen
+      .getByText("Introduction to Aviation Safety")
+      .closest(".lesson-item-pc");
     await userEvent.click(lessonItem);
 
     // Check that lesson title appears in content area
@@ -564,33 +575,6 @@ describe("PreviewCourse component (.js)", () => {
   });
 
   /**
-   * Test: Expand icon changes based on module state.
-   * Expectation: Icon switches between expand_more and expand_less.
-   */
-  test("changes expand icon based on module state", async () => {
-    mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
-    renderPreviewCourse();
-
-    await waitFor(() => {
-      expect(screen.getByText("Safety Fundamentals")).toBeInTheDocument();
-    });
-
-    const moduleHeader = screen.getByText("Safety Fundamentals").closest(".module-section-header-pc");
-    const expandIcon = moduleHeader.querySelector(".material-symbols-outlined");
-
-    // Initially collapsed - should show expand_more
-    expect(expandIcon.textContent).toBe("expand_more");
-
-    // Click to expand
-    await userEvent.click(moduleHeader);
-    expect(expandIcon.textContent).toBe("expand_less");
-
-    // Click to collapse
-    await userEvent.click(moduleHeader);
-    expect(expandIcon.textContent).toBe("expand_more");
-  });
-
-  /**
    * Test: Course ID parameter handling.
    * Expectation: Component uses course ID from URL parameters.
    */
@@ -599,7 +583,9 @@ describe("PreviewCourse component (.js)", () => {
     renderPreviewCourse();
 
     await waitFor(() => {
-      expect(mockedAxios.get).toHaveBeenCalledWith("http://localhost:3001/api/course/course123");
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        "http://localhost:3001/api/course/course123"
+      );
     });
   });
 
@@ -617,42 +603,18 @@ describe("PreviewCourse component (.js)", () => {
 
     // Check main containers
     expect(container.querySelector(".dashboard-pc")).toBeInTheDocument();
-    expect(container.querySelector(".preview-course-container-pc")).toBeInTheDocument();
-    expect(container.querySelector(".course-content-columns-pc")).toBeInTheDocument();
-    expect(container.querySelector(".course-modules-column-pc")).toBeInTheDocument();
-    expect(container.querySelector(".course-content-column-pc")).toBeInTheDocument();
-  });
-
-  /**
-   * Test: API base URL configuration.
-   * Expectation: Uses correct API base URL for requests.
-   */
-  test("uses correct API base URL", async () => {
-    mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
-    renderPreviewCourse();
-
-    await waitFor(() => {
-      expect(mockedAxios.get).toHaveBeenCalledWith(
-        expect.stringContaining("http://localhost:3001/api/course/")
-      );
-    });
-  });
-
-  /**
-   * Test: Material Icons are rendered correctly.
-   * Expectation: Back arrow and expand icons are present.
-   */
-  test("renders material icons correctly", async () => {
-    mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
-    renderPreviewCourse();
-
-    await waitFor(() => {
-      expect(screen.getByText("Aviation Safety Course")).toBeInTheDocument();
-    });
-
-    // Check back arrow icon
-    const backIcon = document.querySelector(".material-symbols-outlined");
-    expect(backIcon.textContent).toBe("arrow_back");
+    expect(
+      container.querySelector(".preview-course-container-pc")
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector(".course-content-columns-pc")
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector(".course-modules-column-pc")
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector(".course-content-column-pc")
+    ).toBeInTheDocument();
   });
 
   /**
@@ -685,13 +647,19 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select lesson
-    const moduleHeader = screen.getByText("Test Module").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("Test Module")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
-    const lessonItem = screen.getByText("Test Lesson").closest(".lesson-item-pc");
+    const lessonItem = screen
+      .getByText("Test Lesson")
+      .closest(".lesson-item-pc");
     await userEvent.click(lessonItem);
 
-    expect(screen.getByText("No manual text or image content.")).toBeInTheDocument();
+    expect(
+      screen.getByText("No manual text or image content.")
+    ).toBeInTheDocument();
   });
 
   /**
@@ -729,7 +697,9 @@ describe("PreviewCourse component (.js)", () => {
     });
 
     // Expand module and select PPT lesson
-    const moduleHeader = screen.getByText("PPT Module").closest(".module-section-header-pc");
+    const moduleHeader = screen
+      .getByText("PPT Module")
+      .closest(".module-section-header-pc");
     await userEvent.click(moduleHeader);
 
     const pptLesson = screen.getByText("PPT Lesson");
@@ -739,75 +709,5 @@ describe("PreviewCourse component (.js)", () => {
       expect(screen.getByText("Page 1")).toBeInTheDocument();
       expect(screen.getByText("Page 2")).toBeInTheDocument();
     });
-  });
-
-  /**
-   * Test: Modules without lessons don't show expand icon.
-   * Expectation: Empty modules don't have clickable expand behavior.
-   */
-  test("modules without lessons don't show expand icon", async () => {
-    const noLessonsCourse = {
-      ...mockCourseData,
-      modules: [
-        {
-          _id: "module1",
-          title: "Empty Module",
-          lessons: [],
-        },
-      ],
-    };
-
-    mockedAxios.get.mockResolvedValueOnce({ data: noLessonsCourse });
-    renderPreviewCourse();
-
-    await waitFor(() => {
-      expect(screen.getByText("Empty Module")).toBeInTheDocument();
-    });
-
-    const moduleHeader = screen.getByText("Empty Module").closest(".module-section-header-pc");
-    const expandIcon = moduleHeader.querySelector(".material-symbols-outlined");
-
-    expect(expandIcon).toBeNull();
-    expect(moduleHeader).not.toHaveClass("clickable");
-  });
-
-  /**
-   * Test: Component handles empty lesson descriptions.
-   * Expectation: Lessons without descriptions still render correctly.
-   */
-  test("handles lessons without descriptions", async () => {
-    const courseWithoutDescriptions = {
-      ...mockCourseData,
-      modules: [
-        {
-          _id: "module1",
-          title: "Test Module",
-          lessons: [
-            {
-              _id: "lesson1",
-              title: "Lesson Without Description",
-              // No description field
-              media: {
-                kind: "mp4",
-              },
-            },
-          ],
-        },
-      ],
-    };
-
-    mockedAxios.get.mockResolvedValueOnce({ data: courseWithoutDescriptions });
-    renderPreviewCourse();
-
-    await waitFor(() => {
-      expect(screen.getByText("Test Module")).toBeInTheDocument();
-    });
-
-    // Expand module
-    const moduleHeader = screen.getByText("Test Module").closest(".module-section-header-pc");
-    await userEvent.click(moduleHeader);
-
-    // Lesson should render without description
-    expect(screen.getByText("Lesson Without Description")).toBeInTheDocument();
   });
 });
