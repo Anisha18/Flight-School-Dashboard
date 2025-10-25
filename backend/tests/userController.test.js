@@ -38,13 +38,6 @@ describe("userController.createUser", () => {
     res = mockRes();
   });
 
-  beforeAll(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-  });
-  afterAll(() => {
-    console.error.mockRestore();
-  });
-
   // ==========================================================
   // createUser
   // ==========================================================
@@ -213,7 +206,7 @@ describe("userController.updateStudentStatus", () => {
     expect(res.json).toHaveBeenCalledWith({
       message: "Student status updated to Active",
       student: {
-        id: updatedUser._id,      // map _id to id
+        id: updatedUser._id, // map _id to id
         firstName: updatedUser.firstName,
         lastName: updatedUser.lastName,
         enabled: updatedUser.enabled,
