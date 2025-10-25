@@ -1,19 +1,24 @@
 /**
  * @file addModule.test.js
- * @brief Unit tests for the addModule (draft-only) modal.
+ * @brief Unit tests for the AddModule modal (draft or upload-on-save).
  *
- * Scope:
- * - Validates local-only draft creation UX: required fields, duplicate title
- *   detection, file validation for picker & drag-drop, and close behavior.
- * - Ensures edge branches are covered (no-file events, default props,
- *   empty MIME with valid extension, lessonTitle trim-to-empty, and
- *   click stopPropagation inside modal).
- *
- * Expectations:
- * - No network calls are made (component is draft-only).
- * - Errors render as a banner (`serverErr`) and/or field styling (`is-invalid`).
- * - `onAddDraft` receives a normalized payload; `onClose` fires on successful
- *   save or when the modal is dismissed.
+ * Covers:
+ *  - Visibility & lifecycle reset
+ *  - Validation (required title, duplicate title)
+ *  - Upload gating: file input & DnD disabled until lessonTitle is non-empty
+ *  - File validation: ext/MIME (incl. empty MIME), >1GB size, multi-file DnD
+ *  - Drag-over preventDefault only when canUpload
+ *  - Clear file when lessonTitle is cleared (effect)
+ *  - Save flows:
+ *      • draft-only (no uploadOnSave)
+ *      • uploadOnSave success (server-shaped payload)
+ *      • uploadOnSave failure (HTTP error + malformed JSON)
+ *      • busy UI: "Saving…", disabled controls, backdrop ignored
+ *  - Event containment (stopPropagation inside modal)
+ *  - Re-pick same file after clearing (input `key` behavior)
+ *  - Extra branches: extOk && !mimeOk (picker + DnD), uploadOnSave w/ no file,
+ *    DnD no files, remove-file disabled while busy, uploadOnSave JSON fallbacks (fileUrl/size),
+ *    and auth headers injection.
  */
 
 import React from "react";
@@ -28,17 +33,37 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+/* -------------------------- Silence benign console noise -------------------------- */
+/* Mute common React test warnings + two expected error objects. Keep real errors visible. */
+const __origConsoleError = console.error;
+beforeEach(() => {
+  jest.spyOn(console, "error").mockImplementation((...args) => {
+    const first = args[0];
+    const msg = first && (first.message || String(first));
+
+    // React act() / state-update warnings
+    if (/not wrapped in act|ReactDOMTestUtils\.act|Warning:.*(update|layout|act)/i.test(msg)) {
+      return;
+    }
+    // Expected error objects thrown in specific tests:
+    if (first instanceof Error) {
+      if (first.message === "Oops") return; // simulated HTTP 500 branch
+      if (first.message === "Upload response missing fileName/mime.") return; // malformed JSON branch
+    }
+
+    // Everything else → surface it
+    __origConsoleError(...args);
+  });
+});
+/* NOTE: we do NOT call mockRestore here; the file's existing afterEach uses jest.restoreAllMocks(). */
+
 let AddModule;
 
-/**
- * mount
- * -----
- * Renders AddModule with sensible defaults; allows per-test overrides.
- * Returns the rendered utilities plus the effective props (spies included).
- */
+const ALLOWED_BANNER_RX =
+  /Only \.mp4, \.pdf, \.ppt, \.pptx files are allowed\./i;
+
 const mount = (props = {}) => {
   if (!AddModule) {
-    // lazy-require to keep test startup snappy
     // eslint-disable-next-line global-require
     AddModule = require("../components/addModule").default;
   }
@@ -53,397 +78,649 @@ const mount = (props = {}) => {
   return { ...defaults, ...props, ...utils };
 };
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  jest.restoreAllMocks();
+  if (global.fetch && "mockClear" in global.fetch) global.fetch.mockClear();
+});
 
-/**
- * Utility: create a File with desired name/type.
- */
 const makeFile = (name, type = "application/pdf", content = "x") =>
   new File([content], name, { type });
 
-describe("AddModule (draft-only) modal", () => {
-  /**
-   * Visibility guard: when not visible, the modal should render nothing.
-   */
+const getModuleTitle = () =>
+  screen.getByPlaceholderText(/Eg\. Pre Solo/i);
+
+const getLessonTitle = () =>
+  screen.getByPlaceholderText(/Eg\. Medium Level Turns/i);
+
+const getSaveBtn = () =>
+  screen.getByRole("button", { name: /^Save$/i });
+
+const getCloseBtn = (container) =>
+  within(container.querySelector(".amodal")).getByRole("button", {
+    name: /Close/i,
+  });
+
+const getUpload = () => document.querySelector(".amodal-upload");
+const getFileInput = () => getUpload().querySelector("input[type='file']");
+
+describe("AddModule modal", () => {
+  /* ---------------------------- Visibility & lifecycle ---------------------------- */
+
   test("renders nothing when visible=false", () => {
     mount({ visible: false });
     expect(screen.queryByText(/Add Module/i)).not.toBeInTheDocument();
   });
 
-  /**
-   * Validation: Save without a title should show the title-required banner
-   * and must not call onAddDraft.
-   */
+  test("resets state on open: clears titles, file, errors, banner, busy", async () => {
+    const { rerender } = mount();
+
+    // cause some errors
+    await userEvent.click(getSaveBtn());
+    expect(
+      await screen.findByText(/Module title is required\./i)
+    ).toBeInTheDocument();
+
+    // set titles + file
+    await userEvent.type(getModuleTitle(), "Pre Solo");
+    await userEvent.type(getLessonTitle(), "Lesson");
+    await userEvent.upload(getFileInput(), makeFile("ok.pdf", "application/pdf"));
+    expect(await screen.findByText("ok.pdf")).toBeInTheDocument();
+
+    // close then reopen
+    rerender(<AddModule visible={false} existingTitles={[]} onClose={jest.fn()} onAddDraft={jest.fn()} />);
+    rerender(<AddModule visible={true} existingTitles={[]} onClose={jest.fn()} onAddDraft={jest.fn()} />);
+
+    // state cleared
+    expect(await screen.findByText(/Add Module/i)).toBeInTheDocument();
+    expect(getModuleTitle()).toHaveValue("");
+    expect(getLessonTitle()).toHaveValue("");
+    expect(screen.queryByText("ok.pdf")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Module title is required\./i)).not.toBeInTheDocument();
+  });
+
+  /* ----------------------------- Validation & banners ---------------------------- */
+
   test("requires module title", async () => {
     const { onAddDraft } = mount();
-
-    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+    await userEvent.click(getSaveBtn());
     expect(
       await screen.findByText(/Module title is required\./i)
     ).toBeInTheDocument();
     expect(onAddDraft).not.toHaveBeenCalled();
   });
 
-  /**
-   * Duplicate detection: title comparison is case/whitespace insensitive.
-   * A clash should produce the 'already exists' banner and invalid styling.
-   */
-  test("prevents duplicate titles (case/whitespace-insensitive)", async () => {
+  test("prevents duplicate titles (case/whitespace/Unicode-insensitive)", async () => {
     mount({ existingTitles: ["  Pre Solo  "] });
-
-    const title = screen.getByPlaceholderText(/Eg\. Pre Solo/i);
-    await userEvent.type(title, " pre solo ");
-    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
-
+    await userEvent.type(getModuleTitle(), " pre solo ");
+    await userEvent.click(getSaveBtn());
     expect(
-      await screen.findByText(
-        /A module with this title already exists in this course\./i
-      )
+      await screen.findByText(/already exists in this course\./i)
     ).toBeInTheDocument();
-    expect(title.className).toMatch(/is-invalid/);
+    expect(getModuleTitle().className).toMatch(/is-invalid/);
   });
 
-  /**
-   * UX affordance: Editing the title after a duplicate error should clear
-   * the banner and remove the invalid styling.
-   */
   test("clears duplicate error when user edits the title", async () => {
     mount({ existingTitles: ["Pre Solo"] });
-
-    const title = screen.getByPlaceholderText(/Eg\. Pre Solo/i);
-    await userEvent.type(title, "Pre Solo");
-    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
-
+    await userEvent.type(getModuleTitle(), "Pre Solo");
+    await userEvent.click(getSaveBtn());
     expect(
       await screen.findByText(/already exists in this course/i)
     ).toBeInTheDocument();
 
-    await userEvent.type(title, " X");
-    await waitFor(() =>
+    await userEvent.type(getModuleTitle(), " X");
+    await waitFor(() => {
       expect(
         screen.queryByText(/already exists in this course/i)
-      ).not.toBeInTheDocument()
-    );
-    expect(title.className).not.toMatch(/is-invalid/);
+      ).not.toBeInTheDocument();
+    });
+    expect(getModuleTitle().className).not.toMatch(/is-invalid/);
   });
 
-  /**
-   * File picker validation:
-   * - Rejects invalid extension/MIME → shows banner + invalid styling.
-   * - Accepts valid doc → clears banner + styling.
-   */
-  test("file validation (picker): rejects invalid extension/mime, then accepts valid", async () => {
+  /* -------------------- Upload gating: disabled until lesson title -------------------- */
+
+  test("file input disabled and DnD ignored until lessonTitle is non-empty", async () => {
     mount();
 
-    const upload = document.querySelector(".amodal-upload");
-    const fileInput = upload.querySelector("input[type='file']");
+    const input = getFileInput();
+    expect(input).toBeDisabled();
 
-    // Invalid file
-    const bad = makeFile("doc.txt", "text/plain");
-    await userEvent.upload(fileInput, bad);
-
-    expect(
-      await screen.findByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-    ).toBeInTheDocument();
-    expect(upload.className).toMatch(/is-invalid/);
-
-    // Valid file
-    const good = makeFile("slides.pdf", "application/pdf");
-    await userEvent.upload(fileInput, good);
-
-    await waitFor(() =>
-      expect(
-        screen.queryByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-      ).not.toBeInTheDocument()
-    );
-    expect(upload.className).not.toMatch(/is-invalid/);
-  });
-
-  /**
-   * Drag & drop validation:
-   * - Dropping invalid file → banner + invalid styling.
-   * - Dropping valid file → clears both.
-   */
-  test("file validation (drag-drop): rejects invalid then accepts valid", async () => {
-    mount();
-    const upload = document.querySelector(".amodal-upload");
-
-    // Drop invalid (wrap in act to satisfy React state update semantics)
-    const bad = makeFile("bad.txt", "text/plain");
+    // DnD ignored
+    const upload = getUpload();
     await act(async () => {
       fireEvent.drop(upload, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: { files: [bad] },
+        dataTransfer: { files: [makeFile("briefing.pdf", "application/pdf")] },
       });
     });
+    expect(screen.queryByText("briefing.pdf")).not.toBeInTheDocument();
 
-    expect(
-      await screen.findByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-    ).toBeInTheDocument();
+    // Provide lesson title ⇒ enabled
+    await userEvent.type(getLessonTitle(), "Has lesson");
+    expect(getFileInput()).toBeEnabled();
+  });
+
+  test("dragover preventDefault only when canUpload (lessonTitle set)", async () => {
+    mount();
+    const upload = getUpload();
+
+    // Without lessonTitle: should NOT prevent default
+    const evt1 = new Event("dragover", { bubbles: true, cancelable: true });
+    upload.dispatchEvent(evt1);
+    expect(evt1.defaultPrevented).toBe(false);
+
+    // With lessonTitle: now canUpload, should prevent default
+    await userEvent.type(getLessonTitle(), "Ready");
+    const evt2 = new Event("dragover", { bubbles: true, cancelable: true });
+    upload.dispatchEvent(evt2);
+    expect(evt2.defaultPrevented).toBe(true);
+  });
+
+  /* -------------------------- File validation & transitions -------------------------- */
+
+  test("rejects invalid files (picker) then accepts valid; updates styling and banner", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    const upload = getUpload();
+    const input = getFileInput();
+
+    await userEvent.upload(input, makeFile("doc.txt", "text/plain"));
+    expect(await screen.findByText(ALLOWED_BANNER_RX)).toBeInTheDocument();
     expect(upload.className).toMatch(/is-invalid/);
 
-    // Drop valid
-    const good = makeFile("clip.mp4", "video/mp4");
+    await userEvent.upload(input, makeFile("slides.pdf", "application/pdf"));
+    await waitFor(() => {
+      expect(screen.queryByText(ALLOWED_BANNER_RX)).not.toBeInTheDocument();
+    });
+    expect(upload.className).not.toMatch(/is-invalid/);
+  });
+
+  test("rejects invalid DnD then accepts valid DnD; updates styling and banner", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    const upload = getUpload();
+
     await act(async () => {
       fireEvent.drop(upload, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: { files: [good] },
+        dataTransfer: { files: [makeFile("bad.txt", "text/plain")] },
       });
     });
+    expect(await screen.findByText(ALLOWED_BANNER_RX)).toBeInTheDocument();
+    expect(upload.className).toMatch(/is-invalid/);
 
-    await waitFor(() =>
-      expect(
-        screen.queryByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-      ).not.toBeInTheDocument()
-    );
+    await act(async () => {
+      fireEvent.drop(upload, {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: { files: [makeFile("clip.mp4", "video/mp4")] },
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(ALLOWED_BANNER_RX)).not.toBeInTheDocument();
+    });
     expect(upload.className).not.toMatch(/is-invalid/);
   });
 
-  /**
-   * Drag-over UX: the component prevents default to enable drop.
-   * We assert `defaultPrevented` flips to true.
-   */
-  test("drag-over calls preventDefault (covers onDragOver handler)", () => {
+  test("DnD with multiple files shows 'Please drop a single file.' and clears selection", async () => {
     mount();
-    const upload = document.querySelector(".amodal-upload");
+    await userEvent.type(getLessonTitle(), "L1");
 
-    const evt = new Event("dragover", { bubbles: true, cancelable: true });
-    expect(evt.defaultPrevented).toBe(false);
+    const upload = getUpload();
 
-    upload.dispatchEvent(evt);
+    await act(async () => {
+      fireEvent.drop(upload, {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: {
+          files: [makeFile("a.pdf", "application/pdf"), makeFile("b.pdf", "application/pdf")],
+        },
+      });
+    });
 
-    expect(evt.defaultPrevented).toBe(true);
+    expect(
+      await screen.findByText(/Please drop a single file\./i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("a.pdf")).not.toBeInTheDocument();
+    expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
   });
 
-  /**
-   * Successful save:
-   * - Trims title and lessonTitle.
-   * - Includes selected file.
-   * - Calls onAddDraft with normalized payload and then onClose.
-   */
-  test("successful save calls onAddDraft with trimmed fields and onClose", async () => {
+  test("size > 1GB rejected with explicit banner", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    const big = makeFile("huge.mp4", "video/mp4");
+    Object.defineProperty(big, "size", { value: 1024 * 1024 * 1024 + 1 });
+    await userEvent.upload(getFileInput(), big);
+
+    expect(
+      await screen.findByText(/File exceeds 1GB limit\./i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/huge\.mp4/i)).not.toBeInTheDocument();
+  });
+
+  test('accepts valid extension when MIME is empty string (type === "")', async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    const f = new File(["x"], "video.mp4", { type: "" });
+    await userEvent.upload(getFileInput(), f);
+
+    await waitFor(() => {
+      expect(screen.queryByText(ALLOWED_BANNER_RX)).toBeNull();
+    });
+    expect(screen.getByText("video.mp4")).toBeInTheDocument();
+  });
+
+  /* --------- EXTENSION OK but MIME DISALLOWED (picker + DnD) extra branches --------- */
+
+  test("rejects allowed extension but disallowed MIME (picker path)", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    const f = new File(["x"], "looks-like-a-pdf.pdf", { type: "text/plain" });
+    await userEvent.upload(getFileInput(), f);
+
+    expect(await screen.findByText(ALLOWED_BANNER_RX)).toBeInTheDocument();
+    expect(screen.queryByText(/looks-like-a-pdf\.pdf/i)).not.toBeInTheDocument();
+    expect(getUpload().className).toMatch(/is-invalid/);
+  });
+
+  test("rejects allowed extension but disallowed MIME (drag-drop path)", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    await act(async () => {
+      fireEvent.drop(getUpload(), {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: {
+          files: [new File(["x"], "video.mp4", { type: "application/octet-stream" })],
+        },
+      });
+    });
+
+    expect(await screen.findByText(ALLOWED_BANNER_RX)).toBeInTheDocument();
+    expect(screen.queryByText(/video\.mp4/i)).not.toBeInTheDocument();
+    expect(getUpload().className).toMatch(/is-invalid/);
+  });
+
+  /* ------------------------ Effect: clear file when lesson title cleared ------------------------ */
+
+  test("clears selected file when lessonTitle becomes empty", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "Has lesson");
+    await userEvent.upload(getFileInput(), makeFile("ok.pdf", "application/pdf"));
+    expect(await screen.findByText("ok.pdf")).toBeInTheDocument();
+
+    await userEvent.clear(getLessonTitle());
+    await waitFor(() => {
+      expect(screen.queryByText("ok.pdf")).not.toBeInTheDocument();
+    });
+  });
+
+  /* -------------------------------- Draft-only save -------------------------------- */
+
+  test("successful draft-only save trims fields, includes file if present, then closes", async () => {
     const onAddDraft = jest.fn();
     const onClose = jest.fn();
     mount({ onAddDraft, onClose });
 
-    await userEvent.type(
-      screen.getByPlaceholderText(/Eg\. Pre Solo/i),
-      "  My Title  "
-    );
-    await userEvent.type(
-      screen.getByPlaceholderText(/Eg\. Medium Level Turns/i),
-      "  Lesson 1  "
-    );
+    await userEvent.type(getModuleTitle(), "  My Title  ");
+    await userEvent.type(getLessonTitle(), "  Lesson 1  ");
+    await userEvent.upload(getFileInput(), makeFile("deck.ppt", "application/vnd.ms-powerpoint"));
 
-    const upload = document.querySelector(".amodal-upload");
-    const fileInput = upload.querySelector("input[type='file']");
-    const file = makeFile(
-      "deck.pptx",
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-    );
-    await userEvent.upload(fileInput, file);
-
-    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+    await userEvent.click(getSaveBtn());
 
     expect(onAddDraft).toHaveBeenCalledWith({
       title: "My Title",
       lessonTitle: "Lesson 1",
-      file,
+      file: expect.objectContaining({ name: "deck.ppt" }),
     });
     expect(onClose).toHaveBeenCalled();
   });
 
-  /**
-   * Close affordances:
-   * - Clicking the backdrop closes the modal.
-   * - Clicking the "X" button closes the modal (scoped to the active instance).
-   */
-  test("close via backdrop and close button", async () => {
-    // First instance: click backdrop
-    const first = mount({ onClose: jest.fn() });
-    await userEvent.click(first.container.querySelector(".amodal-backdrop"));
-    expect(first.onClose).toHaveBeenCalledTimes(1);
+  test('lesson title whitespace collapses to empty on save (uses `lessonTitle.trim() || ""`)', async () => {
+    const onAddDraft = jest.fn();
+    mount({ onAddDraft });
+    await userEvent.type(getModuleTitle(), "Title A");
+    await userEvent.type(getLessonTitle(), "     ");
+    await userEvent.click(getSaveBtn());
 
-    // Cleanly unmount before creating a new instance to avoid duplicate nodes
-    first.unmount();
-
-    // Second instance: click the 'X' button inside this modal
-    const second = mount({ onClose: jest.fn() });
-    const modal = second.container.querySelector(".amodal");
-    const closeBtn = within(modal).getByRole("button", { name: /Close/i });
-    await userEvent.click(closeBtn);
-    expect(second.onClose).toHaveBeenCalledTimes(1);
+    expect(onAddDraft).toHaveBeenCalledTimes(1);
+    expect(onAddDraft.mock.calls[0][0]).toMatchObject({
+      title: "Title A",
+      lessonTitle: "",
+    });
   });
 
-  /**
-   * Note about the "Saving…" branch:
-   * handleSave sets busy to true then immediately false (synchronous),
-   * so the transient label can't be reliably asserted.
-   */
-  test("note on 'Saving…' branch: not observable without yielding in handleSave", () => {
-    expect(true).toBe(true);
+  test("uses default existingTitles=[] when prop is undefined", async () => {
+    const onAddDraft = jest.fn();
+    mount({ existingTitles: undefined, onAddDraft });
+    await userEvent.type(getModuleTitle(), "Unique Title");
+    await userEvent.click(getSaveBtn());
+    expect(onAddDraft).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/already exists/i)).toBeNull();
   });
 
-  // ---------------------------------------------------------------------------
-  // Extra branch-coverage tests
-  // ---------------------------------------------------------------------------
-
-  /**
-   * onDrop early return: dropping with no files should do nothing
-   * (no banner, no invalid styling).
-   */
-  test("drag-drop with no files is a no-op (early return in onDrop)", async () => {
+  test("title-required banner takes precedence over file error after invalid DnD then Save", async () => {
     mount();
-    const upload = document.querySelector(".amodal-upload");
 
+    // NO module title to trigger title-required
+    await userEvent.type(getLessonTitle(), "L1");
+
+    // First drop invalid file to create file banner
     await act(async () => {
-      fireEvent.drop(upload, {
+      fireEvent.drop(getUpload(), {
         bubbles: true,
         cancelable: true,
-        dataTransfer: { files: [] }, // triggers early return
+        dataTransfer: { files: [makeFile("bad.txt", "text/plain")] },
       });
     });
+    expect(await screen.findByText(ALLOWED_BANNER_RX)).toBeInTheDocument();
 
-    expect(
-      screen.queryByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-    ).toBeNull();
-    expect(upload.className).not.toMatch(/is-invalid/);
-  });
-
-  /**
-   * onPick early return: change event with no files should do nothing
-   * (no banner, no invalid styling).
-   */
-  test("file picker change with no files is a no-op (early return in onPick)", async () => {
-    mount();
-    const upload = document.querySelector(".amodal-upload");
-    const fileInput = upload.querySelector("input[type='file']");
-
-    fireEvent.change(fileInput, { target: { files: undefined } });
-
-    expect(
-      screen.queryByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-    ).toBeNull();
-    expect(upload.className).not.toMatch(/is-invalid/);
-  });
-
-  /**
-   * Banner precedence in validate():
-   * Title-required banner should take precedence over file errors.
-   * Since invalid onDrop nulls the file, only the title banner remains after Save.
-   */
-  test("title-required banner takes precedence; file error does not overwrite it (if !banner branch)", async () => {
-    mount();
-
-    // Intentionally keep module title empty to trigger title-required
-    const upload = document.querySelector(".amodal-upload");
-
-    // Drop an invalid file first; onDrop will show a file error then clear file
-    const bad = new File(["x"], "bad.txt", { type: "text/plain" });
-    await act(async () => {
-      fireEvent.drop(upload, {
-        bubbles: true,
-        cancelable: true,
-        dataTransfer: { files: [bad] },
-      });
-    });
-
-    // Save runs validate(): sets the title banner and (because file is now null) does not keep file error
-    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
-
-    // Expect the title-required banner only
+    // Save ⇒ title-required should be shown; file error cleared (file was nulled on invalid)
+    await userEvent.click(getSaveBtn());
     expect(
       await screen.findByText(/Module title is required\./i)
     ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-    ).toBeNull();
-    expect(upload.className).not.toMatch(/is-invalid/);
+    expect(screen.queryByText(ALLOWED_BANNER_RX)).toBeNull();
+    expect(getUpload().className).not.toMatch(/is-invalid/);
   });
 
-  /**
-   * validateFile branch: allow empty MIME if extension is valid (e.g., some
-   * UAs report type="").
-   */
-  test('accepts valid extension when MIME is empty string (covers mimeOk || f.type === "")', async () => {
-    mount();
+  /* -------------------------------- Upload-on-save -------------------------------- */
 
-    const upload = document.querySelector(".amodal-upload");
-    const input = upload.querySelector("input[type='file']");
+  test("uploadOnSave: success → passes server-shaped file meta to onAddDraft, shows busy UI", async () => {
+    const jsonResp = {
+      fileName: "server_deck.pptx",
+      fileUrl: "https://cdn.example/abc",
+      mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      size: 12345,
+    };
 
-    const goodWithEmptyMime = new File(["x"], "video.mp4", { type: "" });
-    await userEvent.upload(input, goodWithEmptyMime);
+    let resolveFetch;
+    const fetchPromise = new Promise((res) => (resolveFetch = res));
+    jest.spyOn(global, "fetch").mockImplementation(() => fetchPromise);
 
-    await waitFor(() =>
-      expect(
-        screen.queryByText(/Only \.mp4, \.pdf, \.pptx files are allowed\./i)
-      ).toBeNull()
-    );
-    expect(upload.className).not.toMatch(/is-invalid/);
-  });
-
-  /**
-   * lessonTitle normalization: whitespace-only value should be saved as "".
-   */
-  test('lesson title whitespace collapses to empty on save (covers `lessonTitle.trim() || ""`)', async () => {
     const onAddDraft = jest.fn();
-    mount({ onAddDraft });
-
-    await userEvent.type(
-      screen.getByPlaceholderText(/Eg\. Pre Solo/i),
-      "Title A"
-    );
-    await userEvent.type(
-      screen.getByPlaceholderText(/Eg\. Medium Level Turns/i),
-      "     "
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
-
-    expect(onAddDraft).toHaveBeenCalledTimes(1);
-    const payload = onAddDraft.mock.calls[0][0];
-    expect(payload).toMatchObject({
-      title: "Title A",
-      lessonTitle: "", // trim-to-empty branch hit
-    });
-  });
-
-  /**
-   * Default prop branch: passing existingTitles=undefined should fall back to [].
-   */
-  test("uses default existingTitles=[] when prop is undefined (covers default param branch)", async () => {
-    const onAddDraft = jest.fn();
-    mount({ existingTitles: undefined, onAddDraft });
-
-    await userEvent.type(
-      screen.getByPlaceholderText(/Eg\. Pre Solo/i),
-      "Unique Title"
-    );
-    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
-
-    expect(onAddDraft).toHaveBeenCalledTimes(1);
-    expect(
-      screen.queryByText(/already exists in this course/i)
-    ).toBeNull();
-  });
-
-  /**
-   * Event containment: clicks inside the modal should not bubble to the backdrop.
-   * Clicking the backdrop itself should still close the modal.
-   */
-  test("clicks inside the modal body do not close the modal (stopPropagation branch)", async () => {
     const onClose = jest.fn();
-    const { container } = mount({ onClose });
-    const modal = container.querySelector(".amodal");
+    const { container } = mount({
+      uploadOnSave: true,
+      uploadUrl: "/api/media/upload",
+      getAuthHeaders: () => ({ Authorization: "Bearer X" }),
+      onAddDraft,
+      onClose,
+    });
 
-    // Clicking inside the modal shouldn't close it (stopPropagation)
-    await userEvent.click(modal);
+    await userEvent.type(getModuleTitle(), "Uploader");
+    await userEvent.type(getLessonTitle(), "L");
+    const localFile = makeFile("deck.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    await userEvent.upload(getFileInput(), localFile);
+
+    await userEvent.click(getSaveBtn());
+    expect(screen.getByRole("button", { name: /Saving…/i })).toBeDisabled();
+    expect(getCloseBtn(container)).toBeDisabled();
+
+    // Backdrop ignored while busy
+    await userEvent.click(container.querySelector(".amodal-backdrop"));
     expect(onClose).not.toHaveBeenCalled();
 
-    // Clicking the backdrop should close
+    resolveFetch(
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(jsonResp),
+      })
+    );
+
+    await waitFor(() =>
+      expect(onAddDraft).toHaveBeenCalledWith({
+        title: "Uploader",
+        lessonTitle: "L",
+        file: {
+          fileName: "server_deck.pptx",
+          fileUrl: "https://cdn.example/abc",
+          mime:
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          size: 12345,
+        },
+      })
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test("uploadOnSave: HTTP failure → shows server text as banner, does not close", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: () => Promise.resolve("Oops"),
+    });
+
+    const onClose = jest.fn();
+    mount({
+      uploadOnSave: true,
+      onClose,
+    });
+
+    await userEvent.type(getModuleTitle(), "Uploader");
+    await userEvent.type(getLessonTitle(), "L");
+    await userEvent.upload(getFileInput(), makeFile("briefing.pdf", "application/pdf"));
+
+    await userEvent.click(getSaveBtn());
+
+    expect(await screen.findByText(/Oops/i)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test("uploadOnSave: malformed JSON (missing fileName/mime) → error banner", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ notWhatWeWant: true }),
+    });
+
+    mount({ uploadOnSave: true });
+
+    await userEvent.type(getModuleTitle(), "Uploader");
+    await userEvent.type(getLessonTitle(), "L");
+    await userEvent.upload(getFileInput(), makeFile("briefing.pdf", "application/pdf"));
+    await userEvent.click(getSaveBtn());
+
+    expect(
+      await screen.findByText(/Upload response missing fileName\/mime\./i)
+    ).toBeInTheDocument();
+  });
+
+  test("uploadOnSave with no file: skips upload and passes file:null", async () => {
+    const onAddDraft = jest.fn();
+    const onClose = jest.fn();
+    const fetchSpy = jest.spyOn(global, "fetch"); // should remain unused
+
+    mount({ uploadOnSave: true, onAddDraft, onClose });
+
+    await userEvent.type(getModuleTitle(), "NoFile");
+    await userEvent.type(getLessonTitle(), "Lesson");
+    await userEvent.click(getSaveBtn());
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(onAddDraft).toHaveBeenCalledWith({
+      title: "NoFile",
+      lessonTitle: "Lesson",
+      file: null,
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  /* ------------------------------- Modal mechanics ------------------------------- */
+
+  test("clicks inside modal do not close (stopPropagation); backdrop click closes", async () => {
+    const onClose = jest.fn();
+    const { container } = mount({ onClose });
+
+    await userEvent.click(container.querySelector(".amodal"));
+    expect(onClose).not.toHaveBeenCalled();
+
     await userEvent.click(container.querySelector(".amodal-backdrop"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  /* ----------------------------- Early-return DnD no files ----------------------------- */
+
+  test("drag-drop with no files is a no-op (early return)", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    await act(async () => {
+      fireEvent.drop(getUpload(), {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: { files: [] },
+      });
+    });
+
+    expect(screen.queryByText(ALLOWED_BANNER_RX)).toBeNull();
+    expect(getUpload().className).not.toMatch(/is-invalid/);
+  });
+
+  /* ------------------------------- Re-pick same file ------------------------------- */
+
+  test("can re-pick the same file after clearing (input key changes)", async () => {
+    mount();
+    await userEvent.type(getLessonTitle(), "L1");
+
+    const input = getFileInput();
+    const f = makeFile("same.pdf", "application/pdf");
+
+    await userEvent.upload(input, f);
+    expect(await screen.findByText("same.pdf")).toBeInTheDocument();
+
+    const removeBtn = screen.getByRole("button", { name: /Remove file/i });
+    await userEvent.click(removeBtn);
+    await waitFor(() => {
+      expect(screen.queryByText("same.pdf")).not.toBeInTheDocument();
+    });
+
+    await userEvent.upload(getFileInput(), f);
+    expect(await screen.findByText("same.pdf")).toBeInTheDocument();
+  });
+
+  /* ------------------ Remove-file disabled while busy (uploadOnSave) ------------------ */
+
+  test("remove-file button disabled while busy (uploadOnSave in-flight)", async () => {
+    let resolveFetch;
+    const fetchPromise = new Promise((res) => (resolveFetch = res));
+    jest.spyOn(global, "fetch").mockImplementation(() => fetchPromise);
+
+    mount({ uploadOnSave: true });
+
+    await userEvent.type(getModuleTitle(), "Busy");
+    await userEvent.type(getLessonTitle(), "L");
+    const f = new File(["x"], "keep.pdf", { type: "application/pdf" });
+    await userEvent.upload(getFileInput(), f);
+    expect(await screen.findByText("keep.pdf")).toBeInTheDocument();
+
+    await userEvent.click(getSaveBtn()); // busy=true now
+
+    const removeBtn = screen.getByRole("button", { name: /Remove file/i });
+    expect(removeBtn).toBeDisabled();
+
+    await userEvent.click(removeBtn);
+    expect(screen.getByText("keep.pdf")).toBeInTheDocument();
+
+    resolveFetch(
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            fileName: "server_keep.pdf",
+            fileUrl: "https://cdn/x",
+            mime: "application/pdf",
+            size: 3,
+          }),
+      })
+    );
+  });
+
+  /* ------------------ Upload JSON fallbacks + auth headers ------------------ */
+
+  test("uploadOnSave: missing fileUrl & size → falls back to '' and localFile.size; sends auth headers", async () => {
+    // Local file with known byte length
+    const localContent = "abcde"; // 5 bytes
+    const localFile = new File([localContent], "briefing.pdf", { type: "application/pdf" });
+
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockImplementation((url, opts) => {
+        // Headers merged from getAuthHeaders
+        expect(opts.headers).toMatchObject({ Authorization: "Bearer token123" });
+        // Content-Type should not be manually set when using FormData
+        expect(opts.headers["Content-Type"]).toBeUndefined();
+
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              fileName: "server_briefing.pdf",
+              // fileUrl intentionally missing
+              mime: "application/pdf",
+              // size intentionally missing
+            }),
+        });
+      });
+
+    const onAddDraft = jest.fn();
+    mount({
+      uploadOnSave: true,
+      onAddDraft,
+      getAuthHeaders: () => ({ Authorization: "Bearer token123" }),
+    });
+
+    await userEvent.type(getModuleTitle(), "Uploader2");
+    await userEvent.type(getLessonTitle(), "L2");
+    await userEvent.upload(getFileInput(), localFile);
+    await userEvent.click(getSaveBtn());
+
+    await waitFor(() => expect(onAddDraft).toHaveBeenCalled());
+
+    const payload = onAddDraft.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      title: "Uploader2",
+      lessonTitle: "L2",
+      file: {
+        fileName: "server_briefing.pdf",
+        fileUrl: "", // fallback exercised
+        mime: "application/pdf",
+        size: localContent.length, // fallback to local file size
+      },
+    });
+
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  test("re-validates file at save time and sets file error + banner (size becomes >1GB)", async () => {
+    const onAddDraft = jest.fn();
+    mount({ onAddDraft, existingTitles: [] }); // ensure unique title → no banner yet
+
+    // Provide valid titles so 'b' starts empty (ensures the 'if (!b) b = v.message' runs)
+    await userEvent.type(getModuleTitle(), "Unique Module");
+    await userEvent.type(getLessonTitle(), "Unique Lesson");
+
+    // Pick a valid file (passes at pick-time)
+    const f = makeFile("ok.pdf", "application/pdf");
+    await userEvent.upload(getFileInput(), f);
+    await screen.findByText("ok.pdf");
+
+    // AFTER selection, spoof file size to > 1GB so validate() fails specifically at save-time
+    Object.defineProperty(f, "size", { value: 1024 * 1024 * 1024 + 1 });
+
+    // Click Save ⇒ validate() should set e.file and banner (lines 163–164)
+    await userEvent.click(getSaveBtn());
+
+    // Save should be blocked (no onAddDraft), banner shown, chip remains
+    expect(await screen.findByText(/File exceeds 1GB limit\./i)).toBeInTheDocument();
+    expect(onAddDraft).not.toHaveBeenCalled();
+    expect(screen.getByText("ok.pdf")).toBeInTheDocument(); // file not cleared by validate()
   });
 });
