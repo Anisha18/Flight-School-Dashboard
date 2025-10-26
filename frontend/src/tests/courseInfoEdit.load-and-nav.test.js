@@ -420,3 +420,255 @@ test("course title edit: clicking the small X cancels and reverts", async () => 
   // Reverted
   expect(screen.getByDisplayValue("Test Course")).toBeInTheDocument();
 });
+
+test("back arrow on pristine page navigates immediately (no unsaved modal)", async () => {
+  const API_BASE = "http://localhost:3001";
+  process.env.REACT_APP_API_BASE = API_BASE;
+
+  // Use the axios mock already set up in this file
+  const axios = require("axios");
+
+  // Minimal course + groups for first render
+  axios.get.mockImplementation((url) => {
+    if (url.includes("/api/course/")) {
+      return Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [], // pristine page
+        },
+      });
+    }
+    if (url.endsWith("/api/groups")) {
+      return Promise.resolve({ data: [{ _id: "g1", name: "Alpha Group" }] });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { container } = render(<CourseInfoEdit />);
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  // The icon-only back button may not have an accessible name everywhere,
+  // so prefer the class selector and fall back to role (hidden) if needed.
+  const backBtn =
+    container.querySelector("button.back-button") ||
+    screen.getByRole("button", { name: /arrow_back/i, hidden: true });
+
+  await userEvent.click(backBtn);
+
+  // Should not show Unsaved Changes dialog on a pristine page
+  expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument();
+});
+
+// --- back arrow when dirty: show Unsaved, choose Leave (isolated render) ---
+test("back arrow when dirty shows Unsaved modal; choosing Leave closes it", async () => {
+  const API_BASE = "http://localhost:3001";
+  process.env.REACT_APP_API_BASE = API_BASE;
+
+  const axios = require("axios");
+  axios.get.mockImplementation((url) => {
+    if (url.includes("/api/course/")) {
+      return Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [{ _id: "m1", title: "M", lessons: [] }],
+        },
+      });
+    }
+    if (url.endsWith("/api/groups")) {
+      return Promise.resolve({ data: [{ _id: "g1", name: "Alpha Group" }] });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { container } = render(<CourseInfoEdit />);
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  // make page dirty (toggle the only tag)
+  await userEvent.click(screen.getByText("Alpha Group"));
+
+  const backBtn =
+    container.querySelector("button.back-button") ||
+    screen.getByRole("button", { name: /arrow_back/i, hidden: true });
+
+  await userEvent.click(backBtn);
+
+  expect(await screen.findByText(/Unsaved Changes/i)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+
+  await waitFor(() =>
+    expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument()
+  );
+});
+
+// --- cleanup: unmount removes guards so popstate no longer triggers modal ---
+test("unmount cleans navigation guards (no modal after popstate)", async () => {
+  const API_BASE = "http://localhost:3001";
+  process.env.REACT_APP_API_BASE = API_BASE;
+
+  const axios = require("axios");
+  axios.get.mockImplementation((url) => {
+    if (url.includes("/api/course/")) {
+      return Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [],
+        },
+      });
+    }
+    if (url.endsWith("/api/groups")) {
+      return Promise.resolve({ data: [{ _id: "g1", name: "Alpha Group" }] });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { unmount } = render(<CourseInfoEdit />);
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
+
+  // make dirty then unmount
+  await userEvent.click(screen.getByText("Alpha Group"));
+  unmount();
+
+  // simulate browser back — modal should NOT appear post-unmount
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument();
+});
+
+test("groups fetch error: UI renders, groups empty, Save disabled", async () => {
+  process.env.REACT_APP_API_BASE = API_BASE;
+
+  const err = new Error("groups fail");
+  err.response = { status: 500, data: { message: "boom" } };
+
+  axios.get.mockImplementation((url) => {
+    if (url.includes("/api/course/")) {
+      return Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [{ _id: "m1", title: "Test Module", lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }] }],
+        },
+      });
+    }
+    if (url.endsWith("/api/groups")) return Promise.reject(err);
+    return Promise.resolve({ data: {} });
+  });
+
+  render(<CourseInfoEdit />);
+  await screen.findByText("Student Access Groups");  // page didn't crash
+  expect(screen.getByText("Save Course")).toBeDisabled();
+});
+
+test("groups fetch error: UI renders, groups empty, Save disabled", async () => {
+  process.env.REACT_APP_API_BASE = API_BASE;
+
+  const err = new Error("groups fail");
+  err.response = { status: 500, data: { message: "boom" } };
+
+  axios.get.mockImplementation((url) => {
+    if (url.includes("/api/course/")) {
+      return Promise.resolve({
+        data: {
+          _id: "course123",
+          title: "Test Course",
+          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+          modules: [{ _id: "m1", title: "Test Module", lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }] }],
+        },
+      });
+    }
+    if (url.endsWith("/api/groups")) return Promise.reject(err);
+    return Promise.resolve({ data: {} });
+  });
+
+  render(<CourseInfoEdit />);
+  await screen.findByText("Student Access Groups");  // page didn't crash
+  expect(screen.getByText("Save Course")).toBeDisabled();
+});
+
+test("beforeunload on pristine page does not prevent unload", async () => {
+  renderCourse(); // default render is pristine
+  await screen.findByText("Modules");
+
+  const evt = new Event("beforeunload", { cancelable: true });
+  Object.defineProperty(evt, "returnValue", { writable: true, value: undefined });
+  window.dispatchEvent(evt);
+
+  // No guard should trigger on pristine
+  expect(evt.defaultPrevented).toBe(false);
+  expect(evt.returnValue).toBeUndefined();
+});
+
+test("history.replaceState on pristine does not show Unsaved Changes modal", async () => {
+  renderCourse();
+  await screen.findByText("Modules"); // still pristine
+  window.history.replaceState({}, "", "/elsewhere");
+  await new Promise(r => setTimeout(r, 0));
+  expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument();
+});
+
+test("missing ?id query param shows loading and does not fetch or navigate", async () => {
+  // Force no id in URLSearchParams (uses the module-scoped mock)
+  mockSearchParams = new URLSearchParams("");
+
+  // If the component ever tries to fetch, we want to notice
+  axios.get.mockImplementation(() => {
+    throw new Error("should not fetch without id");
+  });
+
+  render(<CourseInfoEdit />);
+
+  // Loading state is rendered and remains (no id to resolve)
+  expect(await screen.findByText(/Loading course/i)).toBeInTheDocument();
+
+  // Give microtasks a tick; still no navigation or fetch
+  await new Promise((r) => setTimeout(r, 0));
+  expect(mockNavigate).not.toHaveBeenCalled();
+  expect(axios.get).not.toHaveBeenCalled();
+});
+
+test("save course failure with err.request (no response) hits network-error branch and keeps Save enabled", async () => {
+  renderCourse();
+  await screen.findByText("Course Title");
+
+  const section = screen.getByText("Course Title").closest(".course-title-section-cie");
+  await userEvent.click(within(section).getByRole("button", { name: "edit" }));
+  const input = within(section).getByDisplayValue("Test Course");
+  await userEvent.clear(input);
+  await userEvent.type(input, "NetErr");
+  await userEvent.keyboard("{Enter}");
+
+  const err = new Error("xhr error");
+  err.request = {}; // <- triggers 'err.request' branch
+  axios.put.mockImplementationOnce(() => Promise.reject(err));
+
+  const btn = screen.getByText("Save Course");
+  await userEvent.click(btn);
+
+  await waitFor(() => expect(btn).toBeEnabled());
+});
+
+test("pristine: history.replaceState and beforeunload do not block", async () => {
+  renderCourse();
+  await screen.findByText("Modules"); // pristine
+
+  // replaceState on pristine → no modal
+  window.history.replaceState({}, "", "/elsewhere");
+  await new Promise(r => setTimeout(r, 0));
+  expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument();
+
+  // beforeunload on pristine → no preventDefault/returnValue set
+  const evt = new Event("beforeunload", { cancelable: true });
+  Object.defineProperty(evt, "returnValue", { writable: true, value: undefined });
+  window.dispatchEvent(evt);
+  expect(evt.defaultPrevented).toBe(false);
+  expect(evt.returnValue).toBeUndefined();
+});
