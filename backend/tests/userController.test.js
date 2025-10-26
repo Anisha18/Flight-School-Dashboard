@@ -43,14 +43,14 @@ describe("User Controller", () => {
 
   describe("createUser", () => {
     it("should return 201 and created user on success", async () => {
-     
       validationResult.mockReturnValue({ isEmpty: () => true });
 
-  User.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+      User.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
 
-     
       const savedId = "saved-id";
-      User.mockImplementation(() => ({ save: jest.fn().mockResolvedValue({ _id: savedId }) }));
+      User.mockImplementation(() => ({
+        save: jest.fn().mockResolvedValue({ _id: savedId }),
+      }));
 
       const savedUser = {
         _id: savedId,
@@ -62,47 +62,69 @@ describe("User Controller", () => {
         instructor: "inst1",
       };
 
-      User.findById.mockReturnValue({ populate: jest.fn().mockReturnThis(), lean: jest.fn().mockResolvedValue(savedUser) });
+      User.findById.mockReturnValue({
+        populate: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue(savedUser),
+      });
 
-      req = mockReq({ firstName: "John", lastName: "Doe", email: "john@example.com" });
+      req = mockReq({
+        firstName: "John",
+        lastName: "Doe",
+        email: "john@example.com",
+      });
 
       await createUser(req, res);
 
       expect(User.findOne).toHaveBeenCalledWith({ email: "john@example.com" });
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ id: savedId, email: "john@example.com" }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ id: savedId, email: "john@example.com" })
+      );
     });
 
     it("should return 400 when validation fails", async () => {
-      validationResult.mockReturnValue({ isEmpty: () => false, array: () => [{ msg: "bad" }] });
+      validationResult.mockReturnValue({
+        isEmpty: () => false,
+        array: () => [{ msg: "bad" }],
+      });
       req = mockReq({});
       await createUser(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ message: "Invalid input", errors: [{ msg: "bad" }] });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Invalid input",
+        errors: [{ msg: "bad" }],
+      });
     });
 
     it("should return 409 when email already exists", async () => {
       validationResult.mockReturnValue({ isEmpty: () => true });
-  User.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue({ email: "exists@example.com" }) });
+      User.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ email: "exists@example.com" }),
+      });
       req = mockReq({ email: "exists@example.com" });
       await createUser(req, res);
       expect(res.status).toHaveBeenCalledWith(409);
-      expect(res.json).toHaveBeenCalledWith({ message: "Email already exists" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Email already exists",
+      });
     });
 
     it("should return 500 on unexpected error", async () => {
       validationResult.mockReturnValue({ isEmpty: () => true });
-  User.findOne.mockReturnValue({ lean: jest.fn().mockRejectedValue(new Error("DB fail")) });
+      User.findOne.mockReturnValue({
+        lean: jest.fn().mockRejectedValue(new Error("DB fail")),
+      });
       req = mockReq({ email: "err@example.com" });
       await createUser(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Server error while creating user" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Server error while creating user",
+      });
     });
   });
 
   describe("listStudents", () => {
     it("should return combined student list", async () => {
-      
       const overall = [
         {
           userId: "u1",
@@ -118,22 +140,32 @@ describe("User Controller", () => {
         { userId: "u1", mostRecentExamResults: "80%", examReadiness: "High" },
       ];
 
-      const enroll = [
-        { userId: "u1", mostRecentEnrollment: "Course 1" },
-      ];
+      const enroll = [{ userId: "u1", mostRecentEnrollment: "Course 1" }];
 
-      User.aggregate.mockResolvedValueOnce(overall).mockResolvedValueOnce(exams).mockResolvedValueOnce(enroll);
+      User.aggregate
+        .mockResolvedValueOnce(overall)
+        .mockResolvedValueOnce(exams)
+        .mockResolvedValueOnce(enroll);
 
-    
       ExamRecord.aggregate.mockResolvedValue([]);
 
       req = mockReq();
       const next = jest.fn();
       await listStudents(req, res, next);
 
-      expect(res.json).toHaveBeenCalledWith({ total: 1, students: expect.any(Array) });
+      expect(res.json).toHaveBeenCalledWith({
+        total: 1,
+        students: expect.any(Array),
+      });
       const callArg = res.json.mock.calls[0][0];
-      expect(callArg.students[0]).toEqual(expect.objectContaining({ userId: "u1", mostRecentExamResults: "80%", mostRecentEnrollment: "Course 1", weakestArea: "-" }));
+      expect(callArg.students[0]).toEqual(
+        expect.objectContaining({
+          userId: "u1",
+          mostRecentExamResults: "80%",
+          mostRecentEnrollment: "Course 1",
+          weakestArea: "-",
+        })
+      );
     });
 
     it("should call next on aggregate failure", async () => {
@@ -146,17 +178,26 @@ describe("User Controller", () => {
     it("should include weakestArea when ExamRecord.aggregate returns a tag", async () => {
       const uid = "507f1f77bcf86cd799439016";
       const overall = [
-        { userId: uid, firstName: "X", lastName: "Y", email: "x@y.com", groups: "G1", overallTheoryCompleted: "100%" },
+        {
+          userId: uid,
+          firstName: "X",
+          lastName: "Y",
+          email: "x@y.com",
+          groups: "G1",
+          overallTheoryCompleted: "100%",
+        },
       ];
       const exams = [];
       const enroll = [];
 
-      User.aggregate.mockResolvedValueOnce(overall).mockResolvedValueOnce(exams).mockResolvedValueOnce(enroll);
+      User.aggregate
+        .mockResolvedValueOnce(overall)
+        .mockResolvedValueOnce(exams)
+        .mockResolvedValueOnce(enroll);
 
-      
       ExamRecord.aggregate.mockResolvedValue([{ _id: "AERO" }]);
 
-  req = mockReq();
+      req = mockReq();
       const next = jest.fn();
       await listStudents(req, res, next);
 
@@ -167,7 +208,14 @@ describe("User Controller", () => {
 
   describe("getStudentById", () => {
     it("should return student details when found", async () => {
-      const student = { _id: "507f1f77bcf86cd799439011", firstName: "F", lastName: "L", email: "e", enabled: true, groups: "G1" };
+      const student = {
+        _id: "507f1f77bcf86cd799439011",
+        firstName: "F",
+        lastName: "L",
+        email: "e",
+        enabled: true,
+        groups: "G1",
+      };
       User.aggregate.mockResolvedValue([student]);
       Enrollment.aggregate.mockResolvedValue([]);
       ExamRecord.aggregate.mockResolvedValue([]);
@@ -177,7 +225,9 @@ describe("User Controller", () => {
 
       await getStudentById(req, res, jest.fn());
 
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ id: student._id, email: student.email }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ id: student._id, email: student.email })
+      );
     });
 
     it("should return 404 when student not found", async () => {
@@ -193,15 +243,23 @@ describe("User Controller", () => {
       req = mockReq({}, { id: "id1" });
       await getStudentById(req, res, jest.fn());
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: "Internal server error" }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Internal server error" })
+      );
     });
 
     it("should compute theoryProgress, subjectBreakdowns and courseExamResults when enrollments and exams present", async () => {
       const studentId = "507f1f77bcf86cd799439013";
-      const student = { _id: studentId, firstName: "F", lastName: "L", email: "e", enabled: true, groups: "G1" };
+      const student = {
+        _id: studentId,
+        firstName: "F",
+        lastName: "L",
+        email: "e",
+        enabled: true,
+        groups: "G1",
+      };
       User.aggregate.mockResolvedValue([student]);
 
-     
       const lessonId1 = "507f1f77bcf86cd799439014";
       const lessonId2 = "507f1f77bcf86cd799439015";
 
@@ -222,12 +280,15 @@ describe("User Controller", () => {
         },
       ]);
 
-      
       ExamRecord.aggregate.mockResolvedValue([
-        { _id: "ex1", correctAnswers: 1, totalQuestions: 2, course: "Course X" },
+        {
+          _id: "ex1",
+          correctAnswers: 1,
+          totalQuestions: 2,
+          course: "Course X",
+        },
       ]);
 
-      
       QuestionRecord.aggregate.mockResolvedValue([
         { subject: "AERO", percentage: 50 },
       ]);
@@ -241,30 +302,53 @@ describe("User Controller", () => {
       expect(out.theoryProgress).toHaveLength(1);
       expect(out.subjectBreakdowns).toHaveLength(1);
       expect(out.subjectsInvolved).toContain("AERO");
-      expect(out.courseExamResults["Course X"].mostRecentExamResult).toBeGreaterThanOrEqual(0);
-      expect(Array.isArray(out.courseExamResults["Course X"].examHistoryTrend)).toBe(true);
+      expect(
+        out.courseExamResults["Course X"].mostRecentExamResult
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        Array.isArray(out.courseExamResults["Course X"].examHistoryTrend)
+      ).toBe(true);
     });
   });
 
   describe("updateStudentStatus", () => {
     it("should update and return student status", async () => {
-      const updated = { _id: "id1", firstName: "F", lastName: "L", enabled: true };
-  User.findByIdAndUpdate = jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(updated) });
+      const updated = {
+        _id: "id1",
+        firstName: "F",
+        lastName: "L",
+        enabled: true,
+      };
+      User.findByIdAndUpdate = jest
+        .fn()
+        .mockReturnValue({ lean: jest.fn().mockResolvedValue(updated) });
       req = mockReq({ enabled: true }, { id: "id1" });
       await updateStudentStatus(req, res);
-      expect(User.findByIdAndUpdate).toHaveBeenCalledWith("id1", { enabled: true }, { new: true });
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("Student status updated") }));
+      expect(User.findByIdAndUpdate).toHaveBeenCalledWith(
+        "id1",
+        { enabled: true },
+        { new: true }
+      );
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining("Student status updated"),
+        })
+      );
     });
 
     it("should return 400 if enabled missing/invalid", async () => {
       req = mockReq({ enabled: "yes" }, { id: "id1" });
       await updateStudentStatus(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ message: "enabled must be true or false" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "enabled must be true or false",
+      });
     });
 
     it("should return 404 if student not found", async () => {
-  User.findByIdAndUpdate = jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+      User.findByIdAndUpdate = jest
+        .fn()
+        .mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
       req = mockReq({ enabled: false }, { id: "noid" });
       await updateStudentStatus(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
@@ -272,12 +356,17 @@ describe("User Controller", () => {
     });
 
     it("should return 500 on error", async () => {
-  User.findByIdAndUpdate = jest.fn().mockReturnValue({ lean: jest.fn().mockRejectedValue(new Error("fail")) });
+      User.findByIdAndUpdate = jest
+        .fn()
+        .mockReturnValue({
+          lean: jest.fn().mockRejectedValue(new Error("fail")),
+        });
       req = mockReq({ enabled: false }, { id: "id1" });
       await updateStudentStatus(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ message: "Server error while updating status" });
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Server error while updating status",
+      });
     });
   });
 });
- 

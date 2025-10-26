@@ -101,4 +101,29 @@ describe('minioUpload utils', () => {
     minioClient.copyObject = jest.fn().mockRejectedValue(new Error('bad'));
     await expect(copySafe('d','s')).resolves.toBe(false);
   });
+
+  test('ensureBucket creates bucket if not exists', async () => {
+    minioClient.bucketExists = jest.fn().mockResolvedValue(false);
+    minioClient.makeBucket = jest.fn().mockResolvedValue();
+    console.log = jest.fn();
+    await ensureBucket();
+    expect(minioClient.makeBucket).toHaveBeenCalledWith(bucketName, 'us-east-1');
+    expect(console.log).toHaveBeenCalledWith('[MinIO] Bucket created:', bucketName);
+  });
+
+  test('uploadFileToMinio throws when file exceeds max size', async () => {
+    const bigFile = { name: 'big.pdf', mimetype: 'application/pdf', size: 2 * 1024 * 1024 * 1024 };
+    await expect(uploadFileToMinio(bigFile)).rejects.toThrow(/File exceeds server limit/);
+  });
+
+  test('uploadFileToMinio throws if no buffer and no temp path', async () => {
+    const badFile = { name: 'file.pdf', mimetype: 'application/pdf', size: 123, data: 'not-buffer' };
+    minioClient.bucketExists = jest.fn().mockResolvedValue(true);
+    await expect(uploadFileToMinio(badFile)).rejects.toThrow('No temp file path or buffer found for upload.');
+  });
+
+  test('deleteFileFromMinio rejects for generic error without code', async () => {
+    minioClient.removeObject = jest.fn((b, k, cb) => cb(new Error('failure')));
+    await expect(deleteFileFromMinio('somekey')).rejects.toThrow('MinIO delete failed: failure');
+  });
 });

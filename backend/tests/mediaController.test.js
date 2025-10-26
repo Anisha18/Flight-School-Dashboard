@@ -183,7 +183,7 @@ describe("Media Controller Tests", () => {
       try {
         await fspLocal.rm(tmpDir, { recursive: true, force: true });
       } catch (e) {}
-    });
+    }, 20000);
   });
 
   describe("deleteObject", () => {
