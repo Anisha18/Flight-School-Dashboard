@@ -126,14 +126,16 @@ describe("Media Controller Tests", () => {
       const fspLocal = require("fs/promises");
       const soffice = require("../utils/sofficeConvert");
 
-    
       const lesson = {
-        media: { kind: "pptx", objectKey: "uploads/lesson1.pptx", pages: [{ objectKey: "lessons/lesson1/slides/old.png" }] },
+        media: {
+          kind: "pptx",
+          objectKey: "uploads/lesson1.pptx",
+          pages: [{ objectKey: "lessons/lesson1/slides/old.png" }],
+        },
         save: jest.fn().mockResolvedValue(true),
       };
       Lesson.findById.mockResolvedValue(lesson);
 
-      
       const tmpDir = p.join(os.tmpdir(), `pptconv-${Date.now()}`);
       await fspLocal.mkdir(tmpDir, { recursive: true });
       const outDir = p.join(tmpDir, "out");
@@ -141,19 +143,18 @@ describe("Media Controller Tests", () => {
 
       jest.spyOn(soffice, "ensureTmpDir").mockResolvedValue(tmpDir);
 
-      
       const png1 = p.join(outDir, "slide-000.png");
       const png2 = p.join(outDir, "slide-001.png");
       await fspLocal.writeFile(png1, Buffer.from([1]));
       await fspLocal.writeFile(png2, Buffer.from([2]));
 
-      jest.spyOn(soffice, "sofficeConvertToPngs").mockResolvedValue([png1, png2]);
+      jest
+        .spyOn(soffice, "sofficeConvertToPngs")
+        .mockResolvedValue([png1, png2]);
       jest.spyOn(soffice, "rimraf").mockResolvedValue();
 
-      
       const readStream = {
         pipe: (ws) => {
-        
           ws.end(Buffer.from("dummy"));
           return ws;
         },
@@ -168,18 +169,21 @@ describe("Media Controller Tests", () => {
 
       await convertLessonPptToDrafts(req, res);
 
-  
-  expect(minioClient.putObject).toHaveBeenCalled();
-    
-      expect(minioClient.removeObject).toHaveBeenCalledWith(bucketName, "lessons/lesson1/slides/old.png");
- 
-  expect(lesson.save).toHaveBeenCalled();
-  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ok: true, pagesCount: expect.any(Number) }));
-  
-  const arg = res.json.mock.calls[0][0];
-  expect(arg.pagesCount).toBeGreaterThanOrEqual(1);
+      expect(minioClient.putObject).toHaveBeenCalled();
 
-      
+      expect(minioClient.removeObject).toHaveBeenCalledWith(
+        bucketName,
+        "lessons/lesson1/slides/old.png"
+      );
+
+      expect(lesson.save).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ ok: true, pagesCount: expect.any(Number) })
+      );
+
+      const arg = res.json.mock.calls[0][0];
+      expect(arg.pagesCount).toBeGreaterThanOrEqual(1);
+
       try {
         await fspLocal.rm(tmpDir, { recursive: true, force: true });
       } catch (e) {}
@@ -286,7 +290,9 @@ describe("uploadSlideDraft", () => {
     const res = mockRes();
     await uploadSlideDraft(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ message: "No file uploaded. Use form field 'file'." });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "No file uploaded. Use form field 'file'.",
+    });
   });
 
   it("should return 400 if file is not PNG", async () => {
@@ -294,12 +300,17 @@ describe("uploadSlideDraft", () => {
     const res = mockRes();
     await uploadSlideDraft(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ message: "Only PNG slides are accepted." });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Only PNG slides are accepted.",
+    });
   });
 
   it("should upload a PNG slide draft successfully", async () => {
     const buf = Buffer.from([1, 2, 3, 4]);
-    const req = mockReq({ draftGroupId: "dg1", index: "1" }, { file: { data: buf, size: buf.length, mimetype: "image/png" } });
+    const req = mockReq(
+      { draftGroupId: "dg1", index: "1" },
+      { file: { data: buf, size: buf.length, mimetype: "image/png" } }
+    );
     const res = mockRes();
 
     minioClient.putObject.mockResolvedValue();
@@ -307,11 +318,24 @@ describe("uploadSlideDraft", () => {
     await uploadSlideDraft(req, res);
 
     const expectedKey = `slides/drafts/dg1/slide-001.png`;
-    expect(minioClient.putObject).toHaveBeenCalledWith(bucketName, expectedKey, buf, buf.length, { "Content-Type": "image/png" });
+    expect(minioClient.putObject).toHaveBeenCalledWith(
+      bucketName,
+      expectedKey,
+      buf,
+      buf.length,
+      { "Content-Type": "image/png" }
+    );
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ok: true, objectKey: expectedKey, draftGroupId: "dg1", index: 1 }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ok: true,
+        objectKey: expectedKey,
+        draftGroupId: "dg1",
+        index: 1,
+      })
+    );
   });
-  
+
   it("should read from tempFilePath and upload successfully", async () => {
     const os = require("os");
     const p = require("path");
@@ -322,7 +346,10 @@ describe("uploadSlideDraft", () => {
     const buf = Buffer.from([9, 8, 7]);
     await fspLocal.writeFile(tmpFile, buf);
 
-    const req = mockReq({ draftGroupId: "dg2", index: "2" }, { file: { tempFilePath: tmpFile, mimetype: "image/png" } });
+    const req = mockReq(
+      { draftGroupId: "dg2", index: "2" },
+      { file: { tempFilePath: tmpFile, mimetype: "image/png" } }
+    );
     const res = mockRes();
 
     minioClient.putObject.mockResolvedValue();
@@ -330,11 +357,23 @@ describe("uploadSlideDraft", () => {
     await uploadSlideDraft(req, res);
 
     const expectedKey = `slides/drafts/dg2/slide-002.png`;
-    expect(minioClient.putObject).toHaveBeenCalledWith(bucketName, expectedKey, expect.any(Buffer), buf.length, { "Content-Type": "image/png" });
+    expect(minioClient.putObject).toHaveBeenCalledWith(
+      bucketName,
+      expectedKey,
+      expect.any(Buffer),
+      buf.length,
+      { "Content-Type": "image/png" }
+    );
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ok: true, objectKey: expectedKey, draftGroupId: "dg2", index: 2 }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ok: true,
+        objectKey: expectedKey,
+        draftGroupId: "dg2",
+        index: 2,
+      })
+    );
 
-    
     await fspLocal.unlink(tmpFile);
   });
 
@@ -346,22 +385,24 @@ describe("uploadSlideDraft", () => {
     const tmpDir = os.tmpdir();
     const tmpFile = p.join(tmpDir, `large-slide-${Date.now()}.png`);
 
-    
     const large = Buffer.alloc(10 * 1024 * 1024 + 10, 0);
     await fspLocal.writeFile(tmpFile, large);
 
-    const req = mockReq({}, { file: { tempFilePath: tmpFile, mimetype: "image/png" } });
+    const req = mockReq(
+      {},
+      { file: { tempFilePath: tmpFile, mimetype: "image/png" } }
+    );
     const res = mockRes();
 
     await uploadSlideDraft(req, res);
 
     expect(res.status).toHaveBeenCalledWith(413);
-    expect(res.json).toHaveBeenCalledWith({ message: "Slide image too large (10MB max)" });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Slide image too large (10MB max)",
+    });
 
-    
     await fspLocal.unlink(tmpFile);
   });
-
 });
 describe("streamLessonMedia", () => {
   let req, res;
@@ -381,7 +422,9 @@ describe("streamLessonMedia", () => {
   });
 
   it("should return 404 if lesson not found", async () => {
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve(null) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(null),
+    }));
 
     await streamLessonMedia(req, res);
 
@@ -390,16 +433,22 @@ describe("streamLessonMedia", () => {
   });
 
   it("should return 404 if media not found", async () => {
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve({ media: {} }) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve({ media: {} }),
+    }));
 
     await streamLessonMedia(req, res);
 
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(res.json).toHaveBeenCalledWith({ message: "Media not found for this lesson" });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Media not found for this lesson",
+    });
   });
 
   it("should return 404 if media file not found in MinIO", async () => {
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve({ media: { objectKey: "lesson-media-key" } }) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve({ media: { objectKey: "lesson-media-key" } }),
+    }));
     const notFoundErr = new Error("NoSuchKey");
     notFoundErr.code = "NoSuchKey";
     minioClient.statObject.mockRejectedValue(notFoundErr);
@@ -414,29 +463,38 @@ describe("streamLessonMedia", () => {
     const lesson = {
       media: { objectKey: "lesson-media-key", mime: "video/mp4" },
     };
-  const stat = { size: 1000 };
-  const stream = { on: jest.fn(), pipe: jest.fn() };
+    const stat = { size: 1000 };
+    const stream = { on: jest.fn(), pipe: jest.fn() };
     req.headers.range = "bytes=0-499";
 
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve(lesson) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(lesson),
+    }));
     minioClient.statObject.mockResolvedValue(stat);
     minioClient.getPartialObject.mockResolvedValue(stream);
 
     await streamLessonMedia(req, res);
 
     expect(res.status).toHaveBeenCalledWith(206);
-    expect(res.setHeader).toHaveBeenCalledWith("Content-Range", "bytes 0-499/1000");
+    expect(res.setHeader).toHaveBeenCalledWith(
+      "Content-Range",
+      "bytes 0-499/1000"
+    );
     expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "video/mp4");
     expect(stream.pipe).toHaveBeenCalledWith(res);
   });
 
   it("should return 416 for invalid range request", async () => {
-    const lesson = { media: { objectKey: "lesson-media-key", mime: "video/mp4" } };
+    const lesson = {
+      media: { objectKey: "lesson-media-key", mime: "video/mp4" },
+    };
     const stat = { size: 1000 };
 
     req.headers.range = "bytes=1000-2000";
 
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve(lesson) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(lesson),
+    }));
     minioClient.statObject.mockResolvedValue(stat);
 
     await streamLessonMedia(req, res);
@@ -449,48 +507,73 @@ describe("streamLessonMedia", () => {
     const lesson = {
       media: { objectKey: "lesson-media-key", mime: "application/pdf" },
     };
-  const stat = { size: 1000 };
-  const stream = { on: jest.fn(), pipe: jest.fn() };
+    const stat = { size: 1000 };
+    const stream = { on: jest.fn(), pipe: jest.fn() };
 
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve(lesson) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(lesson),
+    }));
     minioClient.statObject.mockResolvedValue(stat);
     minioClient.getObject.mockResolvedValue(stream);
 
     await streamLessonMedia(req, res);
 
-    expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "application/pdf");
-    expect(res.setHeader).toHaveBeenCalledWith("Content-Disposition", 'inline; filename="lesson.pdf"');
+    expect(res.setHeader).toHaveBeenCalledWith(
+      "Content-Type",
+      "application/pdf"
+    );
+    expect(res.setHeader).toHaveBeenCalledWith(
+      "Content-Disposition",
+      'inline; filename="lesson.pdf"'
+    );
     expect(res.setHeader).toHaveBeenCalledWith("Content-Length", "1000");
     expect(stream.pipe).toHaveBeenCalledWith(res);
   });
 
   it("should stream PPTX with correct headers", async () => {
     const lesson = {
-      media: { objectKey: "lesson-media-key", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+      media: {
+        objectKey: "lesson-media-key",
+        mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      },
     };
-  const stat = { size: 1000 };
-  const stream = { on: jest.fn(), pipe: jest.fn() };
+    const stat = { size: 1000 };
+    const stream = { on: jest.fn(), pipe: jest.fn() };
 
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve(lesson) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(lesson),
+    }));
     minioClient.statObject.mockResolvedValue(stat);
     minioClient.getObject.mockResolvedValue(stream);
 
     await streamLessonMedia(req, res);
 
-    expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-    expect(res.setHeader).toHaveBeenCalledWith("Content-Disposition", 'attachment; filename="lesson.pptx"');
+    expect(res.setHeader).toHaveBeenCalledWith(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    );
+    expect(res.setHeader).toHaveBeenCalledWith(
+      "Content-Disposition",
+      'attachment; filename="lesson.pptx"'
+    );
     expect(res.setHeader).toHaveBeenCalledWith("Content-Length", "1000");
     expect(stream.pipe).toHaveBeenCalledWith(res);
   });
 
   it("should return 500 on error during streaming", async () => {
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve({ media: { objectKey: "lesson-media-key" } }) }));
-    minioClient.statObject.mockRejectedValue(new Error("Error during statObject"));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve({ media: { objectKey: "lesson-media-key" } }),
+    }));
+    minioClient.statObject.mockRejectedValue(
+      new Error("Error during statObject")
+    );
 
     await streamLessonMedia(req, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.end).toHaveBeenCalledWith("Server error during media stream setup.");
+    expect(res.end).toHaveBeenCalledWith(
+      "Server error during media stream setup."
+    );
   });
 });
 
@@ -510,7 +593,9 @@ describe("streamLessonSlide", () => {
   });
 
   it("should return 404 if lesson not found", async () => {
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve(null) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(null),
+    }));
     req = mockReq({}, {}, { lessonId: "lesson1", index: "0" });
     await require("../controllers/mediaController").streamLessonSlide(req, res);
     expect(res.status).toHaveBeenCalledWith(404);
@@ -518,14 +603,18 @@ describe("streamLessonSlide", () => {
   });
 
   it("should return 404 if slide or object missing", async () => {
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve({ media: { kind: "pptx", pages: [] } }) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve({ media: { kind: "pptx", pages: [] } }),
+    }));
     req = mockReq({}, {}, { lessonId: "lesson1", index: "0" });
     await require("../controllers/mediaController").streamLessonSlide(req, res);
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ message: "Slide not found" });
 
-    
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve({ media: { kind: "pptx", pages: [{ index: 0 }] } }) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () =>
+        Promise.resolve({ media: { kind: "pptx", pages: [{ index: 0 }] } }),
+    }));
     await require("../controllers/mediaController").streamLessonSlide(req, res);
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ message: "Slide object missing" });
@@ -533,14 +622,27 @@ describe("streamLessonSlide", () => {
 
   it("should stream slide PNG successfully", async () => {
     const mockStream = { on: jest.fn(), pipe: jest.fn() };
-  Lesson.findById.mockImplementation(() => ({ lean: () => Promise.resolve({ media: { kind: "pptx", pages: [{ index: 0, objectKey: "lessons/lesson1/slides/slide-000.png" }] } }) }));
+    Lesson.findById.mockImplementation(() => ({
+      lean: () =>
+        Promise.resolve({
+          media: {
+            kind: "pptx",
+            pages: [
+              { index: 0, objectKey: "lessons/lesson1/slides/slide-000.png" },
+            ],
+          },
+        }),
+    }));
     minioClient.getObject.mockResolvedValue(mockStream);
 
     req = mockReq({}, {}, { lessonId: "lesson1", index: "0" });
     await require("../controllers/mediaController").streamLessonSlide(req, res);
 
     expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "image/png");
-    expect(res.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store, max-age=0");
+    expect(res.setHeader).toHaveBeenCalledWith(
+      "Cache-Control",
+      "no-store, max-age=0"
+    );
     expect(mockStream.pipe).toHaveBeenCalledWith(res);
   });
 });
@@ -570,7 +672,7 @@ describe("finalizeSlides", () => {
 
   it("should return 400 if no draft slides found", async () => {
     Lesson.findById.mockResolvedValue({ media: {} });
-    
+
     minioClient.listObjects.mockImplementation(() => {
       const handlers = {};
       const stream = {
@@ -588,14 +690,18 @@ describe("finalizeSlides", () => {
     req = mockReq({ draftGroupId: "dg1" }, {}, { lessonId: "lesson1" });
     await require("../controllers/mediaController").finalizeSlides(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ message: "No draft slide images found" });
+    expect(res.json).toHaveBeenCalledWith({
+      message: "No draft slide images found",
+    });
   });
 
   it("should finalize slides and remove drafts when keepDrafts is false", async () => {
-    const lesson = { media: { pages: [{ objectKey: "lessons/lesson1/slides/old.png" }] }, save: jest.fn().mockResolvedValue() };
+    const lesson = {
+      media: { pages: [{ objectKey: "lessons/lesson1/slides/old.png" }] },
+      save: jest.fn().mockResolvedValue(),
+    };
     Lesson.findById.mockResolvedValue(lesson);
 
-   
     minioClient.listObjects.mockImplementation(() => {
       const handlers = {};
       const stream = {
@@ -605,8 +711,10 @@ describe("finalizeSlides", () => {
         },
       };
       process.nextTick(() => {
-        if (handlers.data) handlers.data({ name: "slides/drafts/dg1/slide-000.png" });
-        if (handlers.data) handlers.data({ name: "slides/drafts/dg1/slide-001.png" });
+        if (handlers.data)
+          handlers.data({ name: "slides/drafts/dg1/slide-000.png" });
+        if (handlers.data)
+          handlers.data({ name: "slides/drafts/dg1/slide-001.png" });
         if (handlers.end) handlers.end();
       });
       return stream;
@@ -618,14 +726,22 @@ describe("finalizeSlides", () => {
     req = mockReq({ draftGroupId: "dg1" }, {}, { lessonId: "lesson1" });
     await require("../controllers/mediaController").finalizeSlides(req, res);
 
-    
     expect(minioClient.copyObject).toHaveBeenCalledTimes(2);
-    
-    expect(minioClient.removeObject).toHaveBeenCalledWith(bucketName, "lessons/lesson1/slides/old.png");
-   
-    expect(minioClient.removeObject).toHaveBeenCalledWith(bucketName, "slides/drafts/dg1/slide-000.png");
-    expect(minioClient.removeObject).toHaveBeenCalledWith(bucketName, "slides/drafts/dg1/slide-001.png");
-  
+
+    expect(minioClient.removeObject).toHaveBeenCalledWith(
+      bucketName,
+      "lessons/lesson1/slides/old.png"
+    );
+
+    expect(minioClient.removeObject).toHaveBeenCalledWith(
+      bucketName,
+      "slides/drafts/dg1/slide-000.png"
+    );
+    expect(minioClient.removeObject).toHaveBeenCalledWith(
+      bucketName,
+      "slides/drafts/dg1/slide-001.png"
+    );
+
     expect(lesson.save).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith({ ok: true, pagesCount: 2 });
   });
@@ -643,7 +759,8 @@ describe("finalizeSlides", () => {
         },
       };
       process.nextTick(() => {
-        if (handlers.data) handlers.data({ name: "slides/drafts/dg1/slide-000.png" });
+        if (handlers.data)
+          handlers.data({ name: "slides/drafts/dg1/slide-000.png" });
         if (handlers.end) handlers.end();
       });
       return stream;
@@ -652,11 +769,15 @@ describe("finalizeSlides", () => {
     minioClient.copyObject.mockResolvedValue();
     minioClient.removeObject.mockResolvedValue();
 
-    req = mockReq({ draftGroupId: "dg1", keepDrafts: true }, {}, { lessonId: "lesson1" });
+    req = mockReq(
+      { draftGroupId: "dg1", keepDrafts: true },
+      {},
+      { lessonId: "lesson1" }
+    );
     await require("../controllers/mediaController").finalizeSlides(req, res);
 
     expect(minioClient.copyObject).toHaveBeenCalledTimes(1);
-   
+
     expect(lesson.save).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith({ ok: true, pagesCount: 1 });
   });

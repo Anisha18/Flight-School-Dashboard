@@ -356,11 +356,9 @@ describe("User Controller", () => {
     });
 
     it("should return 500 on error", async () => {
-      User.findByIdAndUpdate = jest
-        .fn()
-        .mockReturnValue({
-          lean: jest.fn().mockRejectedValue(new Error("fail")),
-        });
+      User.findByIdAndUpdate = jest.fn().mockReturnValue({
+        lean: jest.fn().mockRejectedValue(new Error("fail")),
+      });
       req = mockReq({ enabled: false }, { id: "id1" });
       await updateStudentStatus(req, res);
       expect(res.status).toHaveBeenCalledWith(500);

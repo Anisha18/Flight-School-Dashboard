@@ -72,42 +72,44 @@ describe("sofficeConvert utils", () => {
     await rimraf(tmpBase);
   });
 
-    test('rimraf safely ignores non-existent paths', async () => {
+  test("rimraf safely ignores non-existent paths", async () => {
     // Should not throw even if target doesn't exist
-    await expect(rimraf('/non/existent/path')).resolves.toBeUndefined();
+    await expect(rimraf("/non/existent/path")).resolves.toBeUndefined();
   });
 
-  test('sofficeConvertToPngs handles fallback PDF file detection', async () => {
+  test("sofficeConvertToPngs handles fallback PDF file detection", async () => {
     const tmpBase = path.join(os.tmpdir(), `pptconv-fallback-${Date.now()}`);
-    const outDir = path.join(tmpBase, 'out');
+    const outDir = path.join(tmpBase, "out");
     await fsp.mkdir(outDir, { recursive: true });
-    const srcPath = path.join(tmpBase, 'slides.pptx');
-    await fsp.writeFile(srcPath, 'pptx');
+    const srcPath = path.join(tmpBase, "slides.pptx");
+    await fsp.writeFile(srcPath, "pptx");
 
     // Create a lowercase PDF file to simulate LibreOffice odd output
-    await fsp.writeFile(path.join(outDir, 'slides_low.pdf'), 'pdf');
+    await fsp.writeFile(path.join(outDir, "slides_low.pdf"), "pdf");
 
     // Create dummy PNG files for renaming
-    await fsp.writeFile(path.join(outDir, 'slide-1.png'), Buffer.from([1]));
-    await fsp.writeFile(path.join(outDir, 'slide-2.png'), Buffer.from([2]));
+    await fsp.writeFile(path.join(outDir, "slide-1.png"), Buffer.from([1]));
+    await fsp.writeFile(path.join(outDir, "slide-2.png"), Buffer.from([2]));
 
     const result = await sofficeConvertToPngs(srcPath, outDir, { dpi: 72 });
-    expect(result.some(f => f.endsWith('slide-000.png'))).toBe(true);
+    expect(result.some((f) => f.endsWith("slide-000.png"))).toBe(true);
 
     await rimraf(tmpBase);
   });
 
-  test('sofficeConvertToPngs throws when generated PDF is empty', async () => {
+  test("sofficeConvertToPngs throws when generated PDF is empty", async () => {
     const tmpBase = path.join(os.tmpdir(), `pptconv-empty-${Date.now()}`);
-    const outDir = path.join(tmpBase, 'out');
+    const outDir = path.join(tmpBase, "out");
     await fsp.mkdir(outDir, { recursive: true });
-    const srcPath = path.join(tmpBase, 'empty.pptx');
-    await fsp.writeFile(srcPath, 'pptx');
+    const srcPath = path.join(tmpBase, "empty.pptx");
+    await fsp.writeFile(srcPath, "pptx");
 
-    const pdfPath = path.join(outDir, 'empty.pdf');
+    const pdfPath = path.join(outDir, "empty.pdf");
     await fsp.writeFile(pdfPath, Buffer.alloc(0)); // empty PDF
 
-    await expect(sofficeConvertToPngs(srcPath, outDir)).rejects.toThrow(/empty PDF/);
+    await expect(sofficeConvertToPngs(srcPath, outDir)).rejects.toThrow(
+      /empty PDF/
+    );
 
     await rimraf(tmpBase);
   });

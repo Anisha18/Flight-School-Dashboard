@@ -1221,13 +1221,11 @@ describe("getCourseById", () => {
     Module.findById.mockResolvedValue({ title: "Module PPT", courseId: "c1" });
     Lesson.findOne.mockReturnValue(mockChainableQuery(null));
     Lesson.countDocuments = jest.fn().mockResolvedValue(0);
-    Lesson.create = jest
-      .fn()
-      .mockResolvedValue({
-        _id: "l_ppt",
-        title: "Slides",
-        media: { kind: "pptx" },
-      });
+    Lesson.create = jest.fn().mockResolvedValue({
+      _id: "l_ppt",
+      title: "Slides",
+      media: { kind: "pptx" },
+    });
     Module.updateOne = jest.fn().mockResolvedValue({});
     courseController.hydrateCourse = jest.fn().mockResolvedValue({ _id: "c1" });
 
