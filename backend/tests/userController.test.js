@@ -204,6 +204,23 @@ describe("User Controller", () => {
       const callArg = res.json.mock.calls[0][0];
       expect(callArg.students[0].weakestArea).toBe("AERO");
     });
+
+    it("should return '-' for weakestArea when no exam records exist", async () => {
+      // Overall theory has one student
+      User.aggregate
+        .mockResolvedValueOnce([{ userId: "507f1f77bcf86cd799439016", firstName: "A", lastName: "B", email: "a@b.com", groups: "G1", overallTheoryCompleted: "50%" }])
+        .mockResolvedValueOnce([]) // examResults
+        .mockResolvedValueOnce([]); // recentEnrollment
+
+      ExamRecord.aggregate.mockResolvedValue([]); // <- ensures else in getWeakestArea
+
+      const next = jest.fn();
+      const res = mockRes();
+      await listStudents(mockReq(), res, next);
+
+      const student = res.json.mock.calls[0][0].students[0];
+      expect(student.weakestArea).toBe("-");
+    });
   });
 
   describe("getStudentById", () => {
