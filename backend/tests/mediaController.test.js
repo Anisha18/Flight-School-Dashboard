@@ -188,6 +188,16 @@ describe("Media Controller Tests", () => {
         await fspLocal.rm(tmpDir, { recursive: true, force: true });
       } catch (e) {}
     }, 20000);
+
+    it("should return 400 if no media objectKey on lesson", async () => {
+      Lesson.findById.mockResolvedValue({ media: { kind: "pptx" } });
+      req = mockReq({}, {}, { lessonId: "lesson1" });
+      await convertLessonPptToDrafts(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        message: "No media objectKey on lesson",
+      });
+    });
   });
 
   describe("deleteObject", () => {
@@ -282,8 +292,36 @@ describe("Media Controller Tests", () => {
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ message: "Object not found" });
     });
+
+    it("should not call status if headers already sent", async () => {
+      const stream = {
+        on: jest.fn(),
+        pipe: jest.fn(() => {
+          res.headersSent = true;
+        }),
+      };
+      minioClient.getObject.mockResolvedValue(stream);
+      req = mockReq({}, {}, { key: "k.png" });
+      await streamByObjectKey(req, res);
+      expect(res.status).not.toHaveBeenCalled();
+    });
+
+    it("should handle error event in streamByObjectKey", async () => {
+      const mockStream = {
+        on: jest.fn((e, cb) => {
+          if (e === "error") cb(new Error("stream fail"));
+          return mockStream;
+        }),
+        pipe: jest.fn(),
+      };
+      minioClient.getObject.mockResolvedValue(mockStream);
+      req = mockReq({}, {}, { key: encodeURIComponent("slides/test.png") });
+      await streamByObjectKey(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 });
+
 describe("uploadSlideDraft", () => {
   it("should return 400 if no file is uploaded", async () => {
     const req = mockReq({}, {});
@@ -575,6 +613,69 @@ describe("streamLessonMedia", () => {
       "Server error during media stream setup."
     );
   });
+
+  it("should handle error during stream.pipe", async () => {
+    const lesson = {
+      media: { objectKey: "lesson-media-key", mime: "application/pdf" },
+    };
+    const stat = { size: 1000 };
+    const stream = {
+      on: jest.fn((event, cb) => {
+        if (event === "error") cb(new Error("stream error"));
+        return stream;
+      }),
+      pipe: jest.fn(),
+    };
+
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(lesson),
+    }));
+    minioClient.statObject.mockResolvedValue(stat);
+    minioClient.getObject.mockResolvedValue(stream);
+
+    await streamLessonMedia(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.end).toHaveBeenCalledWith("Stream error");
+  });
+
+  it("should stream full video when no range header", async () => {
+    const lesson = { media: { objectKey: "lesson.mp4", mime: "video/mp4" } };
+    const stat = { size: 2000 };
+    const stream = { pipe: jest.fn(), on: jest.fn() };
+
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(lesson),
+    }));
+    minioClient.statObject.mockResolvedValue(stat);
+    minioClient.getObject.mockResolvedValue(stream);
+
+    await streamLessonMedia(req, res);
+
+    expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "video/mp4");
+    expect(stream.pipe).toHaveBeenCalledWith(res);
+  });
+
+  it("should skip setting status when headers already sent", async () => {
+    res.headersSent = true;
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve({ media: { objectKey: "lesson-media-key" } }),
+    }));
+    minioClient.statObject.mockRejectedValue(new Error("generic error"));
+    await streamLessonMedia(req, res);
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it("should return 416 for invalid range format", async () => {
+    const lesson = { media: { objectKey: "lesson.mp4", mime: "video/mp4" } };
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve(lesson),
+    }));
+    minioClient.statObject.mockResolvedValue({ size: 1000 });
+    req.headers.range = "invalid";
+    await streamLessonMedia(req, res);
+    expect(res.status).toHaveBeenCalledWith(416);
+  });
 });
 
 describe("streamLessonSlide", () => {
@@ -644,6 +745,34 @@ describe("streamLessonSlide", () => {
       "no-store, max-age=0"
     );
     expect(mockStream.pipe).toHaveBeenCalledWith(res);
+  });
+
+  it("should return 400 if lesson kind is not ppt/pptx/pdf", async () => {
+    Lesson.findById.mockImplementation(() => ({
+      lean: () => Promise.resolve({ media: { kind: "mp4" } }),
+    }));
+    req = mockReq({}, {}, { lessonId: "lesson1", index: "0" });
+    await require("../controllers/mediaController").streamLessonSlide(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Slides are only available for PDF or PPT/PPTX lessons",
+    });
+  });
+
+  it("should return 500 when getObject throws error", async () => {
+    Lesson.findById.mockImplementation(() => ({
+      lean: () =>
+        Promise.resolve({
+          media: { kind: "pptx", pages: [{ objectKey: "x.png" }] },
+        }),
+    }));
+    minioClient.getObject.mockRejectedValue(new Error("MinIO fail"));
+    req = mockReq({}, {}, { lessonId: "lesson1", index: "0" });
+    await require("../controllers/mediaController").streamLessonSlide(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Server error" })
+    );
   });
 });
 
@@ -780,5 +909,15 @@ describe("finalizeSlides", () => {
 
     expect(lesson.save).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith({ ok: true, pagesCount: 1 });
+  });
+
+  it("should return 500 on internal error in finalizeSlides", async () => {
+    Lesson.findById.mockRejectedValue(new Error("DB fail"));
+    req = mockReq({ draftGroupId: "dgx" }, {}, { lessonId: "lesson1" });
+    await require("../controllers/mediaController").finalizeSlides(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ error: "DB fail" })
+    );
   });
 });
