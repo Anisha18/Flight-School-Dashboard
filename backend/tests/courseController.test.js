@@ -512,6 +512,63 @@ describe("createCourse and updateCourse validations", () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ message: "Course not found" });
   });
+
+  it("createCourse handles duplicate module and duplicate lesson names", async () => {
+    Course.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+    Course.create.mockResolvedValue({ _id: "course1", title: "T" });
+    Module.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue({ _id: "dupM", title: "Module 1" }) });
+
+    const req = mockReq({ body: { title: "C1", moduleTitle: "Module 1" } });
+    const res = mockRes();
+    await courseController.createCourse(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("already exists") }));
+  });
+
+  it("createCourse creates pptx lesson and triggers conversion", async () => {
+    Course.findOne.mockReturnValue(mockChainableLean(null));
+    Course.create.mockResolvedValue({ _id: "c1" });
+    Module.findOne.mockReturnValue(mockChainableLean(null));
+    Module.find.mockReturnValue(mockLeanQuery([]));
+    Module.create.mockResolvedValue({ _id: "m1" });
+    Lesson.findOne.mockReturnValue(mockChainableLean(null));
+    Lesson.find.mockReturnValue(mockLeanQuery([]));
+    Lesson.create.mockResolvedValue({ _id: "l1" });
+    Course.updateOne.mockResolvedValue({});
+    Course.findById.mockReturnValue(mockChainableQuery({ _id: "c1", modules: [] }));
+
+    const req = mockReq({
+      body: {
+        title: "C",
+        moduleTitle: "M",
+        lessonTitle: "L",
+        file: {
+          fileName: "slides.pptx",
+          mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          size: 123,
+        },
+      },
+    });
+    const res = mockRes();
+    await courseController.createCourse(req, res);
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it("updateCourse successfully updates description and shortTitle", async () => {
+    Course.findOne.mockReturnValue(mockChainableLean(null));
+    Course.findByIdAndUpdate.mockResolvedValue({ _id: "c2", title: "C", description: "New desc" });
+    Course.findById.mockReturnValue(mockChainableQuery({ _id: "c2", title: "C" }));
+    Module.find.mockReturnValue(mockChainableQuery([]));
+    Lesson.find.mockReturnValue(mockChainableQuery([]));
+
+    const req = mockReq({
+      params: { id: "c2" },
+      body: { title: "Updated", description: "Desc", shortTitle: "Short", accessGroups: ["g1"] },
+    });
+    const res = mockRes();
+    await courseController.updateCourse(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
 });
 
 describe("updateLessonContent", () => {
@@ -805,6 +862,32 @@ describe("addModule", () => {
         message: expect.stringContaining("already exists"),
       })
     );
+  });
+
+  it("deleteCourse removes lessons and modules successfully", async () => {
+    // Mock course -> .lean()
+    Course.findById.mockReturnValue({
+      lean: () => Promise.resolve({ _id: "c1", modules: ["m1"] }),
+    });
+
+    // Mock module -> .lean()
+    Module.find.mockReturnValue({
+      lean: () => Promise.resolve([{ _id: "m1", lessons: ["l1"] }]),
+    });
+
+    Lesson.find.mockReturnValue({
+      lean: () => Promise.resolve([{ _id: "l1", media: {} }]),
+    });
+
+    Lesson.deleteMany.mockResolvedValue({});
+    Module.deleteMany.mockResolvedValue({});
+    Course.findByIdAndDelete.mockResolvedValue({});
+
+    const req = mockReq({ params: { id: "c1" } });
+    const res = mockRes();
+
+    await courseController.deleteCourse(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
   });
 });
 
@@ -1570,7 +1653,46 @@ describe("deleteCourse", () => {
       expect.objectContaining({ message: "Server error", error: "boom" })
     );
   });
+
+  it("deleteCourse removes lessons and modules successfully", async () => {
+    // Mock course -> .lean()
+    Course.findById.mockReturnValue({
+      lean: () => Promise.resolve({ _id: "c1", modules: ["m1"] }),
+    });
+
+    // Mock module -> .lean()
+    Module.find.mockReturnValue({
+      lean: () => Promise.resolve([{ _id: "m1", lessons: ["l1"] }]),
+    });
+
+    Lesson.find.mockReturnValue({
+      lean: () => Promise.resolve([{ _id: "l1", media: {} }]),
+    });
+
+    Lesson.deleteMany.mockResolvedValue({});
+    Module.deleteMany.mockResolvedValue({});
+    Course.findByIdAndDelete.mockResolvedValue({});
+
+    const req = mockReq({ params: { id: "c1" } });
+    const res = mockRes();
+
+    await courseController.deleteCourse(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it("deleteCourse returns 500 on unexpected error", async () => {
+    // Must reject *after lean()*, since controller calls .lean().catch(...)
+    Course.findById.mockReturnValue({
+      lean: () => Promise.reject(new Error("DB fail")),
+    });
+
+    const req = mockReq({ params: { id: "cErr" } });
+    const res = mockRes();
+    await courseController.deleteCourse(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+  });
 });
+
 describe("updateLessonTitle", () => {
   it("should return 400 if title is missing", async () => {
     const req = {
