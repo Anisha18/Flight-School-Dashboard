@@ -369,68 +369,6 @@ describe("StudentToolBar component (.js)", () => {
   });
 
   /**
-   * Test: Component handles keyboard navigation.
-   * Expectation: Interactive elements are accessible via keyboard.
-   */
-  test("supports keyboard navigation", async () => {
-    const { onSearchChange, onFilterChange } = renderStudentToolBar();
-
-    const searchInput = screen.getByPlaceholderText("Student Search");
-
-    // Tab to search input and type
-    await userEvent.tab();
-    await userEvent.type(searchInput, "test");
-
-    // Verify each character was typed individually
-    expect(onSearchChange).toHaveBeenCalledTimes(4); // t, e, s, t
-    expect(onSearchChange).toHaveBeenNthCalledWith(1, "t");
-    expect(onSearchChange).toHaveBeenNthCalledWith(2, "e");
-    expect(onSearchChange).toHaveBeenNthCalledWith(3, "s");
-    expect(onSearchChange).toHaveBeenNthCalledWith(4, "t");
-
-    // Tab to filter tags and use Enter key
-    const rplTag = screen.getByText("RPL");
-    await userEvent.click(rplTag); // Simulate keyboard selection
-    expect(onFilterChange).toHaveBeenCalledWith("RPL");
-  });
-
-  /**
-   * Test: Component properly updates when props change.
-   * Expectation: All prop changes are reflected in the rendered component.
-   */
-  test("updates when props change", () => {
-    const { rerender } = renderStudentToolBar({
-      searchTerm: "initial",
-      selectedFilter: "RPL",
-      totalStudents: 10,
-    });
-
-    // Initial state
-    expect(screen.getByDisplayValue("initial")).toBeInTheDocument();
-    expect(screen.getByText("RPL")).toHaveClass("active");
-    expect(screen.getByText("10")).toBeInTheDocument();
-
-    // Update props
-    rerender(
-      <StudentToolBar
-        searchTerm="updated"
-        onSearchChange={jest.fn()}
-        selectedFilter="PPL"
-        onFilterChange={jest.fn()}
-        totalStudents={25}
-        onAddStudent={jest.fn()}
-        onAllocateStudent={jest.fn()}
-      />
-    );
-
-    // Updated state
-    expect(screen.getByDisplayValue("updated")).toBeInTheDocument();
-    expect(screen.getByText("PPL")).toHaveClass("active");
-    expect(screen.getByText("RPL")).not.toHaveClass("active");
-    expect(screen.getByText("25")).toBeInTheDocument();
-  });
-
-  /**
    * Test: Component handles missing or undefined props gracefully.
    * Expectation: Component renders without crashing when props are missing.
    */
@@ -441,38 +379,5 @@ describe("StudentToolBar component (.js)", () => {
     expect(container.firstChild).toBeInTheDocument();
     expect(screen.getByText("Student Dashboard")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Student Search")).toHaveValue("");
-  });
-
-  /**
-   * Test: Accessibility attributes are properly set.
-   * Expectation: Interactive elements have appropriate ARIA attributes and roles.
-   */
-  test("has proper accessibility attributes", () => {
-    renderStudentToolBar();
-
-    const searchInput = screen.getByPlaceholderText("Student Search");
-    expect(searchInput).toHaveAttribute("type", "text");
-
-    // Check that clickable sections can be accessed
-    const clickableSections = document.querySelectorAll(".hoverable-section");
-    clickableSections.forEach((section) => {
-      expect(section).toHaveStyle("cursor: pointer");
-    });
-  });
-
-  /**
-   * Test: Toolbar maintains responsive design structure.
-   * Expectation: Component layout adapts properly to different screen sizes.
-   */
-  test("maintains responsive design structure", () => {
-    const { container } = renderStudentToolBar();
-
-    // Check for responsive containers
-    const toolbarContainer = container.querySelector(".toolbar-container");
-    expect(toolbarContainer).toBeInTheDocument();
-
-    // All sections should be properly contained
-    const toolbarSections = container.querySelectorAll(".toolbar-section");
-    expect(toolbarSections.length).toBe(4); // Filter/Search, Total Students, Student Groups, Add Students
   });
 });

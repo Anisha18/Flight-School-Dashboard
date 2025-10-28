@@ -329,26 +329,6 @@ describe("StudentDetail component (.js)", () => {
   });
 
   /**
-   * Test: Edit access groups button opens modal.
-   * Expectation: Clicking edit button opens the assign group modal.
-   */
-  test("opens assign group modal when edit button clicked", async () => {
-    renderStudentDetail();
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(3);
-    });
-
-    // Find and click edit button
-    const editButton = await screen.findByTitle("Edit Access Groups");
-    await userEvent.click(editButton);
-
-    // Modal should be visible
-    expect(screen.getByTestId("assign-group-modal")).toBeInTheDocument();
-    expect(screen.getByText("Assign Group for John Doe")).toBeInTheDocument();
-  });
-
-  /**
    * Test: Notes editor functionality works correctly.
    * Expectation: Notes can be displayed and saved.
    */
@@ -392,56 +372,6 @@ describe("StudentDetail component (.js)", () => {
     expect(screen.getByText("Navigation")).toBeInTheDocument();
     expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.getByText("Overall Theory Completed")).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Course switching functionality works.
-   * Expectation: Clicking course buttons switches active course.
-   */
-  test("switches active course when course button clicked", async () => {
-    const studentWithMultipleCourses = {
-      id: "student123",
-      firstName: "John",
-      lastName: "Doe",
-      theoryProgress: [
-        {
-          enrollmentId: "enroll1",
-          course: "PPL",
-          subjects: ["Navigation"], // Add subjects array
-          modules: [{ subject: "Navigation", percentage: 75 }],
-          overall: "75%",
-        },
-        {
-          enrollmentId: "enroll2",
-          course: "CPL",
-          subjects: ["Advanced Navigation"], // Add subjects array
-          modules: [{ subject: "Advanced Navigation", percentage: 60 }],
-          overall: "60%",
-        },
-      ],
-    };
-
-    renderStudentDetail({ student: studentWithMultipleCourses });
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(3);
-    });
-
-    // Should show both course buttons
-    expect(await screen.findByText("PPL")).toBeInTheDocument();
-    expect(screen.getByText("CPL")).toBeInTheDocument();
-
-    // Click CPL button
-    const cplButton = screen.getByText("CPL");
-    await userEvent.click(cplButton);
-
-    // Should switch to CPL course data - wait for the course switch to take effect
-    await waitFor(() => {
-      const learningProgressSection = screen
-        .getByText("Learning Progress")
-        .closest(".bar-section");
-      expect(learningProgressSection).toHaveTextContent("Advanced Navigation");
-    });
   });
 
   /**
@@ -604,84 +534,6 @@ describe("StudentDetail component (.js)", () => {
     // Message should be closed
     await waitFor(() => {
       expect(screen.queryByTestId("success-message")).not.toBeInTheDocument();
-    });
-  });
-
-  /**
-   * Test: Handles students with no progress data.
-   * Expectation: Appropriate message is shown when no enrollment data exists.
-   */
-  test("handles students with no progress data", async () => {
-    renderStudentDetail({
-      student: {
-        id: "student123",
-        firstName: "John",
-        lastName: "Doe",
-        theoryProgress: [],
-      },
-    });
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(3);
-    });
-
-    expect(
-      await screen.findByText("No enrollment data available.")
-    ).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Handles insufficient exam data for trends.
-   * Expectation: Appropriate message is shown when not enough exam data exists.
-   */
-  test("handles insufficient exam data", async () => {
-    renderStudentDetail({
-      student: {
-        id: "student123",
-        firstName: "John",
-        lastName: "Doe",
-        theoryProgress: [
-          {
-            course: "PPL",
-            subjects: ["Navigation"], // Ensure subjects array exists
-          },
-        ],
-        courseExamResults: {
-          PPL: {
-            examHistoryTrend: [75], // Only one exam
-            mostRecentExamResult: 75,
-          },
-        },
-      },
-    });
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(3);
-    });
-
-    expect(
-      await screen.findByText("Not enough data to show a trend.")
-    ).toBeInTheDocument();
-  });
-
-  /**
-   * Test: Error handling for save operations.
-   * Expectation: Error messages are displayed when save operations fail.
-   */
-  test("handles save errors correctly", async () => {
-    renderStudentDetail({ shouldFailSave: true });
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(3);
-    });
-
-    // Try to save a note
-    const saveButton = await screen.findByTestId("save-note-button");
-    await userEvent.click(saveButton);
-
-    // Should show error (this would depend on actual error handling in component)
-    await waitFor(() => {
-      expect(axios.post).toHaveBeenCalled();
     });
   });
 

@@ -59,7 +59,8 @@ beforeAll(() => {
       /^Save failed:/i.test(m) ||
       /^Error fetching course:/i.test(m) ||
       /^Error fetching groups:/i.test(m)
-    ) return;
+    )
+      return;
     realConsoleError(...args);
   });
   jest.spyOn(console, "warn").mockImplementation((...args) => {
@@ -94,10 +95,14 @@ jest.mock("../components/successMessage.js", () => {
   };
 });
 jest.mock("../components/addModule", () => {
-  return function AddModule() { return null; };
+  return function AddModule() {
+    return null;
+  };
 });
 jest.mock("../components/addLesson", () => {
-  return function AddLesson() { return null; };
+  return function AddLesson() {
+    return null;
+  };
 });
 jest.mock("../components/uploadLessonInText", () => {
   return function UploadLessonInText() {
@@ -105,11 +110,13 @@ jest.mock("../components/uploadLessonInText", () => {
   };
 });
 jest.mock("../components/uploadFileModal.js", () => {
-  return function UploadFileModal() { return null; };
+  return function UploadFileModal() {
+    return null;
+  };
 });
 
 // --------------------------------- SUT -----------------------------------
-import CourseInfoEdit from "../components/CourseInfoEdit";
+import CourseInfoEdit from "../components/courseInfoEdit";
 
 // --------------------------------- Helpers --------------------------------
 const API_BASE = "http://localhost:3001";
@@ -124,7 +131,9 @@ function renderCourse({
       {
         _id: "m1",
         title: "Test Module",
-        lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false }],
+        lessons: [
+          { _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false },
+        ],
       },
     ],
   },
@@ -136,8 +145,10 @@ function renderCourse({
   process.env.REACT_APP_API_BASE = API_BASE;
 
   axios.get.mockImplementation((url) => {
-    if (url.includes("/api/course/")) return Promise.resolve({ data: courseData });
-    if (url.endsWith("/api/groups")) return Promise.resolve({ data: groupList });
+    if (url.includes("/api/course/"))
+      return Promise.resolve({ data: courseData });
+    if (url.endsWith("/api/groups"))
+      return Promise.resolve({ data: groupList });
     return Promise.resolve({ data: {} });
   });
   axios.put = jest.fn().mockResolvedValue({ data: { success: true } });
@@ -159,7 +170,9 @@ test("access groups: add Beta via dropdown and Save sends both ids; then remove 
   renderCourse();
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
 
-  const ag = screen.getByText("Student Access Groups").closest(".access-groups-section-cie");
+  const ag = screen
+    .getByText("Student Access Groups")
+    .closest(".access-groups-section-cie");
   const combo = within(ag).getByRole("combobox");
 
   // Open select and choose "Beta Group" (react-select portal renders in body)
@@ -168,27 +181,33 @@ test("access groups: add Beta via dropdown and Save sends both ids; then remove 
   await userEvent.click(opt);
 
   // First save → Alpha + Beta
-  axios.get
-    .mockImplementationOnce(() =>
-      Promise.resolve({
-        data: {
-          _id: "course123",
-          title: "Test Course",
-          accessGroups: [{ _id: "g1", name: "Alpha Group" }, { _id: "g2", name: "Beta Group" }],
-          modules: [
-            {
-              _id: "m1",
-              title: "Test Module",
-              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false }],
-            },
-          ],
-        },
-      })
-    );
+  axios.get.mockImplementationOnce(() =>
+    Promise.resolve({
+      data: {
+        _id: "course123",
+        title: "Test Course",
+        accessGroups: [
+          { _id: "g1", name: "Alpha Group" },
+          { _id: "g2", name: "Beta Group" },
+        ],
+        modules: [
+          {
+            _id: "m1",
+            title: "Test Module",
+            lessons: [
+              { _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false },
+            ],
+          },
+        ],
+      },
+    })
+  );
 
   await userEvent.click(screen.getByText("Save Course"));
   await waitFor(() => {
-    const put = axios.put.mock.calls.find(([u]) => u === `${API_BASE}/api/course/course123`);
+    const put = axios.put.mock.calls.find(
+      ([u]) => u === `${API_BASE}/api/course/course123`
+    );
     expect(put).toBeTruthy();
     expect(put[1].accessGroups.sort()).toEqual(["g1", "g2"]);
   });
@@ -196,23 +215,24 @@ test("access groups: add Beta via dropdown and Save sends both ids; then remove 
   // Remove Beta via pill then save → only Alpha
   await userEvent.click(await screen.findByText("Beta Group"));
 
-  axios.get
-    .mockImplementationOnce(() =>
-      Promise.resolve({
-        data: {
-          _id: "course123",
-          title: "Test Course",
-          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
-          modules: [
-            {
-              _id: "m1",
-              title: "Test Module",
-              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false }],
-            },
-          ],
-        },
-      })
-    );
+  axios.get.mockImplementationOnce(() =>
+    Promise.resolve({
+      data: {
+        _id: "course123",
+        title: "Test Course",
+        accessGroups: [{ _id: "g1", name: "Alpha Group" }],
+        modules: [
+          {
+            _id: "m1",
+            title: "Test Module",
+            lessons: [
+              { _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false },
+            ],
+          },
+        ],
+      },
+    })
+  );
 
   await userEvent.click(screen.getByText("Save Course"));
   await waitFor(() => {
@@ -228,7 +248,9 @@ test("course title area opens Delete/Cancel menu; Cancel hides it", async () => 
   renderCourse();
   await screen.findByText("Course Title"); // ensure DOM loaded
 
-  const section = screen.getByText("Course Title").closest(".course-title-section-cie");
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
 
   await userEvent.click(within(section).getByDisplayValue("Test Course"));
   expect(within(section).getByText("Delete Course")).toBeInTheDocument();
@@ -240,7 +262,9 @@ test("course title: Enter on empty input cancels edit and reverts", async () => 
   renderCourse();
   await screen.findByText("Course Title");
 
-  const section = screen.getByText("Course Title").closest(".course-title-section-cie");
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
   await userEvent.click(within(section).getByRole("button", { name: "edit" }));
 
   const input = within(section).getByDisplayValue("Test Course");
@@ -276,17 +300,21 @@ test("persisted lesson with new File: save runs without crash (media PUT optiona
     _id: "course123",
     title: "Test Course",
     accessGroups: [{ _id: "g1", name: "Alpha Group" }],
-    modules: [{
-      _id: "m1",
-      title: "Test Module",
-      lessons: [{
-        _id: PERSIST_LESSON_ID,
-        title: "First Lesson",
-        isDraft: false,
-        media: { kind: "pdf", objectKey: "k" }, // persisted media exists
-        file: new File(["vid"], "video.mp4", { type: "video/mp4" }), // new, unsaved file
-      }],
-    }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Test Module",
+        lessons: [
+          {
+            _id: PERSIST_LESSON_ID,
+            title: "First Lesson",
+            isDraft: false,
+            media: { kind: "pdf", objectKey: "k" }, // persisted media exists
+            file: new File(["vid"], "video.mp4", { type: "video/mp4" }), // new, unsaved file
+          },
+        ],
+      },
+    ],
   };
 
   renderCourse({ courseData: mediaReplaceCourse });
@@ -311,7 +339,6 @@ test("persisted lesson with new File: save runs without crash (media PUT optiona
   });
 });
 
-
 /**
  * Flexible preview test:
  * - MP4: accept either a real <video> preview OR the current upload UI.
@@ -319,20 +346,24 @@ test("persisted lesson with new File: save runs without crash (media PUT optiona
  */
 test("draft lesson with local MP4 renders preview (video or upload UI); PPTX shows placeholder or upload UI", async () => {
   const mp4 = new File(["x"], "clip.mp4", { type: "video/mp4" });
-  const pptx = new File(["x"], "deck.pptx", { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+  const pptx = new File(["x"], "deck.pptx", {
+    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  });
 
   const courseData = {
     _id: "course123",
     title: "Test Course",
     accessGroups: [{ _id: "g1", name: "Alpha Group" }],
-    modules: [{
-      _id: "m1",
-      title: "Mod",
-      lessons: [
-        { _id: "draftL1", title: "Video Lsn", isDraft: true, file: mp4 },
-        { _id: "draftL2", title: "PPT Lsn",   isDraft: true, file: pptx },
-      ],
-    }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Mod",
+        lessons: [
+          { _id: "draftL1", title: "Video Lsn", isDraft: true, file: mp4 },
+          { _id: "draftL2", title: "PPT Lsn", isDraft: true, file: pptx },
+        ],
+      },
+    ],
   };
 
   renderCourse({ courseData });
@@ -353,7 +384,9 @@ test("draft lesson with local MP4 renders preview (video or upload UI); PPTX sho
   await userEvent.click(screen.getByText("Back to Lessons"));
   await userEvent.click(screen.getByText("PPT Lsn"));
 
-  const placeholder = screen.queryByText(/Inline PPT\/PPTX preview isn’t supported/i);
+  const placeholder = screen.queryByText(
+    /Inline PPT\/PPTX preview isn’t supported/i
+  );
   if (placeholder) {
     expect(placeholder).toBeInTheDocument();
   } else {
@@ -379,7 +412,9 @@ test("course PUT 400: reverts title to original and hides title menu", async () 
   await screen.findByText("Course Title");
 
   // Enter title edit and change it
-  const section = screen.getByText("Course Title").closest(".course-title-section-cie");
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
   await userEvent.click(within(section).getByRole("button", { name: "edit" }));
   const input = within(section).getByDisplayValue("Test Course");
   await userEvent.clear(input);
@@ -401,14 +436,18 @@ test("course PUT 400: reverts title to original and hides title menu", async () 
   await waitFor(() => {
     expect(screen.getByDisplayValue("Test Course")).toBeInTheDocument();
     // No "Delete Course" quick menu open
-    expect(within(section).queryByText("Delete Course")).not.toBeInTheDocument();
+    expect(
+      within(section).queryByText("Delete Course")
+    ).not.toBeInTheDocument();
   });
 });
 test("course title edit: clicking the small X cancels and reverts", async () => {
   renderCourse();
   await screen.findByText("Course Title");
 
-  const section = screen.getByText("Course Title").closest(".course-title-section-cie");
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
   await userEvent.click(within(section).getByRole("button", { name: "edit" }));
   const input = within(section).getByDisplayValue("Test Course");
   await userEvent.type(input, " X"); // change something
@@ -446,7 +485,9 @@ test("back arrow on pristine page navigates immediately (no unsaved modal)", asy
     return Promise.resolve({ data: {} });
   });
 
-  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEdit } = await import(
+    "../components/courseInfoEdit"
+  );
   const { container } = render(<CourseInfoEdit />);
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
 
@@ -485,7 +526,9 @@ test("back arrow when dirty shows Unsaved modal; choosing Leave closes it", asyn
     return Promise.resolve({ data: {} });
   });
 
-  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEdit } = await import(
+    "../components/courseInfoEdit"
+  );
   const { container } = render(<CourseInfoEdit />);
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
 
@@ -529,7 +572,9 @@ test("unmount cleans navigation guards (no modal after popstate)", async () => {
     return Promise.resolve({ data: {} });
   });
 
-  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEdit } = await import(
+    "../components/courseInfoEdit"
+  );
   const { unmount } = render(<CourseInfoEdit />);
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
 
@@ -555,7 +600,13 @@ test("groups fetch error: UI renders, groups empty, Save disabled", async () => 
           _id: "course123",
           title: "Test Course",
           accessGroups: [{ _id: "g1", name: "Alpha Group" }],
-          modules: [{ _id: "m1", title: "Test Module", lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }] }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+          ],
         },
       });
     }
@@ -564,7 +615,7 @@ test("groups fetch error: UI renders, groups empty, Save disabled", async () => 
   });
 
   render(<CourseInfoEdit />);
-  await screen.findByText("Student Access Groups");  // page didn't crash
+  await screen.findByText("Student Access Groups"); // page didn't crash
   expect(screen.getByText("Save Course")).toBeDisabled();
 });
 
@@ -581,7 +632,13 @@ test("groups fetch error: UI renders, groups empty, Save disabled", async () => 
           _id: "course123",
           title: "Test Course",
           accessGroups: [{ _id: "g1", name: "Alpha Group" }],
-          modules: [{ _id: "m1", title: "Test Module", lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }] }],
+          modules: [
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+          ],
         },
       });
     }
@@ -590,7 +647,7 @@ test("groups fetch error: UI renders, groups empty, Save disabled", async () => 
   });
 
   render(<CourseInfoEdit />);
-  await screen.findByText("Student Access Groups");  // page didn't crash
+  await screen.findByText("Student Access Groups"); // page didn't crash
   expect(screen.getByText("Save Course")).toBeDisabled();
 });
 
@@ -599,7 +656,10 @@ test("beforeunload on pristine page does not prevent unload", async () => {
   await screen.findByText("Modules");
 
   const evt = new Event("beforeunload", { cancelable: true });
-  Object.defineProperty(evt, "returnValue", { writable: true, value: undefined });
+  Object.defineProperty(evt, "returnValue", {
+    writable: true,
+    value: undefined,
+  });
   window.dispatchEvent(evt);
 
   // No guard should trigger on pristine
@@ -611,7 +671,7 @@ test("history.replaceState on pristine does not show Unsaved Changes modal", asy
   renderCourse();
   await screen.findByText("Modules"); // still pristine
   window.history.replaceState({}, "", "/elsewhere");
-  await new Promise(r => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
   expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument();
 });
 
@@ -639,7 +699,9 @@ test("save course failure with err.request (no response) hits network-error bran
   renderCourse();
   await screen.findByText("Course Title");
 
-  const section = screen.getByText("Course Title").closest(".course-title-section-cie");
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
   await userEvent.click(within(section).getByRole("button", { name: "edit" }));
   const input = within(section).getByDisplayValue("Test Course");
   await userEvent.clear(input);
@@ -662,12 +724,15 @@ test("pristine: history.replaceState and beforeunload do not block", async () =>
 
   // replaceState on pristine → no modal
   window.history.replaceState({}, "", "/elsewhere");
-  await new Promise(r => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
   expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument();
 
   // beforeunload on pristine → no preventDefault/returnValue set
   const evt = new Event("beforeunload", { cancelable: true });
-  Object.defineProperty(evt, "returnValue", { writable: true, value: undefined });
+  Object.defineProperty(evt, "returnValue", {
+    writable: true,
+    value: undefined,
+  });
   window.dispatchEvent(evt);
   expect(evt.defaultPrevented).toBe(false);
   expect(evt.returnValue).toBeUndefined();

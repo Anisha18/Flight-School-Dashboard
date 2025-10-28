@@ -168,26 +168,51 @@ jest.mock("../components/uploadLessonInText", () => {
         if (typeof props[name] === "function") return props[name];
       }
       for (const [k, v] of Object.entries(props)) {
-        if (typeof v === "function" && regexes.some((rx) => rx.test(k))) return v;
+        if (typeof v === "function" && regexes.some((rx) => rx.test(k)))
+          return v;
       }
       return null;
     };
 
     // Potential handlers the parent might expose
     const imgHandler = pickHandler(
-      ["onAddImage", "onAddImageFile", "onAddImageFromFile", "onAddSavedImage", "onImageAdd"],
+      [
+        "onAddImage",
+        "onAddImageFile",
+        "onAddImageFromFile",
+        "onAddSavedImage",
+        "onImageAdd",
+      ],
       [/image/i, /add.*file/i]
     );
     const textDirect = pickHandler(
-      ["onAddText", "onSaveTextSnippet", "handleAddText", "saveText", "onSaveText"],
+      [
+        "onAddText",
+        "onSaveTextSnippet",
+        "handleAddText",
+        "saveText",
+        "onSaveText",
+      ],
       [/text/i, /snippet/i, /save.*text/i]
     );
     const addSavedItem = pickHandler(
-      ["onAddSavedItem", "onAddSavedText", "onSavedItemsChange", "onSavedItemsUpdated"],
+      [
+        "onAddSavedItem",
+        "onAddSavedText",
+        "onSavedItemsChange",
+        "onSavedItemsUpdated",
+      ],
       [/saved.*(item|text)/i]
     );
     const markDirty = pickHandler(
-      ["onMarkDirty", "onDirty", "setDirty", "onLessonDirty", "setIsDirty", "setDirtyState"],
+      [
+        "onMarkDirty",
+        "onDirty",
+        "setDirty",
+        "onLessonDirty",
+        "setIsDirty",
+        "setDirtyState",
+      ],
       [/dirty/i]
     );
 
@@ -227,7 +252,9 @@ jest.mock("../components/uploadLessonInText", () => {
         <button onClick={() => addText("Hello")}>Add Dummy Text</button>
         <button onClick={() => addText("Hello Alt")}>Add Dummy Text Alt</button>
         <button onClick={() => onReorderSavedItems?.(0, 1)}>Reorder 0→1</button>
-        <button onClick={() => onRemoveSavedItem?.(0)}>Remove First Saved</button>
+        <button onClick={() => onRemoveSavedItem?.(0)}>
+          Remove First Saved
+        </button>
         <button
           onClick={() => {
             onAddContext?.();
@@ -243,7 +270,7 @@ jest.mock("../components/uploadLessonInText", () => {
 });
 
 // --------------------------------- SUT -----------------------------------
-import CourseInfoEdit from "../components/CourseInfoEdit";
+import CourseInfoEdit from "../components/courseInfoEdit";
 
 // --------------------------------- Helpers --------------------------------
 const API_BASE = "http://localhost:3001";
@@ -426,7 +453,9 @@ test("closing success toast after pages save hides it", async () => {
   axios.post = jest.fn().mockResolvedValue({ data: {} });
   axios.delete = jest.fn().mockResolvedValue({ data: {} });
 
-  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEdit } = await import(
+    "../components/courseInfoEdit"
+  );
   render(<CourseInfoEdit />);
 
   await userEvent.click(await screen.findByText("Mod"));
@@ -459,7 +488,11 @@ test("uploading file but lesson media update fails → error toast shows and is 
               _id: "m1",
               title: "Mod",
               lessons: [
-                { _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false },
+                {
+                  _id: PERSIST_LESSON_ID,
+                  title: "First Lesson",
+                  isDraft: false,
+                },
               ],
             },
           ],
@@ -481,7 +514,9 @@ test("uploading file but lesson media update fails → error toast shows and is 
   axios.post = jest.fn().mockResolvedValue({ data: {} });
   axios.delete = jest.fn().mockResolvedValue({ data: {} });
 
-  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEdit } = await import(
+    "../components/courseInfoEdit"
+  );
   render(<CourseInfoEdit />);
 
   await userEvent.click(await screen.findByText("Mod"));
@@ -495,10 +530,9 @@ test("uploading file but lesson media update fails → error toast shows and is 
 
   await userEvent.click(screen.getByText("Save Course"));
 
-  const toast =
-    (await screen
-      .findByText(/Failed to update media|Save failed/i, {}, { timeout: 4000 })
-      .catch(() => null));
+  const toast = await screen
+    .findByText(/Failed to update media|Save failed/i, {}, { timeout: 4000 })
+    .catch(() => null);
 
   if (toast) {
     const wrapper = toast.closest(".toast");
@@ -532,7 +566,11 @@ test("file upload → save updates lesson media and success toast is dismissible
               _id: "m1",
               title: "Mod",
               lessons: [
-                { _id: PERSIST_LESSON_ID, title: "First Lesson", isDraft: false },
+                {
+                  _id: PERSIST_LESSON_ID,
+                  title: "First Lesson",
+                  isDraft: false,
+                },
               ],
             },
           ],
@@ -549,7 +587,9 @@ test("file upload → save updates lesson media and success toast is dismissible
   axios.post = jest.fn().mockResolvedValue({ data: {} });
   axios.delete = jest.fn().mockResolvedValue({ data: {} });
 
-  const { default: CourseInfoEdit } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEdit } = await import(
+    "../components/courseInfoEdit"
+  );
   const { unmount } = render(<CourseInfoEdit />);
 
   await userEvent.click(await screen.findByText("Mod"));
@@ -568,7 +608,8 @@ test("file upload → save updates lesson media and success toast is dismissible
   await waitFor(() =>
     expect(
       axios.put.mock.calls.some(
-        ([u]) => u === `http://localhost:3001/api/course/lessons/${PERSIST_LESSON_ID}`
+        ([u]) =>
+          u === `http://localhost:3001/api/course/lessons/${PERSIST_LESSON_ID}`
       )
     ).toBe(true)
   );
@@ -594,7 +635,9 @@ test("course PUT failure keeps Save enabled (robust error path)", async () => {
     // IMPORTANT: match the pages endpoint BEFORE the generic /api/course/ matcher
     if (url.includes(`/api/course/lessons/${LESSON_ID}/pages`)) {
       return Promise.resolve({
-        data: { pages: [{ index: 0, title: "S1", visible: true, objectKey: "ok1" }] },
+        data: {
+          pages: [{ index: 0, title: "S1", visible: true, objectKey: "ok1" }],
+        },
       });
     }
     if (url.endsWith("/api/groups")) {
@@ -658,7 +701,9 @@ test("course PUT failure keeps Save enabled (robust error path)", async () => {
       expect(wrap).toHaveClass("error");
       await userEvent.click(within(wrap).getByText("✖"));
       await waitFor(() =>
-        expect(screen.queryByText(/Save failed|Failed/i)).not.toBeInTheDocument()
+        expect(
+          screen.queryByText(/Save failed|Failed/i)
+        ).not.toBeInTheDocument()
       );
     }
   } else {
@@ -742,7 +787,9 @@ test("slides pages PUT failure keeps Save enabled (error path covered)", async (
       expect(wrap).toHaveClass("error");
       await userEvent.click(within(wrap).getByText("✖"));
       await waitFor(() =>
-        expect(screen.queryByText(/Save failed|Failed/i)).not.toBeInTheDocument()
+        expect(
+          screen.queryByText(/Save failed|Failed/i)
+        ).not.toBeInTheDocument()
       );
     }
   } else {
@@ -765,7 +812,9 @@ test("PPTX upload with conversion flag marks dirty; Save tolerates conversion fa
             {
               _id: "m1",
               title: "Mod",
-              lessons: [{ _id: PERSIST_LESSON_ID, title: "File L", isDraft: false }],
+              lessons: [
+                { _id: PERSIST_LESSON_ID, title: "File L", isDraft: false },
+              ],
             },
           ],
         },
@@ -1012,13 +1061,16 @@ test("removing and reordering saved items marks lesson dirty and enables Save", 
       {
         _id: "m1",
         title: "Mod",
-        lessons: [{ _id: "507f191e810c19729de860ea", title: "L1", isDraft: false }],
+        lessons: [
+          { _id: "507f191e810c19729de860ea", title: "L1", isDraft: false },
+        ],
       },
     ],
   };
 
   axios.get.mockImplementation((url) => {
-    if (url.includes("/api/course/")) return Promise.resolve({ data: courseData });
+    if (url.includes("/api/course/"))
+      return Promise.resolve({ data: courseData });
     if (url.endsWith("/api/groups"))
       return Promise.resolve({ data: [{ _id: "g1", name: "Alpha Group" }] });
     return Promise.resolve({ data: {} });
@@ -1036,7 +1088,7 @@ test("removing and reordering saved items marks lesson dirty and enables Save", 
   await userEvent.click(screen.getByText("Add Dummy Text"));
   await userEvent.click(screen.getByText("Add Dummy Text Alt"));
 
-  // Reorder then remove one to hit both handlers 
+  // Reorder then remove one to hit both handlers
   await userEvent.click(screen.getByText("Reorder 0→1"));
   await userEvent.click(screen.getByText("Remove First Saved"));
 
@@ -1055,7 +1107,8 @@ test("module item edit autofocus uses querySelectorAll path", async () => {
   };
 
   axios.get.mockImplementation((url) => {
-    if (url.includes("/api/course/")) return Promise.resolve({ data: courseData });
+    if (url.includes("/api/course/"))
+      return Promise.resolve({ data: courseData });
     if (url.endsWith("/api/groups"))
       return Promise.resolve({ data: [{ _id: "g1", name: "Alpha Group" }] });
     return Promise.resolve({ data: {} });
@@ -1064,7 +1117,9 @@ test("module item edit autofocus uses querySelectorAll path", async () => {
   axios.post = jest.fn().mockResolvedValue({ data: {} });
   axios.delete = jest.fn().mockResolvedValue({ data: {} });
 
-  const { default: CourseInfoEditDyn } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEditDyn } = await import(
+    "../components/assignGroupForStudent"
+  );
   render(<CourseInfoEditDyn />);
 
   await screen.findByText("Modules");
@@ -1074,7 +1129,9 @@ test("module item edit autofocus uses querySelectorAll path", async () => {
 
   // The component's autofocus code scans inputs and places caret at end on the one
   // whose value matches the module title (covers input => input.value === module.title @ 2433)
-  const input = within(row).getAllByDisplayValue("Alpha").find((i) => !i.readOnly);
+  const input = within(row)
+    .getAllByDisplayValue("Alpha")
+    .find((i) => !i.readOnly);
 
   expect(input.selectionStart).toBe(input.value.length);
   expect(input.selectionEnd).toBe(input.value.length);

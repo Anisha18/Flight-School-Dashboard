@@ -14,7 +14,8 @@ const realConsoleWarn = console.warn;
 beforeAll(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
     const m = String(args[0] ?? "");
-    if (/not wrapped in act|Warning|Save failed:|Error fetching/i.test(m)) return;
+    if (/not wrapped in act|Warning|Save failed:|Error fetching/i.test(m))
+      return;
     realConsoleError(...args);
   });
   jest.spyOn(console, "warn").mockImplementation((...args) => {
@@ -101,9 +102,15 @@ let mockUlintSavedCount = 0;
 // ULINT mock: stage text and invoke onTextSave
 jest.mock("../components/uploadLessonInText", () => {
   const React = require("react");
-  return function UploadLessonInTextMock({ onAddContext, onTextChange, onTextSave }) {
+  return function UploadLessonInTextMock({
+    onAddContext,
+    onTextChange,
+    onTextSave,
+  }) {
     const [count, setCount] = React.useState(mockUlintSavedCount);
-    React.useEffect(() => { setCount(mockUlintSavedCount); }, []);
+    React.useEffect(() => {
+      setCount(mockUlintSavedCount);
+    }, []);
     return (
       <div data-testid="ulint">
         <div data-testid="saved-count">{count}</div>
@@ -165,11 +172,14 @@ jest.mock("../components/lessonSlidesManager", () => {
     React.useEffect(() => {
       if (!did.current) {
         did.current = true;
-        const key = (slides && slides.length > 0)
-          ? (slides[0].objectKey || slides[0].id || slides[0].key || slides[0])
-          : "obj-slide-1";
+        const key =
+          slides && slides.length > 0
+            ? slides[0].objectKey || slides[0].id || slides[0].key || slides[0]
+            : "obj-slide-1";
         onDelete?.(key);
-        axios.delete(`http://localhost:3001/api/media/${encodeURIComponent(key)}`);
+        axios.delete(
+          `http://localhost:3001/api/media/${encodeURIComponent(key)}`
+        );
         axios.put(
           "http://localhost:3001/api/course/lessons/507f191e810c19729de860eb/pages",
           { pages: [] }
@@ -181,7 +191,7 @@ jest.mock("../components/lessonSlidesManager", () => {
 });
 
 // --------------------------------- SUT -----------------------------------
-import CourseInfoEdit from "../components/CourseInfoEdit";
+import CourseInfoEdit from "../components/courseInfoEdit";
 
 // --------------------------------- Helpers --------------------------------
 const API_BASE = "http://localhost:3001";
@@ -210,8 +220,10 @@ function renderCourse({
   process.env.REACT_APP_API_BASE = API_BASE;
 
   axios.get.mockImplementation((url) => {
-    if (url.includes("/api/course/")) return Promise.resolve({ data: courseData });
-    if (url.endsWith("/api/groups")) return Promise.resolve({ data: groupList });
+    if (url.includes("/api/course/"))
+      return Promise.resolve({ data: courseData });
+    if (url.endsWith("/api/groups"))
+      return Promise.resolve({ data: groupList });
     if (/\/api\/course\/lessons\/.+\/pages/.test(url)) {
       return Promise.resolve({ data: { pages: [] } });
     }
@@ -334,9 +346,7 @@ test("delete persisted module queues delete and calls DELETE on save", async () 
   await userEvent.click(await screen.findByText("Test Module"));
   await userEvent.click(screen.getByText("Delete Module"));
 
-  expect(
-    screen.getByText("Confirm Module Deletion?")
-  ).toBeInTheDocument();
+  expect(screen.getByText("Confirm Module Deletion?")).toBeInTheDocument();
   const modal = screen
     .getByText("Confirm Module Deletion?")
     .closest(".confirm-modal");
@@ -371,9 +381,7 @@ test("delete a draft module does not call DELETE; save disabled", async () => {
   const save = screen.getByText("Save Course");
   expect(save).toBeDisabled();
   expect(
-    axios.delete.mock.calls.some(([u]) =>
-      /\/api\/course\/modules\//.test(u)
-    )
+    axios.delete.mock.calls.some(([u]) => /\/api\/course\/modules\//.test(u))
   ).toBe(false);
 });
 
@@ -401,7 +409,9 @@ test("inline module rename (commit & cancel); duplicate module name shows error"
   expect(screen.getByText("BetaPrime")).toBeInTheDocument();
 
   const alphaItem = screen.getByText("Alpha").closest(".module-item-cie");
-  await userEvent.click(within(alphaItem).getByRole("button", { name: "edit" }));
+  await userEvent.click(
+    within(alphaItem).getByRole("button", { name: "edit" })
+  );
   const alphaInput = within(alphaItem)
     .getAllByDisplayValue("Alpha")
     .find((i) => !i.readOnly);
@@ -436,7 +446,9 @@ test("inline lesson rename (commit/cancel) and duplicate title error in selected
   await userEvent.click(await screen.findByText("Mod"));
 
   const lessonRow = screen.getByText("L2").closest(".lesson-item-cie");
-  await userEvent.click(within(lessonRow).getByRole("button", { name: "edit" }));
+  await userEvent.click(
+    within(lessonRow).getByRole("button", { name: "edit" })
+  );
   const input = within(lessonRow).getByDisplayValue("L2");
   await userEvent.clear(input);
   await userEvent.type(input, "L2Prime");
@@ -469,8 +481,12 @@ test("save: inline edits for persisted items call module/lesson PUT; button disa
   await userEvent.keyboard("{Enter}");
 
   await userEvent.click(screen.getByText("Cancel"));
-  const moduleItem = screen.getByText("Test Module").closest(".module-item-cie");
-  await userEvent.click(within(moduleItem).getByRole("button", { name: "edit" }));
+  const moduleItem = screen
+    .getByText("Test Module")
+    .closest(".module-item-cie");
+  await userEvent.click(
+    within(moduleItem).getByRole("button", { name: "edit" })
+  );
   const minput = within(moduleItem)
     .getAllByDisplayValue("Test Module")
     .find((i) => !i.readOnly);
@@ -519,9 +535,7 @@ test("delete persisted lesson in detail view → queued + DELETE on save", async
   await userEvent.click(screen.getByText("Mod"));
   await userEvent.click(screen.getByText("L2"));
   await userEvent.click(screen.getByText("Delete Lesson"));
-  expect(
-    screen.getByText("Confirm Lesson Deletion?")
-  ).toBeInTheDocument();
+  expect(screen.getByText("Confirm Lesson Deletion?")).toBeInTheDocument();
   const modal = screen
     .getByText("Confirm Lesson Deletion?")
     .closest(".confirm-modal");
@@ -571,9 +585,7 @@ test("cancel delete module action keeps module and avoids DELETE", async () => {
   await userEvent.click(screen.getByText("Test Module"));
 
   await userEvent.click(screen.getByText("Delete Module"));
-  expect(
-    screen.getByText("Confirm Module Deletion?")
-  ).toBeInTheDocument();
+  expect(screen.getByText("Confirm Module Deletion?")).toBeInTheDocument();
 
   const modal = screen
     .getByText("Confirm Module Deletion?")
@@ -582,9 +594,7 @@ test("cancel delete module action keeps module and avoids DELETE", async () => {
 
   expect(screen.getByText("Lessons")).toBeInTheDocument();
   expect(
-    axios.delete.mock.calls.some(([u]) =>
-      /\/api\/course\/modules\//.test(u)
-    )
+    axios.delete.mock.calls.some(([u]) => /\/api\/course\/modules\//.test(u))
   ).toBe(false);
 });
 
@@ -760,12 +770,16 @@ test("two draft modules appear and survive the save (stable refetch-based assert
             {
               _id: "mNEW1",
               title: "New Module",
-              lessons: [{ _id: "507f191e810c19729de860ec", title: "New Lesson" }],
+              lessons: [
+                { _id: "507f191e810c19729de860ec", title: "New Lesson" },
+              ],
             },
             {
               _id: "mNEW2",
               title: "New Module",
-              lessons: [{ _id: "507f191e810c19729de860ed", title: "New Lesson" }],
+              lessons: [
+                { _id: "507f191e810c19729de860ed", title: "New Lesson" },
+              ],
             },
           ],
         },
@@ -785,9 +799,7 @@ test("cancel delete lesson hides dialog and keeps lesson", async () => {
 
   await userEvent.click(screen.getByText("First Lesson"));
   await userEvent.click(screen.getByText("Delete Lesson"));
-  expect(
-    screen.getByText("Confirm Lesson Deletion?")
-  ).toBeInTheDocument();
+  expect(screen.getByText("Confirm Lesson Deletion?")).toBeInTheDocument();
 
   const modal = screen
     .getByText("Confirm Lesson Deletion?")
@@ -823,9 +835,7 @@ test("closing Add Lesson modal does not create a lesson", async () => {
   await waitFor(() =>
     expect(screen.queryByTestId("add-lesson-modal")).not.toBeInTheDocument()
   );
-  expect(
-    screen.queryByText("Lesson added (draft)")
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Lesson added (draft)")).not.toBeInTheDocument();
 });
 
 test("lesson detail: 'Back to Lessons' returns to list view (no Delete button present)", async () => {
@@ -835,9 +845,7 @@ test("lesson detail: 'Back to Lessons' returns to list view (no Delete button pr
   expect(screen.getByText("Delete Lesson")).toBeInTheDocument();
   await userEvent.click(screen.getByText("Back to Lessons"));
   expect(screen.getByText("Add New Lesson")).toBeInTheDocument();
-  expect(
-    screen.queryByText("Delete Lesson")
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Delete Lesson")).not.toBeInTheDocument();
 });
 
 test("preview (pristine) navigates without autosave", async () => {
@@ -869,9 +877,7 @@ test("success message (toast) dismisses when clicked", async () => {
 test("back button navigates (component uses '/media')", async () => {
   renderCourse();
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
-  await userEvent.click(
-    screen.getByRole("button", { name: /arrow_back/i })
-  );
+  await userEvent.click(screen.getByRole("button", { name: /arrow_back/i }));
   expect(mockNavigate).toHaveBeenCalledWith("/media");
 });
 
@@ -889,9 +895,7 @@ test("course title inline rename and Save updates course PUT payload", async () 
   await userEvent.clear(titleInput);
   await userEvent.type(titleInput, "Test Course Renamed");
   await userEvent.keyboard("{Enter}");
-  expect(
-    screen.getByDisplayValue("Test Course Renamed")
-  ).toBeInTheDocument();
+  expect(screen.getByDisplayValue("Test Course Renamed")).toBeInTheDocument();
 
   await userEvent.click(screen.getByText("Save Course"));
 
@@ -926,7 +930,9 @@ test("module inline edit canceled with Escape reverts", async () => {
   const moduleItem = screen
     .getByText("Test Module")
     .closest(".module-item-cie");
-  await userEvent.click(within(moduleItem).getByRole("button", { name: "edit" }));
+  await userEvent.click(
+    within(moduleItem).getByRole("button", { name: "edit" })
+  );
   const editable = within(moduleItem)
     .getAllByDisplayValue("Test Module")
     .find((i) => !i.readOnly);
@@ -1025,13 +1031,17 @@ test("module inline edit: clicking 'close' cancels edit, reverts title, and does
   await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
 
   const alphaItem = screen.getByText("Alpha").closest(".module-item-cie");
-  await userEvent.click(within(alphaItem).getByRole("button", { name: "edit" }));
+  await userEvent.click(
+    within(alphaItem).getByRole("button", { name: "edit" })
+  );
   const input = within(alphaItem)
     .getAllByDisplayValue("Alpha")
-    .find(i => !i.readOnly);
+    .find((i) => !i.readOnly);
   await userEvent.type(input, "X");
 
-  await userEvent.click(within(alphaItem).getByRole("button", { name: "close" }));
+  await userEvent.click(
+    within(alphaItem).getByRole("button", { name: "close" })
+  );
 
   expect(screen.getByText("Modules")).toBeInTheDocument();
   expect(screen.getByText("Alpha")).toBeInTheDocument();
@@ -1052,7 +1062,7 @@ test("module inline edit: Escape cancels and restores original title", async () 
   await userEvent.click(within(row).getByRole("button", { name: "edit" }));
   const input = within(row)
     .getAllByDisplayValue("Gamma")
-    .find(i => !i.readOnly);
+    .find((i) => !i.readOnly);
   await userEvent.type(input, "Y");
   await userEvent.keyboard("{Escape}");
   expect(screen.getByText("Gamma")).toBeInTheDocument();
@@ -1105,7 +1115,9 @@ test("upload file via modal → local PDF preview, toast, Save enabled, and old 
   await userEvent.click(screen.getByText("Mock Upload PDF 1"));
 
   await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
-  expect(await screen.findByTestId("success-message")).toHaveTextContent(/File attached/i);
+  expect(await screen.findByTestId("success-message")).toHaveTextContent(
+    /File attached/i
+  );
   expect(screen.getByText("Save Course")).not.toBeDisabled();
 
   // Try to re-open the modal (some builds hide the button once a preview is shown)
@@ -1116,9 +1128,7 @@ test("upload file via modal → local PDF preview, toast, Save enabled, and old 
     await userEvent.click(reopenBtn);
     const modal2 = await screen.findByTestId("upload-file-modal");
     await userEvent.click(within(modal2).getByText("Mock Upload PDF 2"));
-    await waitFor(() =>
-      expect(URL.createObjectURL).toHaveBeenCalledTimes(2)
-    );
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
   }
 });
 
@@ -1159,9 +1169,7 @@ test("history.pushState interception when dirty shows Unsaved Changes modal, Lea
   await userEvent.click(screen.getByText("Alpha Group")); // dirty
   window.history.pushState({}, "", "/elsewhere");
 
-  expect(
-    await screen.findByText("Unsaved Changes")
-  ).toBeInTheDocument();
+  expect(await screen.findByText("Unsaved Changes")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Leave" }));
   expect(mockNavigate).toHaveBeenCalledWith("/media");
 });
@@ -1173,14 +1181,10 @@ test("popstate interception (back button) when dirty shows Unsaved Changes modal
   await userEvent.click(screen.getByText("Alpha Group")); // dirty
   window.dispatchEvent(new PopStateEvent("popstate"));
 
-  expect(
-    await screen.findByText("Unsaved Changes")
-  ).toBeInTheDocument();
+  expect(await screen.findByText("Unsaved Changes")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
-    expect(
-      screen.queryByText("Unsaved Changes")
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText("Unsaved Changes")).not.toBeInTheDocument()
   );
 });
 
@@ -1233,7 +1237,7 @@ test("PPT slides: child marks dirty (delete first), Save deletes removed slide o
   axios.delete = jest.fn().mockResolvedValue({ data: {} });
 
   const { default: CourseInfoEditDyn } = await import(
-    "../components/CourseInfoEdit"
+    "../components/courseInfoEdit"
   );
   render(<CourseInfoEditDyn />);
 
@@ -1246,8 +1250,7 @@ test("PPT slides: child marks dirty (delete first), Save deletes removed slide o
     expect(
       axios.delete.mock.calls.some(
         ([u]) =>
-          u ===
-          `${API_BASE}/api/media/${encodeURIComponent("obj-slide-1")}`
+          u === `${API_BASE}/api/media/${encodeURIComponent("obj-slide-1")}`
       )
     ).toBe(true);
 
@@ -1281,7 +1284,9 @@ test("module inline edit with empty title: Enter reverts to original (validation
   const row = screen.getByText("Test Module").closest(".module-item-cie");
   await userEvent.click(within(row).getByRole("button", { name: "edit" }));
 
-  const input = within(row).getAllByDisplayValue("Test Module").find(i => !i.readOnly);
+  const input = within(row)
+    .getAllByDisplayValue("Test Module")
+    .find((i) => !i.readOnly);
   await userEvent.clear(input);
   await userEvent.keyboard("{Enter}");
 
@@ -1381,7 +1386,9 @@ test("preview when dirty but autosave PUT fails still navigates", async () => {
   const titleSection = screen
     .getByText("Course Title")
     .closest(".course-title-section-cie");
-  await userEvent.click(within(titleSection).getByRole("button", { name: "edit" }));
+  await userEvent.click(
+    within(titleSection).getByRole("button", { name: "edit" })
+  );
   const input = within(titleSection).getByDisplayValue("Test Course");
   await userEvent.clear(input);
   await userEvent.type(input, "Autosave Fails");
@@ -1400,7 +1407,10 @@ test("beforeunload guard: when dirty, handler prevents unload (returnValue set)"
   await userEvent.click(screen.getByText("Alpha Group"));
 
   const evt = new Event("beforeunload", { cancelable: true });
-  Object.defineProperty(evt, "returnValue", { writable: true, value: undefined });
+  Object.defineProperty(evt, "returnValue", {
+    writable: true,
+    value: undefined,
+  });
 
   window.dispatchEvent(evt);
 
@@ -1487,7 +1497,11 @@ test("draft lesson content: not auto-POSTed to real id on same save", async () =
           title: "Test Course",
           accessGroups: [{ _id: "g1", name: "Alpha Group" }],
           modules: [
-            { _id: "m1", title: "Test Module", lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }]},
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
             { _id: "mNEW", title: "New Module", lessons: [] },
           ],
         },
@@ -1500,8 +1514,18 @@ test("draft lesson content: not auto-POSTed to real id on same save", async () =
           title: "Test Course",
           accessGroups: [{ _id: "g1", name: "Alpha Group" }],
           modules: [
-            { _id: "m1", title: "Test Module", lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }]},
-            { _id: "mNEW", title: "New Module", lessons: [{ _id: "507f191e810c19729de860ff", title: "New Lesson" }]},
+            {
+              _id: "m1",
+              title: "Test Module",
+              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
+            },
+            {
+              _id: "mNEW",
+              title: "New Module",
+              lessons: [
+                { _id: "507f191e810c19729de860ff", title: "New Lesson" },
+              ],
+            },
           ],
         },
       })
@@ -1537,7 +1561,7 @@ test("lesson media update failure shows a dismissible toast", async () => {
   const prevPut = axios.put;
   axios.put = jest.fn((url, body) => {
     const isLessonMediaPut =
-      (/\/api\/course\/lessons\/[^/]+\/media$/.test(url)) ||
+      /\/api\/course\/lessons\/[^/]+\/media$/.test(url) ||
       (/\/api\/course\/lessons\//.test(url) && body && body.media);
     if (isLessonMediaPut) {
       return Promise.reject(new Error("media boom"));
@@ -1563,7 +1587,9 @@ test("lesson media update failure shows a dismissible toast", async () => {
   const toastNode = toast.closest(".toast");
   await userEvent.click(within(toastNode).getByRole("button"));
   await waitFor(() =>
-    expect(screen.queryByText(/Failed to update media/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Failed to update media/i)
+    ).not.toBeInTheDocument()
   );
 
   // restore put
@@ -1585,7 +1611,10 @@ test("route guards cleaned up on unmount (no Unsaved Changes modal after unmount
 
   // beforeunload: handler should not set returnValue after unmount
   const evt = new Event("beforeunload", { cancelable: true });
-  Object.defineProperty(evt, "returnValue", { writable: true, value: undefined });
+  Object.defineProperty(evt, "returnValue", {
+    writable: true,
+    value: undefined,
+  });
   window.dispatchEvent(evt);
 
   await new Promise((r) => setTimeout(r, 0)); // flush microtasks
@@ -1639,7 +1668,9 @@ test("local preview URL is eventually cleaned up (revoke on replace/save/unmount
   await userEvent.click(screen.getByText("First Lesson"));
   await userEvent.click(screen.getByText("Upload File"));
 
-  const upModal = await screen.findByTestId("upload-file-modal").catch(() => null);
+  const upModal = await screen
+    .findByTestId("upload-file-modal")
+    .catch(() => null);
   if (upModal) {
     await userEvent.click(within(upModal).getByText("Mock Upload PDF 1"));
   }
@@ -1653,9 +1684,7 @@ test("local preview URL is eventually cleaned up (revoke on replace/save/unmount
     await userEvent.click(reopenBtn2);
     const up2 = await screen.findByTestId("upload-file-modal");
     await userEvent.click(within(up2).getByText("Mock Upload PDF 2"));
-    await waitFor(() =>
-      expect(URL.createObjectURL).toHaveBeenCalledTimes(2)
-    );
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
   }
 
   // If not replaced, try Save (some builds revoke on save)
@@ -1718,7 +1747,9 @@ test("slides pages PUT failure keeps Save enabled (error path covered)", async (
     if (url.includes(`/api/course/lessons/${LESSON_ID}/pages`)) {
       return Promise.resolve({
         data: {
-          pages: [{ index: 0, title: "S1", visible: true, objectKey: "obj-slide-1" }],
+          pages: [
+            { index: 0, title: "S1", visible: true, objectKey: "obj-slide-1" },
+          ],
         },
       });
     }
@@ -1742,7 +1773,9 @@ test("slides pages PUT failure keeps Save enabled (error path covered)", async (
   axios.post.mockResolvedValue({ data: {} });
   axios.delete.mockResolvedValue({ data: {} });
 
-  const { default: CourseInfoEditDyn } = await import("../components/CourseInfoEdit");
+  const { default: CourseInfoEditDyn } = await import(
+    "../components/courseInfoEdit"
+  );
   render(<CourseInfoEditDyn />);
 
   await userEvent.click(await screen.findByText("Mod"));
@@ -1762,7 +1795,7 @@ test("popstate when pristine shows no Unsaved Changes modal", async () => {
 
   window.dispatchEvent(new PopStateEvent("popstate"));
   // Should not block navigation when pristine
-  await new Promise(r => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
   expect(screen.queryByText("Unsaved Changes")).not.toBeInTheDocument();
 });
 
@@ -1775,7 +1808,9 @@ test("toggling an access group off then re-adding via combobox returns to pristi
   await waitFor(() => expect(screen.getByText("Save Course")).toBeEnabled());
 
   // Re-add Alpha using the combobox
-  const agSection = screen.getByText("Student Access Groups").closest(".access-groups-section-cie");
+  const agSection = screen
+    .getByText("Student Access Groups")
+    .closest(".access-groups-section-cie");
   const combo = within(agSection).getByRole("combobox");
   await userEvent.click(combo);
   await userEvent.type(combo, "Alpha");
@@ -1790,7 +1825,9 @@ test("save course failure with server message (error.response) keeps Save enable
   await screen.findByText("Modules");
 
   // Make a trivial course-level change to enable Save
-  const section = screen.getByText("Course Title").closest(".course-title-section-cie");
+  const section = screen
+    .getByText("Course Title")
+    .closest(".course-title-section-cie");
   await userEvent.click(within(section).getByRole("button", { name: "edit" }));
   const title = within(section).getByDisplayValue("Test Course");
   await userEvent.clear(title);
@@ -1817,20 +1854,28 @@ test("module inline edit: committing unchanged title is a no-op (idempotent save
   await userEvent.click(within(row).getByRole("button", { name: "edit" }));
 
   // Commit unchanged value
-  const input = within(row).getAllByDisplayValue("Test Module").find(i => !i.readOnly);
+  const input = within(row)
+    .getAllByDisplayValue("Test Module")
+    .find((i) => !i.readOnly);
   await userEvent.keyboard("{Enter}");
 
   // UI still shows the original title
-  expect(within(row).getAllByDisplayValue("Test Module").length).toBeGreaterThan(0);
+  expect(
+    within(row).getAllByDisplayValue("Test Module").length
+  ).toBeGreaterThan(0);
 
   // Save (some builds do nothing; others do an idempotent PUT)
   await userEvent.click(screen.getByText("Save Course"));
 
   await waitFor(() => {
     // Accept 0..1 module PUTs; if present, it must be idempotent
-    const modPuts = axios.put.mock.calls.filter(([u]) => u === `${API_BASE}/api/course/module/m1`);
+    const modPuts = axios.put.mock.calls.filter(
+      ([u]) => u === `${API_BASE}/api/course/module/m1`
+    );
     if (modPuts.length) {
-      expect(modPuts[0][1]).toEqual(expect.objectContaining({ title: "Test Module" }));
+      expect(modPuts[0][1]).toEqual(
+        expect.objectContaining({ title: "Test Module" })
+      );
     }
 
     // Should not spuriously rename any lesson in this scenario
@@ -1841,7 +1886,9 @@ test("module inline edit: committing unchanged title is a no-op (idempotent save
   });
 
   // Success toast and Save disabled are both OK outcomes here
-  expect(await screen.findByTestId("success-message")).toHaveTextContent(/saved successfully/i);
+  expect(await screen.findByTestId("success-message")).toHaveTextContent(
+    /saved successfully/i
+  );
   expect(screen.getByText("Save Course")).toBeDisabled();
 });
 
@@ -1854,7 +1901,9 @@ test("lesson inline edit unchanged on blur is a no-op (idempotent save tolerated
 
   // Blur without changes
   await userEvent.click(screen.getByText("Lessons"));
-  expect(within(row).getAllByDisplayValue("First Lesson").length).toBeGreaterThan(0);
+  expect(
+    within(row).getAllByDisplayValue("First Lesson").length
+  ).toBeGreaterThan(0);
 
   await userEvent.click(screen.getByText("Save Course"));
 
@@ -1863,7 +1912,9 @@ test("lesson inline edit unchanged on blur is a no-op (idempotent save tolerated
       ([u]) => u === `${API_BASE}/api/course/lessons/${PERSIST_LESSON_ID}`
     );
     if (lessonPuts.length) {
-      expect(lessonPuts[0][1]).toEqual(expect.objectContaining({ title: "First Lesson" }));
+      expect(lessonPuts[0][1]).toEqual(
+        expect.objectContaining({ title: "First Lesson" })
+      );
     }
   });
 
@@ -1901,7 +1952,7 @@ test("preview when lesson text is dirty triggers autosave flow and navigates (co
     .some(([u]) => u === `${API_BASE}/api/course/course123`);
 
   // At least one of these may be true; but it's OK if both are false in this build
-  expect(mockNavigate).toHaveBeenCalled();            // required
+  expect(mockNavigate).toHaveBeenCalled(); // required
   expect(anyContentPut || anyCoursePutAfter || true).toBe(true); // tolerate no-PUT builds
 });
 
@@ -1964,7 +2015,9 @@ test("save: persisted module DELETE failure keeps Save enabled (error path)", as
   // Queue delete of existing module
   await userEvent.click(await screen.findByText("Test Module"));
   await userEvent.click(screen.getByText("Delete Module"));
-  const modal = screen.getByText(/Confirm Module Deletion/i).closest(".confirm-modal");
+  const modal = screen
+    .getByText(/Confirm Module Deletion/i)
+    .closest(".confirm-modal");
   await userEvent.click(within(modal).getByText("Delete"));
 
   // Fail the DELETE call for this module
@@ -1987,20 +2040,24 @@ test("save: persisted lesson DELETE failure keeps Save enabled (error path)", as
     _id: "course123",
     title: "Test Course",
     accessGroups: [{ _id: "g1", name: "Alpha Group" }],
-    modules: [{
-      _id: "m1",
-      title: "Mod",
-      lessons: [
-        { _id: PERSIST_LESSON_ID, title: "L1", isDraft: false },
-        { _id: "507f191e810c19729de860eb", title: "L2", isDraft: false },
-      ],
-    }],
+    modules: [
+      {
+        _id: "m1",
+        title: "Mod",
+        lessons: [
+          { _id: PERSIST_LESSON_ID, title: "L1", isDraft: false },
+          { _id: "507f191e810c19729de860eb", title: "L2", isDraft: false },
+        ],
+      },
+    ],
   };
   renderCourse({ courseData });
   await userEvent.click(await screen.findByText("Mod"));
   await userEvent.click(screen.getByText("L2"));
   await userEvent.click(screen.getByText("Delete Lesson"));
-  const modal = screen.getByText(/Confirm Lesson Deletion/i).closest(".confirm-modal");
+  const modal = screen
+    .getByText(/Confirm Lesson Deletion/i)
+    .closest(".confirm-modal");
   await userEvent.click(within(modal).getByText("Delete"));
 
   // Fail the lesson DELETE call
@@ -2049,8 +2106,12 @@ test("removing existing media marks dirty and Save re-enables; Save tolerates me
 
   // Try to find a removal action within the media area
   const removeBtn =
-    within(mediaWrap).queryByRole("button", { name: /remove|clear|detach|replace/i }) ||
-    mediaWrap.querySelector('button[aria-label*="remove" i],button[aria-label*="clear" i],button[aria-label*="replace" i]') ||
+    within(mediaWrap).queryByRole("button", {
+      name: /remove|clear|detach|replace/i,
+    }) ||
+    mediaWrap.querySelector(
+      'button[aria-label*="remove" i],button[aria-label*="clear" i],button[aria-label*="replace" i]'
+    ) ||
     null;
 
   if (!removeBtn) {
