@@ -1,5 +1,6 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import Sidebar from "../components/sidebar";
 
 // Mock the logo import
@@ -7,7 +8,19 @@ jest.mock("../assets/AAD_Large_Logo.svg", () => "test-logo.svg");
 
 // Mock react-router-dom
 jest.mock("react-router-dom", () => ({
-  NavLink: ({ children, to }) => <a href={to}>{children}</a>,
+  NavLink: ({ children, to, className, onClick }) => {
+    const isActive = to === "/students";
+    const computedClass =
+      typeof className === "function" ? className({ isActive }) : className;
+    const handleClick = (e) => {
+      if (onClick) onClick(e);
+    };
+    return (
+      <a href={to} data-testid={`nav-${to}`} className={computedClass} onClick={handleClick}>
+        {children}
+      </a>
+    );
+  },
 }));
 
 // Ensure React is available globally
@@ -15,17 +28,20 @@ if (typeof global.React === "undefined") {
   global.React = React;
 }
 
-const renderSidebar = () => {
-  return render(<Sidebar />);
+const setViewportWidth = (width) => {
+  Object.defineProperty(window, "innerWidth", {
+    writable: true,
+    configurable: true,
+    value: width,
+  });
+  window.dispatchEvent(new Event("resize"));
 };
+
+const renderSidebar = () => render(<Sidebar />);
 
 describe("Sidebar", () => {
   beforeEach(() => {
-    Object.defineProperty(window, "innerWidth", {
-      writable: true,
-      configurable: true,
-      value: 1024,
-    });
+    setViewportWidth(1024);
   });
 
   it("renders navigation links", () => {
@@ -38,5 +54,49 @@ describe("Sidebar", () => {
   it("renders logout link", () => {
     renderSidebar();
     expect(screen.getByText("Logout")).toBeInTheDocument();
+  });
+
+  it("applies active class to active nav link", () => {
+    renderSidebar();
+    const dashboardLink = screen.getByTestId("nav-/dashboard");
+    const studentsLink = screen.getByTestId("nav-/students");
+    expect(dashboardLink.className).toContain("aa-link");
+    expect(studentsLink.className).toContain("active");
+  });
+
+  it("toggles mobile menu and overlay when viewport is mobile", async () => {
+    setViewportWidth(800);
+    renderSidebar();
+
+    const menuButton = screen.getByRole("button", { name: /toggle menu/i });
+    await userEvent.click(menuButton);
+
+    let overlay = document.querySelector(".aa-overlay");
+    expect(overlay).not.toBeNull();
+
+    const closeButton = screen.getByRole("button", { name: /close menu/i });
+    await userEvent.click(closeButton);
+    overlay = document.querySelector(".aa-overlay");
+    expect(overlay).toBeNull();
+  });
+
+  it("closes mobile menu when overlay or nav link is clicked", async () => {
+    setViewportWidth(700);
+    renderSidebar();
+
+    await userEvent.click(screen.getByRole("button", { name: /toggle menu/i }));
+
+    await userEvent.click(screen.getByTestId("nav-/dashboard"));
+    let overlay = document.querySelector(".aa-overlay");
+    expect(overlay).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /toggle menu/i }));
+    const aside = screen.getByRole("complementary");
+    expect(aside.className).toContain("aa-sidebar-open");
+
+    overlay = document.querySelector(".aa-overlay");
+    fireEvent.click(overlay);
+    overlay = document.querySelector(".aa-overlay");
+    expect(overlay).toBeNull();
   });
 });
