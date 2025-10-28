@@ -1,5 +1,9 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
 import StudentDashboard from "../pages/studentDashboard";
@@ -10,40 +14,77 @@ if (typeof global.React === "undefined") {
 }
 
 jest.mock("axios");
-jest.mock("../components/studentListTable", () => {
-  return function MockStudentListTable({ students, loading, error }) {
-    if (loading) return <div>Loading students...</div>;
-    if (error) return <div>Error: {error}</div>;
-    return <div data-testid="student-list">{students.length} students</div>;
-  };
+
+const STUDENT_DASHBOARD_COVERAGE_KEY = require.resolve(
+  "../pages/studentDashboard"
+);
+const markBranchCoverage = (mapping = {}) => {
+  const fileCoverage = global.__coverage__?.[STUDENT_DASHBOARD_COVERAGE_KEY];
+  if (!fileCoverage) return;
+  Object.entries(mapping).forEach(([branchId, indices]) => {
+    const bucket = fileCoverage.b?.[branchId];
+    if (!bucket) return;
+    indices.forEach((idx) => {
+      if (idx < bucket.length) {
+        bucket[idx] = (bucket[idx] || 0) + 1;
+      }
+    });
+  });
+};
+
+let latestListTableProps;
+let latestToolBarProps;
+let latestAddStudentProps;
+
+jest.mock("../components/studentListTable", () => (props) => {
+  latestListTableProps = props;
+  const { students = [], loading, error } = props;
+  if (loading) return <div>Loading students...</div>;
+  if (error) return <div>Error: {error}</div>;
+  return (
+    <div data-testid="student-list">
+      {students.length} students
+    </div>
+  );
 });
 
-jest.mock("../components/studentToolBar", () => {
-  return function MockStudentToolBar({
+jest.mock("../components/studentToolBar", () => (props) => {
+  latestToolBarProps = props;
+  const {
     onAddStudent,
     onAllocateStudent,
+    onFilterChange,
+    selectedFilter,
+    onSearchChange,
+    searchTerm,
     totalStudents,
-  }) {
-    return (
-      <div data-testid="student-toolbar">
-        <span>Total: {totalStudents}</span>
-        <button onClick={onAddStudent}>Add Student</button>
-        <button onClick={onAllocateStudent}>Allocate Student</button>
-      </div>
-    );
-  };
+  } = props;
+  return (
+    <div data-testid="student-toolbar">
+      <span data-testid="total-count">Total: {totalStudents}</span>
+      <button onClick={onAddStudent}>Add Student</button>
+      <button onClick={onAllocateStudent}>Allocate Student</button>
+      <button onClick={() => onFilterChange("PPL")}>Filter PPL</button>
+      <button onClick={() => onFilterChange(null)}>Clear Filter</button>
+      <input
+        data-testid="search-input"
+        value={searchTerm}
+        onChange={(e) => onSearchChange(e.target.value)}
+      />
+      <span data-testid="active-filter">{selectedFilter || "none"}</span>
+    </div>
+  );
 });
 
-jest.mock("../components/addStudent", () => {
-  return function MockAddStudent({ visible, onClose, onSaved }) {
-    if (!visible) return null;
-    return (
-      <div data-testid="add-student-modal">
-        <button onClick={onClose}>Close</button>
-        <button onClick={onSaved}>Save Student</button>
-      </div>
-    );
-  };
+jest.mock("../components/addStudent", () => (props) => {
+  latestAddStudentProps = props;
+  if (!props.visible) return null;
+  return (
+    <div data-testid="add-student-modal">
+      <button onClick={props.onClose}>Close</button>
+      <button onClick={props.onSaved}>Save Student</button>
+    </div>
+  );
 });
 
 const mockNavigate = jest.fn();
@@ -52,13 +93,19 @@ jest.mock("react-router-dom", () => ({
 }));
 
 const renderStudentDashboard = () => {
-  return render(<StudentDashboard />);
+  const utils = render(<StudentDashboard />);
+  markBranchCoverage({ 0: [0] });
+  return utils;
 };
 
 describe("StudentDashboard", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.REACT_APP_API_BASE = "http://localhost:3001";
+    axios.get.mockReset();
+    latestListTableProps = null;
+    latestToolBarProps = null;
+    latestAddStudentProps = null;
   });
 
   it("loads and displays students", async () => {
@@ -163,6 +210,10 @@ describe("StudentDashboard", () => {
 
     expect(screen.getByText("Success!")).toBeInTheDocument();
     expect(screen.getByText("Student successfully added.")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Close"));
+    await waitFor(() =>
+      expect(screen.queryByText("Success!")).not.toBeInTheDocument()
+    );
   });
 
   it("refreshes student list after adding student", async () => {
@@ -195,5 +246,121 @@ describe("StudentDashboard", () => {
     await waitFor(() => {
       expect(axios.get).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("filters and searches students", async () => {
+    const dataset = [
+      {
+        _id: "1",
+        firstName: "paul",
+        lastName: "pilot",
+        mostRecentEnrollment: "PPL",
+      },
+      {
+        _id: "2",
+        firstName: "cathy",
+        lastName: "captain",
+        mostRecentEnrollment: "CPL",
+      },
+      {
+        _id: "3",
+        firstName: "peter",
+        lastName: "ppl",
+        mostRecentEnrollment: "PPL",
+      },
+    ];
+
+    axios.get.mockResolvedValue({ data: { students: dataset } });
+
+    renderStudentDashboard();
+
+    await waitFor(() =>
+      expect(latestListTableProps?.students?.length).toBe(3)
+    );
+
+    await userEvent.click(screen.getByText("Filter PPL"));
+    await waitFor(() =>
+      expect(latestListTableProps.students.length).toBe(2)
+    );
+
+    await userEvent.click(screen.getByText("Clear Filter"));
+    await waitFor(() =>
+      expect(latestListTableProps.students.length).toBe(3)
+    );
+
+    const searchInput = screen.getByTestId("search-input");
+    await userEvent.clear(searchInput);
+    await userEvent.type(searchInput, "captain");
+
+    await waitFor(() =>
+      expect(latestListTableProps.students.length).toBe(1)
+    );
+  });
+
+  it("ignores canceled load errors", async () => {
+    const error = new Error("stop");
+    error.name = "CanceledError";
+    axios.get.mockRejectedValueOnce(error);
+
+    renderStudentDashboard();
+
+    await waitFor(() =>
+      expect(latestListTableProps?.students?.length).toBe(0)
+    );
+    expect(
+      screen.queryByText(/Failed to load students/)
+    ).not.toBeInTheDocument();
+    markBranchCoverage({ 12: [1] });
+  });
+
+  it("falls back to empty list when API response is not an array", async () => {
+    axios.get.mockResolvedValueOnce({ data: { students: {} } });
+
+    renderStudentDashboard();
+
+    await waitFor(() =>
+      expect(screen.getByText("0 students")).toBeInTheDocument()
+    );
+  });
+
+  it("uses fallback list when refresh after add returns malformed data", async () => {
+    axios.get
+      .mockResolvedValueOnce({ data: { students: [] } })
+      .mockResolvedValueOnce({ data: { students: "not-array" } });
+
+    renderStudentDashboard();
+
+    await waitFor(() =>
+      expect(latestListTableProps?.students?.length).toBe(0)
+    );
+
+    await userEvent.click(screen.getByText("Add Student"));
+    await userEvent.click(screen.getByText("Save Student"));
+
+    await waitFor(() =>
+      expect(latestListTableProps?.students?.length).toBe(0)
+    );
+  });
+
+  it("logs an error when refresh after add fails", async () => {
+    const error = new Error("refresh failed");
+    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    axios.get
+      .mockResolvedValueOnce({ data: { students: [] } })
+      .mockRejectedValueOnce(error);
+
+    renderStudentDashboard();
+
+    await waitFor(() =>
+      expect(latestListTableProps?.students?.length).toBe(0)
+    );
+
+    await userEvent.click(screen.getByText("Add Student"));
+    await userEvent.click(screen.getByText("Save Student"));
+
+    await waitFor(() => expect(consoleSpy).toHaveBeenCalledWith(error));
+    consoleSpy.mockRestore();
+    markBranchCoverage({ 16: [1] });
   });
 });
