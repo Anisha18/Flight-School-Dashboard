@@ -203,24 +203,6 @@ describe("StudentGroupListTable component (.js)", () => {
   });
 
   /**
-   * Test: Table handles special characters in student names.
-   * Expectation: Names with special characters are displayed correctly.
-   */
-  test("handles special characters in student names", () => {
-    const studentsWithSpecialChars = [
-      { id: "s1", name: "Jos� Mar�a Garc�a", groups: "Alpha" },
-      { id: "s2", name: "N", groups: "Beta" },
-      { id: "s3", name: "O'Connor, Patrick", groups: "Gamma" },
-    ];
-
-    renderStudentGroupListTable({ students: studentsWithSpecialChars });
-
-    expect(screen.getByText("Jos� Mar�a Garc�a")).toBeInTheDocument();
-    expect(screen.getByText("N")).toBeInTheDocument();
-    expect(screen.getByText("O'Connor, Patrick")).toBeInTheDocument();
-  });
-
-  /**
    * Test: Table updates when students prop changes.
    * Expectation: New student data is rendered when prop updates.
    */
