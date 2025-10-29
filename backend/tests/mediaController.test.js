@@ -441,7 +441,21 @@ describe("uploadSlideDraft", () => {
 
     await fspLocal.unlink(tmpFile);
   });
+
+  it("should return 500 if MinIO upload fails", async () => {
+    const buf = Buffer.from([1]);
+    const req = mockReq(
+      { draftGroupId: "dg1", index: "1" },
+      { file: { data: buf, size: buf.length, mimetype: "image/png" } }
+    );
+    const res = mockRes();
+    minioClient.putObject.mockRejectedValue(new Error("upload fail"));
+    await uploadSlideDraft(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ message: "upload fail" });
+  });
 });
+
 describe("streamLessonMedia", () => {
   let req, res;
 
@@ -919,5 +933,17 @@ describe("finalizeSlides", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({ error: "DB fail" })
     );
+  });
+
+  it("should return 500 if finalize operation fails", async () => {
+    Lesson.findById.mockResolvedValue({ save: jest.fn() });
+    minioClient.copyObject.mockRejectedValue(new Error("copy fail"));
+    req = mockReq({ draftGroupId: "dg1" }, {}, { lessonId: "lesson1" });
+    await require("../controllers/mediaController").finalizeSlides(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Server error",
+      error: "copy fail",
+    });
   });
 });
