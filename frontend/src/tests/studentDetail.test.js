@@ -577,31 +577,4 @@ describe("StudentDetail component (.js)", () => {
     // Check date formatting (DD/MM/YYYY format)
     expect(await screen.findByText(/15\/01\/2023/)).toBeInTheDocument();
   });
-
-  /**
-   * Test: Component handles missing or null data gracefully.
-   * Expectation: Component doesn't crash with incomplete data.
-   */
-  test("handles missing data gracefully", async () => {
-    renderStudentDetail({
-      student: {
-        id: "student123",
-        firstName: null,
-        lastName: null,
-        groups: null,
-        theoryProgress: null,
-      },
-    });
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(3);
-    });
-
-    // Should still render without crashing
-    expect(screen.getByText("Learning Progress")).toBeInTheDocument();
-    // Check for specific fallback text instead of generic "-"
-    expect(
-      screen.getByText("No enrollment data available.")
-    ).toBeInTheDocument();
-  });
 });

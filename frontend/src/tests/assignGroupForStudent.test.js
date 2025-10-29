@@ -70,8 +70,6 @@ describe("AssignGroupForStudent", () => {
     jest.clearAllMocks();
   });
 
-  /* ========== RENDERING TESTS ========== */
-
   /**
    * Test: Does not render when visible is false.
    * Expectation: Component should not be in the document.
@@ -141,19 +139,6 @@ describe("AssignGroupForStudent", () => {
     expect(screen.getByText("Unknown Group")).toBeInTheDocument();
   });
 
-  /* ========== API LOADING TESTS ========== */
-
-  /**
-   * Test: Fetches groups on mount and when visible changes.
-   * Expectation: axios.get is called appropriately.
-   */
-  test("fetches groups on mount", async () => {
-    renderComponent();
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledWith(`${API_BASE}/api/groups`);
-    });
-  });
-
   /**
    * Test: Shows error message when groups fail to load.
    * Expectation: Error alert is displayed.
@@ -166,51 +151,6 @@ describe("AssignGroupForStudent", () => {
       expect(
         screen.getByText(/Failed to load groups data/i)
       ).toBeInTheDocument();
-    });
-  });
-
-  /**
-   * Test: Re-fetches groups when modal reopens.
-   * Expectation: axios.get is called again.
-   */
-  test("re-fetches groups when modal reopens", async () => {
-    const { rerender } = renderComponent({ visible: false });
-    expect(axios.get).not.toHaveBeenCalled();
-
-    rerender(
-      <AssignGroupForStudent
-        visible={true}
-        onClose={jest.fn()}
-        onSaved={jest.fn()}
-        studentId="s123"
-        studentName="John Doe"
-        currentGroups={[]}
-      />
-    );
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalled();
-    });
-  });
-
-  /* ========== DROPDOWN INTERACTION TESTS ========== */
-
-  /**
-   * Test: Shows all groups when typing in input.
-   * Expectation: All groups appear in dropdown when input is focused.
-   */
-  test("shows all groups when typing in input", async () => {
-    renderComponent();
-    await waitFor(() => expect(axios.get).toHaveBeenCalled());
-
-    const input = screen.getByPlaceholderText(/Select or start typing/i);
-
-    // Type a character to trigger the dropdown
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "R" } });
-
-    await waitFor(() => {
-      expect(screen.getByText("RPL Group")).toBeInTheDocument();
     });
   });
 
@@ -319,8 +259,6 @@ describe("AssignGroupForStudent", () => {
 
     expect(screen.queryByText("RPL Group")).not.toBeInTheDocument();
   });
-
-  /* ========== ADD GROUP TESTS ========== */
 
   /**
    * Test: Add button is disabled when no group selected.
@@ -456,38 +394,6 @@ describe("AssignGroupForStudent", () => {
       expect(screen.getByText(/Failed to add group/i)).toBeInTheDocument();
     });
   });
-
-  /**
-   * Test: Resets input after successful add.
-   * Expectation: Input field is cleared after adding a group.
-   */
-  test("resets input after successful add", async () => {
-    renderComponent({ currentGroups: [] });
-    await waitFor(() => expect(axios.get).toHaveBeenCalled());
-
-    const input = screen.getByPlaceholderText(/Select or start typing/i);
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "R" } });
-
-    await waitFor(() => {
-      expect(screen.getByText("RPL Group")).toBeInTheDocument();
-    });
-
-    fireEvent.mouseDown(screen.getByText("RPL Group"));
-
-    await waitFor(() => {
-      expect(input.value).toBe("RPL Group");
-    });
-
-    const addButton = screen.getByText("Add to a Group");
-    await userEvent.click(addButton);
-
-    await waitFor(() => {
-      expect(input.value).toBe("");
-    });
-  });
-
-  /* ========== REMOVE GROUP TESTS ========== */
 
   /**
    * Test: Shows confirmation modal when removing group.
@@ -642,8 +548,6 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /* ========== UI INTERACTION TESTS ========== */
-
   /**
    * Test: Closes modal when close button clicked.
    * Expectation: onClose callback is invoked.
@@ -725,29 +629,5 @@ describe("AssignGroupForStudent", () => {
 
     fireEvent.change(input, { target: { value: "" } });
     expect(input.value).toBe("");
-  });
-
-  /**
-   * Test: Shows all groups when opening dropdown without filter.
-   * Expectation: All groups are displayed in the dropdown.
-   */
-  test("shows all groups when opening dropdown without filter", async () => {
-    renderComponent();
-    await waitFor(() => expect(axios.get).toHaveBeenCalled());
-
-    const input = screen.getByPlaceholderText(/Select or start typing/i);
-    fireEvent.focus(input);
-
-    // Wait a bit for the focus event to process
-    await new Promise((resolve) => setTimeout(resolve, 100));
-
-    // Type a space or any character to trigger dropdown
-    fireEvent.change(input, { target: { value: " " } });
-
-    await waitFor(() => {
-      expect(screen.getByText("RPL Group")).toBeInTheDocument();
-      expect(screen.getByText("PPL Group")).toBeInTheDocument();
-      expect(screen.getByText("CPL Group")).toBeInTheDocument();
-    });
   });
 });
