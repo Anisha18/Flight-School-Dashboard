@@ -619,38 +619,6 @@ test("groups fetch error: UI renders, groups empty, Save disabled", async () => 
   expect(screen.getByText("Save Course")).toBeDisabled();
 });
 
-test("groups fetch error: UI renders, groups empty, Save disabled", async () => {
-  process.env.REACT_APP_API_BASE = API_BASE;
-
-  const err = new Error("groups fail");
-  err.response = { status: 500, data: { message: "boom" } };
-
-  axios.get.mockImplementation((url) => {
-    if (url.includes("/api/course/")) {
-      return Promise.resolve({
-        data: {
-          _id: "course123",
-          title: "Test Course",
-          accessGroups: [{ _id: "g1", name: "Alpha Group" }],
-          modules: [
-            {
-              _id: "m1",
-              title: "Test Module",
-              lessons: [{ _id: PERSIST_LESSON_ID, title: "First Lesson" }],
-            },
-          ],
-        },
-      });
-    }
-    if (url.endsWith("/api/groups")) return Promise.reject(err);
-    return Promise.resolve({ data: {} });
-  });
-
-  render(<CourseInfoEdit />);
-  await screen.findByText("Student Access Groups"); // page didn't crash
-  expect(screen.getByText("Save Course")).toBeDisabled();
-});
-
 test("beforeunload on pristine page does not prevent unload", async () => {
   renderCourse(); // default render is pristine
   await screen.findByText("Modules");
