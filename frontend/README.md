@@ -1,70 +1,246 @@
-# Getting Started with Create React App
+# 🛫 Aviation Academy Project
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A full-stack platform for course and student management built with **React** (frontend) and **Node.js + MongoDB** (backend).
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+##  1. Repository Setup
 
-### `npm start`
+You only need to **clone the repository once** — not separately for frontend and backend.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+### Clone via SSH (recommended)
+```bash
+git clone git@github.com:rmit-computing-technologies/P000350SE-AviationAcademyProject.git
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+### Or clone via HTTPS
+```bash
+git clone https://github.com/rmit-computing-technologies/P000350SE-AviationAcademyProject.git
+```
 
-### `npm test`
+Then:
+```bash
+cd P000350SE-AviationAcademyProject
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Project structure:
+```
+P000350SE-AviationAcademyProject/
+ ├── backend/
+ └── frontend/
+```
 
-### `npm run build`
+---
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+##  2. Download and Install External Tools (Before Dependencies)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Before installing project dependencies, download and set up **LibreOffice** and **Poppler**.  
+These tools are required for document conversions and PDF processing.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+---
 
-### `npm run eject`
+###  LibreOffice
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+**Purpose:** Used to handle and convert `.docx`, `.pptx`, and `.pdf` files.  
+**Download:** [https://www.libreoffice.org/download/download/](https://www.libreoffice.org/download/download/)
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+#### Installation
+Install normally using the installer for your OS.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+#### Example path
+```
+C:\Program Files\LibreOffice\program\soffice.exe
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+#### Environment variable
+```bash
+LIBREOFFICE_PATH="C:\Program Files\LibreOffice\program\soffice.exe"
+```
 
-## Learn More
+---
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+###  Poppler
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+**Purpose:** Used for reading and rendering PDF files.
 
-### Code Splitting
+**Download:**  
+[https://github.com/oschwartz10612/poppler-windows/releases](https://github.com/oschwartz10612/poppler-windows/releases)
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+#### Installation Steps
+1. Download the ZIP archive from the above link.  
+2. Extract it to a permanent directory (for example `C:\poppler`).
+3. Add the following folder to your **system PATH**:
+   ```
+   C:\poppler\Library\bin
+   ```
+4. Test in terminal:
+   ```bash
+   pdfinfo -v
+   ```
+   If Poppler is installed correctly, it will show version info.
 
-### Analyzing the Bundle Size
+#### Example environment variable
+```bash
+POPPLER_PATH="C:\poppler\Library\bin"
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+---
 
-### Making a Progressive Web App
+##  3. Backend Setup
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+```bash
+cd backend
+npm install
+```
 
-### Advanced Configuration
+Create a `.env` file inside `/backend`:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+```env
+# ===========================
+# MongoDB Configuration
+# ===========================
+MONGO_URI="mongodb+srv://<username>:<password>@aviationacademyclusture.b0orsx2.mongodb.net/AviationAcademyAppDb?retryWrites=true&w=majority"
+MONGO_DB_NAME="AviationAcademyAppDb"
 
-### Deployment
+# Example (from Data.txt)
+# MONGO_URI="mongodb+srv://dbadmin:dbadmin123@aviationacademyclusture.b0orsx2.mongodb.net/AviationAcademyAppDb?retryWrites=true&w=majority"
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+# ===========================
+# MinIO Configuration
+# ===========================
+MINIO_ENDPOINT="161.33.69.57"
+MINIO_PORT="9000"
+MINIO_BUCKET="aviationacademy"
+MINIO_ACCESS_KEY="<your-minio-access-key>"
+MINIO_SECRET_KEY="<your-minio-secret-key>"
 
-### `npm run build` fails to minify
+# Example (from Data.txt)
+# MINIO_ACCESS_KEY="admin"
+# MINIO_SECRET_KEY="Admin123"
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+# ===========================
+# External Tools
+# ===========================
+LIBREOFFICE_PATH="C:\Program Files\LibreOffice\program\soffice.exe"
+POPPLER_PATH="C:\poppler\Library\bin"
+```
+
+Start the backend server:
+```bash
+npm run dev
+```
+
+It usually runs on [http://localhost:5000](http://localhost:5000).
+
+---
+
+##  4. Frontend Setup
+
+```bash
+cd ../frontend
+npm install
+```
+
+Run the React app:
+```bash
+npm start
+```
+
+Access the app on [http://localhost:3000](http://localhost:3000).
+
+---
+
+##  5. Unit Testing (Jest)
+
+We use **Jest** for unit testing in both the frontend and backend.
+
+---
+
+###  Frontend Tests
+
+Run tests:
+```bash
+npm test
+```
+
+Generate a coverage report:
+```bash
+npm run test -- --coverage
+```
+
+
+
+---
+
+###  Backend Tests
+
+Run tests:
+```bash
+npm test
+```
+
+Generate a coverage report:
+```bash
+npm run test -- --coverage
+```
+
+
+
+---
+
+##  6. Example Combined `.env` File
+
+```env
+# MongoDB
+MONGO_URI=mongodb+srv://dbadmin:dbadmin123@aviationacademyclusture.b0orsx2.mongodb.net/AviationAcademyAppDb?retryWrites=true&w=majority
+MONGO_DB_NAME=AviationAcademyAppDb
+
+# MinIO
+MINIO_ENDPOINT=161.33.69.57
+MINIO_PORT=9000
+MINIO_BUCKET=aviationacademy
+MINIO_ACCESS_KEY=admin
+MINIO_SECRET_KEY=Admin123
+
+# External Tools
+LIBREOFFICE_PATH="C:\Program Files\LibreOffice\program\soffice.exe"
+POPPLER_PATH="C:\poppler\Library\bin"
+```
+
+---
+
+## 7. Developer Notes
+
+- Ensure **MinIO** is running before performing file uploads.  
+  Dashboard URL: `http://161.33.69.57:9000`
+  - Example credentials: `admin / Admin123`
+
+- **LibreOffice** and **Poppler** must be installed and accessible via system PATH.
+- For any document or media feature testing, files are stored in MinIO bucket: `aviationacademy`.
+
+---
+
+##  8. Setup Flow Summary
+
+1. **Download & install** LibreOffice and Poppler  
+2. **Clone** the repository (once)  
+3. **Setup backend**: create `.env`, install dependencies, run  
+4. **Setup frontend**: install dependencies, run  
+5. **Run unit tests** and verify coverage for both parts  
+
+---
+
+##  9. Technology Stack
+
+| Component | Technology |
+|------------|-------------|
+| Frontend | React 19, TypeScript, Tailwind CSS |
+| Backend | Node.js, Express.js, Mongoose |
+| Database | MongoDB (Atlas Replica Set) |
+| Storage | MinIO Object Storage |
+| Testing | Jest |
+| External Tools | LibreOffice, Poppler |
+
+---
+
+© 2025 RMIT Computing Technologies — Aviation Academy Project
