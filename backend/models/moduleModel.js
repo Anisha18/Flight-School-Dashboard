@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
-
+// Module schema definition
+// Represents a module within a course, containing lessons
 const moduleSchema = new Schema(
   {
     title: { type: String, required: true },
@@ -15,10 +16,7 @@ const moduleSchema = new Schema(
   }
 );
 
-/**
- * Enforce: title is unique WITHIN a course.
- * Case-insensitive uniqueness via collation.
- */
+
 moduleSchema.index(
   { courseId: 1, title: 1 },
   { unique: true, collation: { locale: "en", strength: 2 } }

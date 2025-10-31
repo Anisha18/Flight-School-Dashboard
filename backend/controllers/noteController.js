@@ -1,13 +1,13 @@
 const StudentNote = require("../models/StudentNote");
-
+// Get note for a specific user
 exports.getNote = async (req, res) => {
   try {
     const { userId } = req.params;
     const note = await StudentNote.findOne({ user: userId })
-      .sort({ updatedAt: -1 }) // get the latest if somehow multiple exist
+      .sort({ updatedAt: -1 }) 
       .lean();
 
-    if (!note) return res.json(null); // no note yet
+    if (!note) return res.json(null); 
     res.json(note);
   } catch (err) {
     console.error("Error fetching note:", err);
@@ -15,7 +15,7 @@ exports.getNote = async (req, res) => {
   }
 };
 
-// Create or update the single note for a student
+// Add or update note for a specific user
 exports.addOrUpdateNote = async (req, res) => {
   try {
     const { userId } = req.params;

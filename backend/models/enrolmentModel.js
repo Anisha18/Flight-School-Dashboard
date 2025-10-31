@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
-
+// Enrolment schema definition
+// Represents a user's enrolment in a course
 const enrolmentSchema = new Schema(
   {
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -9,7 +10,7 @@ const enrolmentSchema = new Schema(
     expiryDate: { type: Date },
     completedLessons: [{ type: Schema.Types.ObjectId, ref: "Lesson" }],
 
-    // revisionQuestion holds lessonId and answers
+    
     revisionQuestion: {
       type: Map,
       of: new Schema(
@@ -24,7 +25,7 @@ const enrolmentSchema = new Schema(
   },
   {
     collection: "enrollment",
-    timestamps: true, // optional: adds createdAt & updatedAt automatically
+    timestamps: true, 
   }
 );
 

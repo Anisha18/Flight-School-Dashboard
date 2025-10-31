@@ -1,3 +1,6 @@
+// backend/middlewares/errorHandler.js
+// Centralized error handling middleware
+// to be used in Express app
 function errorHandler(err, req, res, next) {
   console.error(err);
   res

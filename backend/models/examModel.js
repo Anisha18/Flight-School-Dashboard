@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
-
+// Exam schema definition
+// Represents an exam with its details and associated questions
 const examSchema = new Schema(
   {
     examName: { type: String, required: true },

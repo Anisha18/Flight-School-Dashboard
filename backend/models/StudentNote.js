@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
-
+// StudentNote schema definition
+// Represents a note made by a student, optionally authored by an instructor
 const StudentNoteSchema = new Schema(
   {
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },

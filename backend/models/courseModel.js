@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
-
+// Course schema definition
+// Represents a course with its details and associated modules
 const courseSchema = new Schema(
   {
     title: { type: String, required: true },

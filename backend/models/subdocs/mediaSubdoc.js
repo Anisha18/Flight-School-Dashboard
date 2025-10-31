@@ -1,27 +1,28 @@
 const { Schema } = require("mongoose");
-
+// Subdocument schema for media files associated with course modules
 const pageSchema = new Schema(
   {
-    index: { type: Number, required: true }, // 0..N-1
-    title: { type: String, default: "" }, // admin-editable
-    visible: { type: Boolean, default: true }, // hide/unhide per page
-    objectKey: { type: String, required: true }, // MinIO key for the slide PNG
+    index: { type: Number, required: true }, 
+    title: { type: String, default: "" }, 
+    visible: { type: Boolean, default: true }, 
+    objectKey: { type: String, required: true }, 
   },
   { _id: false }
 );
-
+// Main media subdocument schema
+// Represents media files like videos, PDFs, presentations, etc.
 const mediaSchema = new Schema(
   {
-    // what kind of binary
+   
     kind: { type: String, enum: ["mp4", "pdf", "ppt", "pptx"], required: true },
     mime: { type: String, required: true },
     size: { type: Number, default: 0 },
 
-    // where it is in MinIO
-    objectKey: { type: String, required: true }, // original file key
-    fileUrl: { type: String, default: "" }, // optional (public bucket convenience)
+   
+    objectKey: { type: String, required: true },
+    fileUrl: { type: String, default: "" },
 
-    // page controls (for ppt/pptx only; empty for pdf/mp4)
+   
     pages: { type: [pageSchema], default: [] },
   },
   { _id: false }

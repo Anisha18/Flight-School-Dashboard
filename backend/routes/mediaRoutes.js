@@ -30,19 +30,19 @@ router.get(
   mediaController.streamLessonSlide
 );
 
-// Stream by exact MinIO objectKey (works even if the slide is hidden)
+
 router.get("/media/object/:key/stream", mediaController.streamByObjectKey);
 
 router.get(/^\/media\/stream\/(.+)$/, async (req, res) => {
   try {
     const { minioClient, bucketName } = require("../utils/minioUpload");
-    // The (.+) capture gives us req.params[0]
+    
     const objectKey = decodeURIComponent(req.params[0]);
     console.log(`[stream-any] Fetching from MinIO: ${objectKey}`);
 
     const stream = await minioClient.getObject(bucketName, objectKey);
 
-    // Detect content type
+
     if (objectKey.endsWith(".png")) res.type("image/png");
     else if (objectKey.endsWith(".jpg") || objectKey.endsWith(".jpeg"))
       res.type("image/jpeg");

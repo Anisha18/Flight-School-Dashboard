@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
-
+// Instructor schema definition
+// Represents an instructor with personal details
 const InstructorSchema = new Schema({
   firstName: { type: String, required: true, trim: true },
   lastName: { type: String, trim: true },

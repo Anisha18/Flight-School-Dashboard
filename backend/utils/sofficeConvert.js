@@ -5,7 +5,7 @@ const path = require("path");
 const os = require("os");
 const crypto = require("crypto");
 
-/** Safe runner with logging; rejects on non-zero exit code */
+// Run a command with args, capturing stdout/stderr
 function run(cmd, args, { cwd, timeoutMs } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { cwd, shell: false });
@@ -47,14 +47,14 @@ function run(cmd, args, { cwd, timeoutMs } = {}) {
   });
 }
 
-/** Ensure tmp dir with a predictable prefix */
+// Create a unique temporary directory
 async function ensureTmpDir(prefix = "pptconv-") {
   const base = path.join(os.tmpdir(), prefix + crypto.randomUUID());
   await fsp.mkdir(base, { recursive: true });
   return base;
 }
 
-/** Cross-platform rimraf */
+// Recursively delete a directory
 async function rimraf(target) {
   try {
     await fsp.rm(target, { recursive: true, force: true });
@@ -77,11 +77,11 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
 
   await fsp.mkdir(outDir, { recursive: true });
 
-  // 1) LibreOffice -> PDF (all slides)
+ 
   const pdfName = path.basename(srcPath, path.extname(srcPath)) + ".pdf";
   const pdfPath = path.join(outDir, pdfName);
 
-  // LibreOffice writes output into --outdir; it preserves base name.
+ 
   await run(
     SOFFICE,
     [
@@ -100,12 +100,12 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
     { timeoutMs }
   );
 
-  // sanity check
+ 
   let pdfStat;
   try {
     pdfStat = await fsp.stat(pdfPath);
   } catch {
-    // sometimes LO writes lowercase/uppercase weirdness; find the single PDF that appeared
+  
     const files = await fsp.readdir(outDir);
     const fallback = files.find((f) => f.toLowerCase().endsWith(".pdf"));
     if (fallback) {
@@ -123,14 +123,12 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
     throw new Error("LibreOffice produced an empty PDF");
   }
 
-  // 2) Poppler pdftoppm -> slide-000.png, slide-001.png, ...
-  // pdftoppm out pattern: <prefix>-1.png, <prefix>-2.png, ...
   const prefix = path.join(outDir, "slide");
   await run(PDFTOPPM, ["-png", "-r", String(dpi), pdfPath, prefix], {
     timeoutMs,
   });
 
-  // collect and normalize (zero-pad to 3 digits)
+
   const files = await fsp.readdir(outDir);
   const pngs = files
     .filter((f) => /^slide-\d+\.png$/i.test(f))
@@ -140,7 +138,7 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
       return na - nb;
     });
 
-  // rename to slide-000.png style for consistency
+
   const renamed = [];
   for (let i = 0; i < pngs.length; i++) {
     const from = path.join(outDir, pngs[i]);
@@ -150,7 +148,7 @@ async function sofficeConvertToPngs(srcPath, outDir, opts = {}) {
   }
   return renamed;
 }
-
+//-- Exported functions --//
 module.exports = {
   ensureTmpDir,
   rimraf,

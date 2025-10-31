@@ -9,7 +9,7 @@ const mongoose = require("mongoose");
 const Module = require("../models/moduleModel");
 const Group = require("../models/groupModel"); // Assuming you have a Group model
 
-// ---- Create User ----
+//create a new user
 exports.createUser = async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty())
@@ -35,9 +35,9 @@ exports.createUser = async (req, res) => {
 
     const saved = await user.save();
 
-    // Populate groups to return names
+    
     const savedUser = await User.findById(saved._id)
-      .populate("groups", "name") // only populate 'name' field of groups
+      .populate("groups", "name") 
       .lean();
 
     res.status(201).json({
@@ -46,7 +46,7 @@ exports.createUser = async (req, res) => {
       lastName: savedUser.lastName,
       email: savedUser.email,
       dob: savedUser.dob,
-      groups: savedUser.groups.map((g) => g.name), // array of group names
+      groups: savedUser.groups.map((g) => g.name), 
       instructor: savedUser.instructor,
     });
   } catch (err) {
@@ -55,7 +55,7 @@ exports.createUser = async (req, res) => {
   }
 };
 
-// ---- Helper: Get Weakest Area ----
+//get weakest area for a user
 async function getWeakestArea(userId) {
   try {
     const results = await ExamRecord.aggregate([
@@ -124,12 +124,10 @@ async function getWeakestArea(userId) {
   }
 }
 
-// ---- List Students ----
+// list students with overall progress
 exports.listStudents = async (req, res, next) => {
   try {
-    // ----------------------------
-    // 1. Overall Theory Pipeline
-    // ----------------------------
+    
     const overallTheory = await User.aggregate([
       { $match: { enabled: true } },
       {
@@ -184,10 +182,10 @@ exports.listStudents = async (req, res, next) => {
           firstName: { $first: "$firstName" },
           lastName: { $first: "$lastName" },
           email: { $first: "$email" },
-          // ---- groups: { $first: "$groups" }, // <-- keep array of group ObjectIds
+          
           totalLessons: { $sum: "$totalLessons" },
           completedLessonsCount: { $sum: "$completedLessonsCount" },
-          allGroups: { $first: "$groups" }, // keep full array for lookup
+          allGroups: { $first: "$groups" }, 
         },
       },
       {
@@ -223,7 +221,7 @@ exports.listStudents = async (req, res, next) => {
           },
         },
       },
-      // ---- Fetch all groups as array ----
+      
       {
         $lookup: {
           from: "groups",
@@ -268,11 +266,9 @@ exports.listStudents = async (req, res, next) => {
       },
     ]);
 
-    // ----------------------------
-    // 2. Exam Records Pipeline (unchanged)
-    // ----------------------------
+   
     const examResults = await User.aggregate([
-      { $match: { enabled: true } }, // <-- Added at the top
+      { $match: { enabled: true } }, 
       {
         $lookup: {
           from: "examRecord",
@@ -395,11 +391,9 @@ exports.listStudents = async (req, res, next) => {
       },
     ]);
 
-    // ----------------------------
-    // 3. Most Recent Enrollment Pipeline (unchanged)
-    // ----------------------------
+
     const recentEnrollment = await User.aggregate([
-      { $match: { enabled: true } }, // <-- Added at the top
+      { $match: { enabled: true } },
       {
         $lookup: {
           from: "enrollment",
@@ -453,9 +447,7 @@ exports.listStudents = async (req, res, next) => {
       },
     ]);
 
-    // ----------------------------
-    // 4. Merge results (add Weakest Area + Enrollment)
-    // ----------------------------
+ 
     const examMap = new Map(examResults.map((e) => [e.userId.toString(), e]));
     const enrollMap = new Map(
       recentEnrollment.map((e) => [e.userId.toString(), e])
@@ -483,13 +475,13 @@ exports.listStudents = async (req, res, next) => {
   }
 };
 
-// ---- Get Student by ID ----
+// get student by ID with detailed progress
 exports.getStudentById = async (req, res, next) => {
   try {
     const { id } = req.params;
     const objectId = new mongoose.Types.ObjectId(id);
 
-    // --- Basic info with groups ---
+
     const user = await User.aggregate([
       { $match: { _id: objectId, enabled: true } },
       {
@@ -533,7 +525,7 @@ exports.getStudentById = async (req, res, next) => {
     const student = user[0];
     if (!student) return res.status(404).json({ message: "Student not found" });
 
-    // --- Subject mapping ---
+  
     const subject_mapping = {
       Aerodynamics: "AERO",
       "Duc's Version of Aerodynamics": "AERO",
@@ -549,7 +541,7 @@ exports.getStudentById = async (req, res, next) => {
       "Flight Planning": "FPL",
     };
 
-    // --- Enrollments ---
+  
     const enrollments = await Enrollment.aggregate([
       { $match: { "user.$id": objectId } },
       {
@@ -591,7 +583,7 @@ exports.getStudentById = async (req, res, next) => {
       },
     ]);
 
-    // --- Exams with course linkage ---
+   
     const exams = await ExamRecord.aggregate([
       { $match: { "user.$id": objectId } },
       {
@@ -629,7 +621,7 @@ exports.getStudentById = async (req, res, next) => {
       },
     ]);
 
-    // --- Build response ---
+   
     const theoryProgress = [];
     const subjectBreakdowns = [];
     const allSubjectsInvolvedSet = new Set();
@@ -789,7 +781,7 @@ exports.getStudentById = async (req, res, next) => {
     });
   }
 };
-
+//update student status (active/inactive)
 exports.updateStudentStatus = async (req, res) => {
   try {
     const { id } = req.params;
@@ -814,7 +806,7 @@ exports.updateStudentStatus = async (req, res) => {
         id: updated._id,
         firstName: updated.firstName,
         lastName: updated.lastName,
-        enabled: updated.enabled, // Send the boolean to the frontend
+        enabled: updated.enabled, 
       },
     });
   } catch (err) {

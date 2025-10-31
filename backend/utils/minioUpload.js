@@ -1,7 +1,7 @@
 // utils/minioUpload.js
 require("dotenv").config();
 const Minio = require("minio");
-
+// MinIO client setup
 const minioClient = new Minio.Client({
   endPoint: process.env.MINIO_ENDPOINT,
   port: Number(process.env.MINIO_PORT || 9000),
@@ -11,7 +11,7 @@ const minioClient = new Minio.Client({
 });
 
 const bucketName = process.env.MINIO_BUCKET || "aviationacademy";
-
+// Allowed MIME types for upload
 const allowedFileTypes = new Set([
   "application/pdf",
   "video/mp4",
@@ -23,10 +23,10 @@ const allowedFileTypes = new Set([
   "image/webp",
   "image/jpg",
 ]);
-
+// Max upload size in bytes
 const MAX_UPLOAD_BYTES = Number(
   process.env.MAX_UPLOAD_BYTES || 1024 * 1024 * 1024
-); // default 1GB
+); 
 
 async function ensureBucket() {
   const exists = await minioClient.bucketExists(bucketName).catch(() => false);
@@ -38,17 +38,17 @@ async function ensureBucket() {
   }
 }
 
-// Build public HTTP URL (works only if bucket is public)
+// Build file URL for accessing the object
 function buildFileUrl(objectKey) {
   const proto = String(process.env.MINIO_USE_SSL) === "true" ? "https" : "http";
   const port = Number(process.env.MINIO_PORT || 9000);
   const host = process.env.MINIO_ENDPOINT;
 
-  // Omit default ports to avoid CORS mismatches and cleaner URLs
+
   const omitPort =
     (proto === "http" && port === 80) || (proto === "https" && port === 443);
 
-  // Encode path segments, not slashes
+
   const safeKey = String(objectKey)
     .split("/")
     .map((seg) => encodeURIComponent(seg))
@@ -57,15 +57,15 @@ function buildFileUrl(objectKey) {
   const base = omitPort ? `${proto}://${host}` : `${proto}://${host}:${port}`;
   return `${base}/${bucketName}/${safeKey}`;
 }
-
+// Sanitize file name to avoid problematic characters
 function sanitize(name) {
   return String(name).replace(/[^a-zA-Z0-9.\-_]/g, "_");
 }
-
+// Upload file to MinIO
 async function uploadFileToMinio(file) {
   if (!file) throw new Error("No file provided.");
 
-  // normalize mimetype to lowercase for comparison
+
   const mimetype = String(file.mimetype || "").toLowerCase();
 
   if (!allowedFileTypes.has(mimetype)) {
@@ -77,12 +77,12 @@ async function uploadFileToMinio(file) {
     throw new Error(`File exceeds server limit of ${MAX_UPLOAD_BYTES} bytes`);
   }
 
-  // make sure bucket exists (noop if already present)
+  
   await ensureBucket();
 
   const objectKey = `${Date.now()}-${sanitize(file.name)}`;
 
-  // Prefer fPutObject when express-fileupload uses temp files
+  
   if (file.tempFilePath) {
     await new Promise((resolve, reject) => {
       minioClient.fPutObject(
@@ -99,7 +99,7 @@ async function uploadFileToMinio(file) {
 
     return {
       fileName: objectKey,
-      fileUrl: buildFileUrl(objectKey), // will 403 on private buckets, which is fine
+      fileUrl: buildFileUrl(objectKey), 
       mime: mimetype,
       size: file.size,
       title: file.name,
@@ -107,8 +107,8 @@ async function uploadFileToMinio(file) {
     };
   }
 
-  // Fallback: putObject from memory buffer (if express-fileupload not using temp files)
-  const data = file.data; // Buffer
+ 
+  const data = file.data;
   if (!Buffer.isBuffer(data)) {
     throw new Error("No temp file path or buffer found for upload.");
   }
@@ -136,7 +136,7 @@ async function uploadFileToMinio(file) {
     uploadedAt: new Date(),
   };
 }
-
+// Delete file from MinIO
 function deleteFileFromMinio(objectKey) {
   return new Promise((resolve, reject) => {
     if (!objectKey) return resolve();
@@ -149,7 +149,7 @@ function deleteFileFromMinio(objectKey) {
   });
 }
 
-// Small safe wrappers (optional but handy in controllers)
+// Safe stat: returns null if object doesn't exist
 async function statSafe(objectKey) {
   try {
     return await minioClient.statObject(bucketName, objectKey);
@@ -171,7 +171,7 @@ async function copySafe(destKey, srcKey) {
   }
 }
 
-// Optional: quick presign for private-bucket testing (not used by your app flow)
+
 async function presignGet(objectKey, expirySeconds = 3600) {
   return minioClient.presignedGetObject(bucketName, objectKey, expirySeconds);
 }
@@ -185,5 +185,5 @@ module.exports = {
   statSafe,
   copySafe,
   bucketName,
-  // presignGet, // uncomment
+
 };

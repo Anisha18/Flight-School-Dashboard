@@ -1,5 +1,5 @@
 const Instructor = require("../models/instructorModel");
-
+// Create a new instructor
 exports.createInstructor = async (req, res) => {
   try {
     const instructor = new Instructor({
@@ -13,7 +13,7 @@ exports.createInstructor = async (req, res) => {
     res.status(500).json({ message: "Failed to create instructor" });
   }
 };
-
+// Get all instructors
 exports.getInstructors = async (req, res) => {
   try {
     const instructors = await Instructor.find()

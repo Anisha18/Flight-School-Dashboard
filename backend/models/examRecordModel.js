@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
-
+// ExamRecord schema definition
+// Represents a record of a user's attempt at an exam
 const examRecordSchema = new Schema(
   {
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },

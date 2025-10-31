@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 
-// Combined User schema
+// User schema definition
+// Represents a user with personal details and associations to groups and an instructor
 const UserSchema = new Schema(
   {
     email: {

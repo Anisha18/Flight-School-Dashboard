@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
 const Media = require("./subdocs/mediaSubdoc");
+// Lesson schema definition 
+// Represents a lesson with its content and metadata
 const lessonSchema = new Schema(
   {
     title: { type: String, required: true },

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
-
+// QuestionRecord schema definition
+// Represents a record of a user's answer to a question in an exam attempt
 const questionRecordSchema = new Schema(
   {
     examRecord: {
