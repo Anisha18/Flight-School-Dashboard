@@ -1,7 +1,7 @@
 //import { useRef, useEffect, useState } from "react";
 import React from "react";
 import "../css/studentToolBar.css";
-
+// StudentToolBar component for the student dashboard
 export default function StudentToolBar({
   searchTerm,
   onSearchChange,
@@ -11,6 +11,7 @@ export default function StudentToolBar({
   onAddStudent,
   onAllocateStudent,
 }) {
+  // Handle tag click for filtering
   const handleTagClick = (tag) => {
     if (selectedFilter === tag) {
       onFilterChange(null);

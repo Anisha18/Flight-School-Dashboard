@@ -10,7 +10,7 @@ const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
 );
 
-// Allowed types match backend (ppt + pptx)
+// Allowed file types and size limit
 const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
 const ALLOWED_MIME = new Set([
   "video/mp4",
@@ -19,13 +19,13 @@ const ALLOWED_MIME = new Set([
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 const MAX_BYTES = 1024 * 1024 * 1024; // 1GB
-
+// Custom Select component to only show placeholder
 const NoSingleValue = (props) => (
   <components.Placeholder {...props}>
     {props.selectProps.placeholder}
   </components.Placeholder>
 );
-
+// NewCourseCreate component for creating a new course
 export default function NewCourseCreate() {
   const API_BASE = process.env.REACT_APP_API_BASE;
 
@@ -33,7 +33,7 @@ export default function NewCourseCreate() {
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
   const [file, setFile] = useState(null);
-
+// Component state
   const [groups, setGroups] = useState([]);
   const [selectedGroups, setSelectedGroups] = useState([]);
 
@@ -81,7 +81,7 @@ export default function NewCourseCreate() {
 
   const handleBackClick = () => navigate("/media");
 
-  // --- File validation helpers ---
+  // Validate selected file
   const validateFile = (f) => {
     if (!f) return { ok: true };
     if (typeof f.size === "number" && f.size > MAX_BYTES) {
@@ -99,7 +99,7 @@ export default function NewCourseCreate() {
     }
     return { ok: true };
   };
-
+// Handle file drop event
   const onDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -121,7 +121,7 @@ export default function NewCourseCreate() {
       setFile(f);
     }
   };
-
+// Handle file selection via input
   const onPick = (e) => {
     if (busy) return;
     const f = e.target.files?.[0];
@@ -136,11 +136,11 @@ export default function NewCourseCreate() {
     }
   };
 
-  // --- Upload then create course ---
+  // Upload file to server and get metadata
   async function uploadToServer(localFile) {
     if (!localFile) return null;
     const fd = new FormData();
-    fd.append("file", localFile); // must be named "file" for the backend
+    fd.append("file", localFile); 
 
     const resp = await fetch(`${API_BASE}/api/media/upload`, {
       method: "POST",
@@ -153,7 +153,7 @@ export default function NewCourseCreate() {
     }
 
     const json = await resp.json().catch(() => null);
-    // expect json.file or json with keys used elsewhere
+    
     const meta =
       json?.file ??
       (json?.fileName
@@ -170,7 +170,7 @@ export default function NewCourseCreate() {
     }
     return meta;
   }
-
+// Handle create course action
   const handleCreateCourse = async () => {
     if (!courseTitle.trim()) {
       setErrorMsg({ show: true, text: "Course title is required" });
@@ -183,38 +183,38 @@ export default function NewCourseCreate() {
         return;
       }
     }
-
+      // proceed to create
     setBusy(true);
     setErrorMsg({ show: false, text: "" });
     setSuccessMsg({ show: false, text: "" });
 
     try {
-      // 1) upload (optional)
+      
       let fileMeta = null;
       if (file) {
         fileMeta = await uploadToServer(file);
       }
 
-      // 2) create course (+ optional module & lesson & media)
+      
       await axios.post(`${API_BASE}/api/course`, {
         title: courseTitle.trim(),
         moduleTitle: moduleTitle.trim() || undefined,
         lessonTitle: lessonTitle.trim() || undefined,
         accessGroups: selectedGroups,
-        file: fileMeta || undefined, // backend createCourse supports this
+        file: fileMeta || undefined,
       });
 
       setSuccessMsg({ show: true, text: "Course created successfully!" });
-      // reset fields
+      
       setCourseTitle("");
       setModuleTitle("");
       setLessonTitle("");
-      setFile(null); // Reset file
+      setFile(null); 
       setSelectedGroups([]);
       setFile(null);
       setFileError("");
 
-      // bounce back to library
+     
       setTimeout(() => navigate("/media"), 1200);
     } catch (error) {
       console.error("Error creating course:", error);
@@ -227,12 +227,12 @@ export default function NewCourseCreate() {
       setBusy(false);
     }
   };
-
+// Memoized file size hint
   const fileHint = useMemo(
     () => (file ? `${(file.size / 1_048_576).toFixed(1)} MB` : ""),
     [file]
   );
-
+    // Determine if upload is allowed
   const canUpload = lessonTitle.trim().length > 0 && !busy;
 
   return (

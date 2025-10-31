@@ -17,12 +17,13 @@ import {
 import SuccessMessage from "../components/successMessage";
 import NotesEditor from "../components/notesEditor";
 import AssignGroupForStudent from "../components/assignGroupForStudent";
-
+// Icon component for back button
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
 );
 
 export default function StudentDetail() {
+// Get student ID from URL parameters
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -36,9 +37,9 @@ export default function StudentDetail() {
   const [showAssignGroupModal, setShowAssignGroupModal] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [allGroups, setAllGroups] = useState([]);
-
+// Handle back button click
   const handleBackClick = () => navigate("/students");
-
+// Fetch student data from API
   const fetchStudentData = async () => {
     try {
       setLoading(true);
@@ -46,12 +47,12 @@ export default function StudentDetail() {
         `${process.env.REACT_APP_API_BASE}/api/students/${id}`
       );
       setStudent(res.data);
-
+// Fetch student notes
       const noteRes = await axios.get(
         `${process.env.REACT_APP_API_BASE}/api/notes/${id}`
       );
       setNote(noteRes.data?.content || "");
-
+// Fetch all groups for assignment
       const groupsRes = await axios.get(
         `${process.env.REACT_APP_API_BASE}/api/groups`
       );
@@ -67,7 +68,7 @@ export default function StudentDetail() {
       setLoading(false);
     }
   };
-
+// Initial data fetch on component mount or ID change
   useEffect(() => {
     fetchStudentData();
   }, [id]);
@@ -78,29 +79,29 @@ export default function StudentDetail() {
     return <div className="student-detail-container text-red-500">{error}</div>;
   if (!student)
     return <div className="student-detail-container">No student found.</div>;
-
+// Extract current course and exam data
   const currentCourse =
     student.theoryProgress?.find((c) => c.course === activeCourse) || null;
-
+// Prepare exam trend and breakdown data
   const examDataForCourse = student.courseExamResults?.[activeCourse] || {
     examHistoryTrend: [],
     mostRecentExamResult: null,
   };
-
+// Format data for charts
   const examTrendData = examDataForCourse.examHistoryTrend.map((p, i) => ({
     attempt: i + 1,
     score: p,
   }));
   const chartData = [{ attempt: 0, score: 0 }, ...examTrendData];
-
+// Prepare subject breakdown data
   const breakdownData =
     student.subjectBreakdowns?.find((b) => b.course === activeCourse)
       ?.breakdown || [];
-
+// Identify suggested study areas
   const suggestedStudyAreas = breakdownData
     .filter((s) => s.percentage < 70)
     .map((s) => s.subject);
-
+// Handle student removal
   const handleRemoveStudent = async () => {
     try {
       await axios.patch(
@@ -117,10 +118,10 @@ export default function StudentDetail() {
       setShowRemoveConfirm(false);
     }
   };
-
+// Handle closing success messages
   const handleCloseRemoveSuccess = () => setShowRemoveSuccess(false);
   const handleCloseNotesSuccess = () => setShowNotesSuccess(false);
-
+// Handle saving notes
   const handleSaveNote = async (content) => {
     try {
       const res = await axios.post(
@@ -134,7 +135,7 @@ export default function StudentDetail() {
       setError("Failed to save note.");
     }
   };
-
+// Handle editing access groups
   const handleEditAccessGroups = () => {
     setShowAssignGroupModal(true);
   };
@@ -146,13 +147,13 @@ export default function StudentDetail() {
     setShowAssignGroupModal(false);
     fetchStudentData();
   };
-
+// Normalize and prepare current groups for display
   const normalizedGroups = Array.isArray(student.groups)
     ? student.groups
     : typeof student.groups === "string"
     ? student.groups.split(",").map((g) => g.trim())
     : [];
-
+//  Build current groups with names and IDs
   const currentGroups = normalizedGroups
     .filter((g) => g && g !== "-")
     .map((g) => {

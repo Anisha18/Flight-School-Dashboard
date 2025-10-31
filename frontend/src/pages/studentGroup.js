@@ -8,13 +8,13 @@ import AddGroup from "../components/addGroup";
 import Toast from "../components/toast";
 import AddStudentToGroup from "../components/addStudentToGroup";
 import SuccessMessage from "../components/successMessage.js";
-
+// Back arrow icon component
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
 );
 
 const API_BASE = process.env.REACT_APP_API_BASE;
-
+// Convert string to Title Case
 function toTitleCase(str = "") {
   return str
     .toLowerCase()
@@ -30,7 +30,7 @@ function mapApiStudent(s) {
   const name = [first, last].filter(Boolean).join(" ") || "Unknown";
   return { id: s.userId || s._id, name };
 }
-
+// Main Student Group component
 export default function StudentGroup() {
   const navigate = useNavigate();
   const sliderRef = useRef(null);
@@ -63,7 +63,7 @@ export default function StudentGroup() {
     sliderRef.current?.scrollBy({ left: -200, behavior: "smooth" });
   const scrollRight = () =>
     sliderRef.current?.scrollBy({ left: 200, behavior: "smooth" });
-
+//  Handle clicking on a group to load its students
   const handleGroupClick = async (group) => {
     try {
       setLoading(true);
@@ -90,7 +90,7 @@ export default function StudentGroup() {
       setLoading(false);
     }
   };
-
+// Handle showing all students
   const handleShowAllStudents = async () => {
     try {
       setLoading(true);
@@ -112,7 +112,7 @@ export default function StudentGroup() {
     }
   };
 
-  // ---------- REUSABLE REFRESH ----------
+  //refresh data from backend
   const refresh = async (controller) => {
     try {
       setLoading(true);
@@ -138,7 +138,7 @@ export default function StudentGroup() {
       setGroups(groupsList);
 
       const counts = {};
-
+// get unassigned count
       const unassignedRes = await axios.get(
         `${API_BASE}/api/groups/unassigned-users`,
         {
@@ -146,7 +146,7 @@ export default function StudentGroup() {
           timeout: 10000,
         }
       );
-
+// set unassigned count
       counts.unassigned = Array.isArray(unassignedRes.data)
         ? unassignedRes.data.length
         : 0;
@@ -180,7 +180,7 @@ export default function StudentGroup() {
       setLoading(false);
     }
   };
-
+    // Initial data load
   useEffect(() => {
     const controller = new AbortController();
     refresh(controller);
@@ -206,7 +206,7 @@ export default function StudentGroup() {
       timeout: 15000,
     });
   };
-
+// confirm delete handler
   const handleConfirmDelete = async () => {
     if (!confirmTarget) return;
     setDeleting(true);

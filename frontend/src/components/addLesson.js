@@ -1,34 +1,29 @@
-/**
- * addLesson (Draft-only UI)
- * -------------------------
- * Returns { title, file, _willConvertSlides } to parent.
- * For slides, .ppt and .pptx are allowed (we convert to PNGs server-side later).
- */
+
 
 import { useEffect, useMemo, useState } from "react";
-import "../css/addModule.css"; // reuse same styles
+import "../css/addModule.css"; 
 
 // Allow PPT and PPTX now (server-side conversion)
 const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
 const ALLOWED_MIME = new Set([
   "video/mp4",
   "application/pdf",
-  "application/vnd.ms-powerpoint", // .ppt
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation", // .pptx
+  "application/vnd.ms-powerpoint", 
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation", 
 ]);
-
+// AddLesson component for adding a new lesson to a module
 export default function AddLesson({
   visible,
-  existingTitles = [], // lesson titles in this module (persisted + drafts)
+  existingTitles = [],
   onClose,
-  onAddDraft, // async allowed: ({ title, file, _willConvertSlides }) => Promise<void> | void
+  onAddDraft, 
 }) {
   const [title, setTitle] = useState("");
   const [file, setFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState("");
-
+// Reset state when modal becomes visible
   useEffect(() => {
     if (!visible) return;
     setTitle("");
@@ -37,28 +32,28 @@ export default function AddLesson({
     setBanner("");
     setBusy(false);
   }, [visible]);
-
+//  Check for title clashes
   const titleClash = useMemo(() => {
     const t = title.trim().toLowerCase();
     return (
       t && existingTitles.some((x) => String(x).trim().toLowerCase() === t)
     );
   }, [title, existingTitles]);
-
+// Validate selected file
   const validateFile = (f) => {
     if (!f) return { ok: true };
 
-    // 1) Size guard (1GB, matches backend limit)
+    
     const MAX = 1024 * 1024 * 1024; // 1GB
     if (typeof f.size === "number" && f.size > MAX) {
       return { ok: false, message: "File exceeds 1GB limit." };
     }
 
-    // 2) Extension + MIME checks
+    
     const name = f.name?.toLowerCase?.() || "";
     const extOk = ALLOWED_EXT.some((ext) => name.endsWith(ext));
 
-    // Some browsers don’t set a reliable mimetype – allow empty type if extension is OK
+    // Some files may not have a type set
     const type = f.type || "";
     const mimeOk = type === "" ? extOk : ALLOWED_MIME.has(type);
 
@@ -70,7 +65,7 @@ export default function AddLesson({
     }
     return { ok: true };
   };
-
+// Accept and validate file
   const acceptFile = (f) => {
     const v = validateFile(f);
     if (!v.ok) {
@@ -87,18 +82,18 @@ export default function AddLesson({
       setFile(f);
     }
   };
-
+// Handle file drop
   const onDrop = (e) => {
     e.preventDefault();
     const f = e.dataTransfer.files?.[0];
     if (f) acceptFile(f);
   };
-
+// Handle file pick via input
   const onPick = (e) => {
     const f = e.target.files?.[0];
     if (f) acceptFile(f);
   };
-
+//q Validate form inputs
   const validate = () => {
     const e = {};
     let b = "";
@@ -123,7 +118,7 @@ export default function AddLesson({
     setBanner(b);
     return Object.keys(e).length === 0;
   };
-
+// Handle save button click
   const handleSave = async () => {
     if (!validate()) return;
     try {
@@ -144,7 +139,7 @@ export default function AddLesson({
       setBusy(false);
     }
   };
-
+// Render component
   if (!visible) return null;
 
   const canUpload = title.trim().length > 0 && !busy;
@@ -152,7 +147,7 @@ export default function AddLesson({
   const pickedName = file?.name?.toLowerCase?.() || "";
   const willConvertToSlides =
     pickedName.endsWith(".ppt") || pickedName.endsWith(".pptx");
-
+// JSX for AddLesson modal
   return (
     <div className="amodal-backdrop" onClick={() => !busy && onClose?.()}>
       <div className="amodal" onClick={(e) => e.stopPropagation()}>

@@ -3,24 +3,24 @@ import "../css/addGroup.css";
 import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
-
+// AddGroup component for creating a new student group
 export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [errors, setErrors] = useState({});
-  const [banner, setBanner] = useState(""); // top error banner text
+  const [banner, setBanner] = useState(""); 
 
   const [groups, setGroups] = useState([]);
   const [users, setUsers] = useState([]);
   const [loadingLists, setLoadingLists] = useState(true);
-
+// Reset state when modal becomes visible
   useEffect(() => {
     if (!visible) return;
     setName("");
     setErrors({});
-    setBanner(""); // reset banner on open
+    setBanner(""); 
     setLoadingLists(true);
-
+// Fetch existing groups and users
     const fetchLists = async () => {
       try {
         const [gRes, uRes] = await Promise.all([
@@ -37,25 +37,25 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
     };
     fetchLists();
   }, [visible]);
-
+// Count users in each group
   const counts = useMemo(() => {
     const m = new Map();
     for (const u of users)
       (u.groups || []).forEach((g) => g && m.set(g, (m.get(g) || 0) + 1));
     return m;
   }, [users]);
-
+// Sort groups by user count
   const sortedGroups = useMemo(() => {
     const list = [...groups];
     list.sort((a, b) => (counts.get(b.name) || 0) - (counts.get(a.name) || 0));
     return list;
   }, [groups, counts]);
-
+// Set of duplicate group names for validation
   const dupSet = useMemo(
     () => new Set(groups.map((g) => (g.name || "").toLowerCase().trim())),
     [groups]
   );
-
+// Validate form inputs
   const validate = () => {
     const e = {};
     setBanner("");
@@ -65,16 +65,16 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
     else if (trimmed.length < 2 || trimmed.length > 60)
       e.name = "Enter a name between 2 and 60 characters";
     else if (dupSet.has(trimmed.toLowerCase())) {
-      // move the “exists” message to the top banner
+      
       setBanner("A group with this name already exists");
-      // keep inline hint very subtle (no extra text here)
+      
     }
 
     setErrors(e);
-    // invalid if any inline error OR banner is set
+   
     return Object.keys(e).length === 0 && !dupSet.has(trimmed.toLowerCase());
   };
-
+// Handle create button click
   const handleCreate = async (ev) => {
     ev?.preventDefault();
     if (!validate()) return;
@@ -98,7 +98,7 @@ export default function AddGroup({ visible, onClose, onSaved, onJumpToGroup }) {
       setCreating(false);
     }
   };
-
+// Render AddGroup modal
   if (!visible) return null;
   const needsScroll = sortedGroups.length > 4;
 

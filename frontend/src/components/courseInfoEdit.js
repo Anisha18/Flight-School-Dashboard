@@ -13,16 +13,16 @@ import LessonSlidesManager from "./lessonSlidesManager";
 import UploadFileModal from "./uploadFileModal.js";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
-
+// Back icon component
 const IconBack = () => (
   <span className="material-symbols-outlined">arrow_back</span>
 );
-
+// CourseInfoEdit component for editing course information
 export default function CourseInfoEdit() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const id = searchParams.get("id");
-
+// Component state
   const [course, setCourse] = useState(null);
   const [courseTitle, setCourseTitle] = useState("");
   const [groups, setGroups] = useState([]);
@@ -62,15 +62,15 @@ export default function CourseInfoEdit() {
 
   const [selectedLessonForUpload, setSelectedLessonForUpload] = useState(null);
 
-  // ---------------- DRAFT CONTENT (images + text for *draft* lessons) ----------------
+
   const [draftContentByLesson, setDraftContentByLesson] = useState({});
 
-  // ---------------- Manual content for the currently open lesson ----------------
+
   const [showTextInput, setShowTextInput] = useState(false);
   const [textInputValue, setTextInputValue] = useState("");
   const [savedItems, setSavedItems] = useState([]);
 
-  // ---------------- Upload file modal for the currently open lesson ----------------
+ 
   const [showUploadFileModal, setShowUploadFileModal] = useState(false);
 
   // Slides state (single active lesson view)
@@ -86,7 +86,7 @@ export default function CourseInfoEdit() {
   // Cache: lessonId -> { slides, originalKeys:Set, rev, dirty }
   const [slidesDrafts, setSlidesDrafts] = useState({});
 
-  // --- Conversion polling state (for progress bar + auto-refresh) ---
+  //conversion status for ppt/pptx uploads
   const [conversionStatus, setConversionStatus] = useState({
     state: "idle", // 'idle' | 'processing' | 'done' | 'error'
     progress: null,
@@ -97,9 +97,9 @@ export default function CourseInfoEdit() {
   const lastLessonPolledRef = useRef(null);
 
   // baseline snapshots for a lesson -> stringified minimal representation
-  const savedItemsBaselineRef = useRef({}); // { [lessonId]: snapshotString }
+  const savedItemsBaselineRef = useRef({}); 
 
-  // set of lessonIds that have content edits that need saving
+  
   const contentDirtyLessonsRef = useRef(new Set());
   const [contentDirtyCount, setContentDirtyCount] = useState(0);
 
@@ -128,12 +128,12 @@ export default function CourseInfoEdit() {
     setContentDirtyCount(contentDirtyLessonsRef.current.size);
   }
 
-  // NEW: stash open lesson manual content (for both drafts & persisted)
+// Save current content edits to draft cache
   function stashOpenLessonContent() {
     const l = selectedLessonForUpload?.lesson;
     if (!l?._id) return;
     setDraftContentByLesson((prev) => ({ ...prev, [l._id]: savedItems }));
-    // keep Save enabled and ensure 5.c considers this lesson
+    
     markLessonDirty(l._id, true);
   }
 
@@ -172,7 +172,7 @@ export default function CourseInfoEdit() {
       markLessonDirty(l._id, true);
       return;
     }
-
+// Load from DB and adjust image URLs
     const items = (l.savedItems || []).map((item) => {
       if (item?.type === "image" && typeof item.imageUrl === "string") {
         const parts = item.imageUrl.split("/");
@@ -184,7 +184,7 @@ export default function CourseInfoEdit() {
       }
       return item;
     });
-
+// Update state and baseline
     setSavedItems(items);
     savedItemsBaselineRef.current[l._id] = makeSavedItemsSnapshot(items);
     markLessonDirty(l._id, false);
@@ -194,7 +194,7 @@ export default function CourseInfoEdit() {
     if (hasChanges) setShowExitConfirm(true);
     else navigate("/media");
   };
-
+// Fetch course details from server
   const fetchCourse = async () => {
     try {
       const res = await axios.get(`${API_BASE}/api/course/${id}`);
@@ -212,7 +212,7 @@ export default function CourseInfoEdit() {
       console.error("Error fetching course:", err);
     }
   };
-
+// Fetch available groups from server
   const fetchGroups = async () => {
     try {
       const res = await axios.get(`${API_BASE}/api/groups`);
@@ -222,7 +222,7 @@ export default function CourseInfoEdit() {
     }
   };
 
-  // ---------- Upload helpers for manual content ----------
+  //upload file to server
   async function uploadToServer(file) {
     if (!file) return null;
     const fd = new FormData();
@@ -238,7 +238,7 @@ export default function CourseInfoEdit() {
     const data = await res.json();
     return data.file || null; // { fileName, fileUrl, mime, size, title }
   }
-
+// Materialize a saved item (upload image if needed)
   async function materializeSavedItem(item, index) {
     if (item?.type === "image") {
       if (
@@ -274,7 +274,7 @@ export default function CourseInfoEdit() {
     };
   }
 
-  // ---------- Slides (LOCAL + CACHE) ----------
+  // start loading slides for a lesson
   async function loadLessonSlides(lessonId, { preferCache = true } = {}) {
     setSlidesBusy(true);
     try {
@@ -320,7 +320,7 @@ export default function CourseInfoEdit() {
       setSlidesBusy(false);
     }
   }
-
+// Slides handlers
   function slides_onTitleChange(id, val) {
     setSlidesState((s) => {
       const slides = s.slides.map((x) =>
@@ -338,7 +338,7 @@ export default function CourseInfoEdit() {
       }));
       return next;
     });
-  }
+  }// Handle visibility change for a slide
   function slides_onVisibilityChange(id, v) {
     setSlidesState((s) => {
       const slides = s.slides.map((x) =>
@@ -356,7 +356,7 @@ export default function CourseInfoEdit() {
       }));
       return next;
     });
-  }
+  }// Handle deletion of a slide
   function slides_onDelete(id) {
     setSlidesState((s) => {
       const slides = s.slides.filter((x) => x.id !== id);
@@ -372,7 +372,7 @@ export default function CourseInfoEdit() {
       }));
       return next;
     });
-  }
+  }// Handle reordering of slides
   function slides_onReorder(from, to) {
     setSlidesState((s) => {
       const arr = [...s.slides];
@@ -392,7 +392,7 @@ export default function CourseInfoEdit() {
     });
   }
 
-  // ---- Conversion status (optional endpoint). Safe if 404. ----
+  // conversion status polling
   const fetchConversionStatus = async (lessonId) => {
     try {
       const { data } = await axios.get(
@@ -414,14 +414,14 @@ export default function CourseInfoEdit() {
       );
     }
   };
-
+// Start polling for slide conversion status
   const startSlidesPolling = async (lessonId) => {
     setConversionStatus({ state: "processing", progress: null, message: "" });
     pollTriesRef.current = 0;
     lastLessonPolledRef.current = lessonId;
 
     if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
-
+// Polling function
     const tick = async () => {
       if (
         !lastLessonPolledRef.current ||
@@ -456,7 +456,7 @@ export default function CourseInfoEdit() {
 
     tick();
   };
-
+// Effect to load slides when selected lesson changes
   useEffect(() => {
     const l = selectedLessonForUpload?.lesson;
     if (!l) return;
@@ -483,10 +483,10 @@ export default function CourseInfoEdit() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLessonForUpload?.lesson?._id]);
 
-  // ---------- SAVE ----------
+
   const handleSaveCourse = async () => {
     try {
-      // 1) Deletes first
+   
       for (const lessonId of pendingDeleteLessons) {
         const isObjectId = /^[a-f0-9]{24}$/i.test(String(lessonId || ""));
         if (isObjectId)
@@ -496,7 +496,7 @@ export default function CourseInfoEdit() {
         await axios.delete(`${API_BASE}/api/course/modules/${moduleId}`);
       }
 
-      // 2) Commit inline edits for existing modules/lessons
+    
       const updatedCourseModules = (course?.modules || []).map((m) => ({
         ...m,
         title: modulesInEdit[m._id]?.trim() || m.title,
@@ -518,7 +518,7 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 3) Update course header
+
       try {
         await axios.put(`${API_BASE}/api/course/${id}`, {
           title: courseTitle,
@@ -536,12 +536,12 @@ export default function CourseInfoEdit() {
         throw e;
       }
 
-      // --- 4) Create NEW modules/lessons and build a draft→real lesson map ---
+
       const uploadIfAny = async (maybeFile) =>
         maybeFile ? await uploadToServer(maybeFile) : null;
       const draftLessonIdToRealId = {};
 
-      // 4.a Draft modules
+ 
       for (const d of draftModules) {
         await axios.post(`${API_BASE}/api/course/${id}/modules`, {
           title: d.title,
@@ -597,13 +597,13 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 4.b Draft lessons under existing modules (safe, no dupes)
+  
       const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
       for (const [modId, drafts] of Object.entries(draftLessonsByModule)) {
         const belongsToDraftModule = draftModules.some((m) => m._id === modId);
         if (belongsToDraftModule) continue; // handled in 4.a
 
-        // Only true drafts (not persisted)
+     
         const onlyDrafts = (drafts || []).filter(
           (l) => !!l?.isDraft || !isObjectId(l?._id)
         );
@@ -627,9 +627,9 @@ export default function CourseInfoEdit() {
           if (!title) continue;
           const norm = title.toLowerCase();
           if (existingTitles.has(norm)) {
-            // Skip: already present
+           
             continue;
-          }
+          }// Create lesson
           const fileMeta = await uploadIfAny(l.file);
           await axios.post(
             `${API_BASE}/api/course/modules/${modId}/lessons`,
@@ -637,7 +637,6 @@ export default function CourseInfoEdit() {
           );
           existingTitles.add(norm);
 
-          // Map draft id → real id (re-fetch module once is fine here)
           const latest2 = (await axios.get(`${API_BASE}/api/course/${id}`))
             .data;
           const mod2 = (latest2?.modules || []).find(
@@ -655,8 +654,7 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 4.c ✅ REPLACE MEDIA for existing (persisted) lessons that have a NEW file attached
-      //     (avoids duplicate-title errors; uses new PUT /api/course/lessons/:id/media)
+    
       for (const m of course?.modules || []) {
         for (const l of m.lessons || []) {
           const isPersisted = /^[a-f0-9]{24}$/i.test(String(l._id || ""));
@@ -669,7 +667,7 @@ export default function CourseInfoEdit() {
                   `${API_BASE}/api/course/lessons/${l._id}/media`,
                   { file: fileMeta }
                 );
-                // If it's PPT/PPTX, backend already triggers conversion; slides will refresh on reopen/poll.
+                
               }
             } catch (e) {
               console.error("replaceLessonMedia failed:", l._id, e);
@@ -684,8 +682,7 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // --- 5) Persist manual content (images + text) ---
-      // 5.a Existing lesson currently open
+   
       if (
         selectedLessonForUpload?.lesson?._id &&
         !selectedLessonForUpload.lesson.isDraft
@@ -710,7 +707,7 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 5.b Any draft lessons with cached content → now save to their real IDs
+    
       const draftIdsWithContent = Object.keys(draftContentByLesson).filter(
         (k) => (draftContentByLesson[k] || []).length > 0
       );
@@ -736,7 +733,7 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 5.c Persist cached manual content for *persisted* lessons (non-drafts)
+    
       for (const [lessonId, items] of Object.entries(draftContentByLesson)) {
         const isPersistedId = /^[a-f0-9]{24}$/i.test(lessonId);
         if (!isPersistedId) continue;
@@ -747,7 +744,7 @@ export default function CourseInfoEdit() {
               (items || []).map((it, idx) => materializeSavedItem(it, idx))
             )
           ).filter(Boolean);
-          // IMPORTANT: send even if empty to persist deletions
+       
           await axios.put(
             `${API_BASE}/api/course/lessons/${lessonId}/content`,
             {
@@ -763,7 +760,7 @@ export default function CourseInfoEdit() {
         }
       }
 
-      // 6) Persist slide edits
+     
       for (const [lessonId, draft] of Object.entries(slidesDrafts)) {
         if (!draft?.dirty) continue;
         const currentKeys = new Set(
@@ -796,10 +793,9 @@ export default function CourseInfoEdit() {
         });
       }
 
-      // 7) Refresh & clear drafts/edits
+    
       const latestCourse = await fetchCourse();
 
-      // after latestCourse fetched and setCourse()
       if (selectedLessonForUpload?.lesson?._id) {
         const openLessonId = String(selectedLessonForUpload.lesson._id);
         let refreshedLesson = null;
@@ -855,7 +851,7 @@ export default function CourseInfoEdit() {
         );
         setSelectedModule(refreshed || null);
       }
-
+// Reset slides drafts
       setSlidesDrafts((prev) => {
         const n = { ...prev };
         for (const k of Object.keys(n)) {
@@ -875,7 +871,7 @@ export default function CourseInfoEdit() {
           dirty: false,
         });
       }
-
+//  Finalize
       setHasChanges(false);
       contentDirtyLessonsRef.current.clear();
       setContentDirtyCount(0);
@@ -922,15 +918,15 @@ export default function CourseInfoEdit() {
       navigate(-1);
     }
   };
-
+// Handle group selection toggling
   const handleGroupClick = (groupId) => {
     setSelectedGroups((s) =>
       s.includes(groupId) ? s.filter((g) => g !== groupId) : [...s, groupId]
     );
   };
-
+// Handle module selection
   const handleModuleClick = (module) => {
-    // NEW: stash content from any open lesson before switching modules
+   
     stashOpenLessonContent();
 
     const editedModule = {
@@ -949,8 +945,9 @@ export default function CourseInfoEdit() {
     setSelectedModule(editedModule);
     setSelectedLessonForUpload(null);
   };
+  // Handle adding a new module
   const handleAddModule = () => setShowAddModule(true);
-
+// Handle module title edit click
   const commitModuleTitle = (moduleId, isDraft) => {
     const newTitle = (modulesInEdit[moduleId] || "").trim();
     if (!newTitle) {
@@ -997,7 +994,7 @@ export default function CourseInfoEdit() {
       return n;
     });
   };
-
+// Cancel module title edit
   const cancelModuleEdit = (moduleId, isDraft) => {
     const original = editOriginalTitleRef.current[moduleId];
     if (isDraft) {
@@ -1019,11 +1016,11 @@ export default function CourseInfoEdit() {
     });
     delete editOriginalTitleRef.current[moduleId];
   };
-
+// Handle adding a new lesson
   const handleAddLesson = () => {
     if (selectedModule) setShowAddLesson(true);
   };
-
+// Handle lesson title edit click
   const handleLessonEditClick = (e, lesson) => {
     e.stopPropagation();
     setLessonsInEdit((prev) => ({ ...prev, [lesson._id]: lesson.title }));
@@ -1045,14 +1042,14 @@ export default function CourseInfoEdit() {
       );
     }, 0);
   };
-
+// Commit lesson title edit
   const commitLessonTitle = (lessonId, isDraft) => {
     const newTitle = (lessonsInEdit[lessonId] || "").trim();
     if (!newTitle) {
       cancelLessonEdit(lessonId, isDraft);
       return;
     }
-
+// Check for conflicts
     const norm = newTitle.toLowerCase();
     const inModule = (selectedModule?.lessons || []).filter(
       (l) => !pendingDeleteLessons.includes(String(l._id))
@@ -1119,7 +1116,7 @@ export default function CourseInfoEdit() {
       return n;
     });
   };
-
+// Cancel lesson title edit
   const cancelLessonEdit = (lessonId, isDraft) => {
     const original = lessonEditOriginalTitleRef.current[lessonId];
     if (!original) {
@@ -1164,9 +1161,9 @@ export default function CourseInfoEdit() {
       return n;
     });
   };
-
+// Handle canceling inline edits
   const handleCancelInline = () => {
-    // NEW: stash for both draft & persisted lessons
+   
     stashOpenLessonContent();
 
     if (selectedLessonForUpload?.lesson?._localUrl) {
@@ -1183,7 +1180,7 @@ export default function CourseInfoEdit() {
     lastLessonPolledRef.current = null;
     setConversionStatus({ state: "idle", progress: null, message: "" });
   };
-
+// Course title edit handlers
   const [showCourseTitleDelete, setShowCourseTitleDelete] = useState(false);
   const handleCourseTitleEditClick = (e) => {
     e.stopPropagation();
@@ -1198,9 +1195,11 @@ export default function CourseInfoEdit() {
       input?.setSelectionRange(input.value.length, input.value.length);
     }, 0);
   };
+  // Handle click on course title area
   const handleCourseTitleAreaClick = () => {
     if (!courseTitleInEdit) setShowCourseTitleDelete(true);
   };
+  // Commit course title edit
   const commitCourseTitleEdit = () => {
     const newTitle = courseTitle.trim();
     if (!newTitle) {
@@ -1215,7 +1214,7 @@ export default function CourseInfoEdit() {
     setCourseTitleInEdit(false);
     setShowCourseTitleDelete(false);
   };
-
+// Check for unsaved changes
   const checkForChanges = () => {
     if (!originalCourse) return false;
 
@@ -1234,7 +1233,7 @@ export default function CourseInfoEdit() {
 
     const hasPendingModuleDeletes = pendingDeleteModules.length > 0;
     const hasPendingLessonDeletes = pendingDeleteLessons.length > 0;
-
+// Check for module title changes
     const currentModules = course?.modules || [];
     const originalModules = originalCourse.modules || [];
 
@@ -1250,7 +1249,7 @@ export default function CourseInfoEdit() {
         }
       }
     }
-
+// Check for lesson title changes
     let lessonTitlesChanged = false;
     for (const m of currentModules) {
       const o = originalModules.find((x) => x._id === m._id);
@@ -1271,13 +1270,13 @@ export default function CourseInfoEdit() {
       }
       if (lessonTitlesChanged) break;
     }
-
+// Check for slide edits
     const slidesEdited =
       slidesState.dirty || Object.values(slidesDrafts).some((d) => d?.dirty);
 
     const manualContentEdited = contentDirtyCount > 0 || slidesEdited;
 
-    // --- CHANGE #1: Detect newly attached files or local previews as unsaved changes ---
+    
     const hasNewFiles =
       (course?.modules || []).some((m) =>
         (m.lessons || []).some(
@@ -1312,16 +1311,16 @@ export default function CourseInfoEdit() {
       lessonTitlesChanged ||
       slidesEdited ||
       manualContentEdited ||
-      hasNewFiles // <-- include new files as a trigger
+      hasNewFiles 
     );
   };
-
+// Custom placeholder for react-select
   const NoSingleValue = (props) => (
     <components.Placeholder {...props}>
       {props.selectProps.placeholder}
     </components.Placeholder>
   );
-
+// Effect to monitor changes and set hasChanges
   useEffect(() => {
     setHasChanges(checkForChanges());
   }, [
@@ -1342,7 +1341,7 @@ export default function CourseInfoEdit() {
     textInputValue,
     draftContentByLesson,
   ]);
-
+// Warn user on page unload if there are unsaved changes
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (hasChanges) {
@@ -1354,13 +1353,13 @@ export default function CourseInfoEdit() {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasChanges]);
-
+// Intercept navigation events to show confirmation if there are unsaved changes
   const navigationConfirmedRef = useRef(false);
   const isNavigatingRef = useRef(false);
   useEffect(() => {
     const originalPushState = window.history.pushState;
     const originalReplaceState = window.history.replaceState;
-
+// Intercept pushState and replaceState
     const intercept = (orig) =>
       function (...args) {
         if (
@@ -1376,7 +1375,7 @@ export default function CourseInfoEdit() {
         isNavigatingRef.current = false;
         return orig.apply(this, args);
       };
-
+// Override history methods
     window.history.pushState = intercept(originalPushState);
     window.history.replaceState = intercept(originalReplaceState);
 
@@ -1403,10 +1402,10 @@ export default function CourseInfoEdit() {
       window.removeEventListener("popstate", handlePopState);
     };
   }, [hasChanges]);
-
+// Combine persisted and draft modules for display
   const allModules = [...(course?.modules || []), ...draftModules];
 
-  // ---------- Media preview ----------
+  
   const renderLessonMedia = (lesson) => {
     // Always prefer local preview if present (even when server media exists)
     if (lesson?._localUrl) {
@@ -1447,7 +1446,7 @@ export default function CourseInfoEdit() {
         );
       }
     }
-
+// Render based on persisted media
     const kind = lesson?.media?.kind;
     if (!lesson.media?.objectKey) {
       return (
@@ -1456,7 +1455,7 @@ export default function CourseInfoEdit() {
         </div>
       );
     }
-
+// PDF rendering
     if (kind === "pdf") {
       const src = `${API_BASE}/api/media/lesson/${lesson._id}/stream`;
       return (
@@ -1482,7 +1481,7 @@ export default function CourseInfoEdit() {
         </div>
       );
     }
-
+// PPT/PPTX rendering
     if (kind === "ppt" || kind === "pptx") {
       const isThisLessonLoaded = slidesState.lessonId === lesson._id;
       return (
@@ -1529,9 +1528,9 @@ export default function CourseInfoEdit() {
       </div>
     );
   };
-
+// Main render
   if (!course) return <div>Loading course...</div>;
-
+// Render component
   return (
     <div
       className="dashboard-fsl"

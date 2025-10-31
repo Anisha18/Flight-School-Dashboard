@@ -15,16 +15,16 @@ export default function LessonSlidesManager({
   onReorder = () => {},
   // Progress UI while PPT/PPTX converts:
   conversionStatus = { state: "idle", progress: null, message: "" },
-  onRetryConversionCheck = null, // optional & safe-guarded below
+  onRetryConversionCheck = null,
 }) {
   const listRef = useRef(null);
-  const dragFromRef = useRef(null); // index number
-  const dragOverRef = useRef(null); // index number
+  const dragFromRef = useRef(null); 
+  const dragOverRef = useRef(null); 
 
   const isSlidesKind = !kind || kind === "ppt" || kind === "pptx";
   if (!isSlidesKind) return null;
 
-  // ---- Helpers for DnD payload (broad browser support) ----
+  // Drag-and-drop helpers
   const setDragPayload = (dt, index) => {
     const v = String(index);
     try {
@@ -43,7 +43,7 @@ export default function LessonSlidesManager({
       dt.effectAllowed = "move";
     } catch {}
   };
-
+// Extract the drag source index from the DataTransfer object
   const getDragPayload = (dt) => {
     const types = ["application/x-lsm-index", "text/plain", "text"];
     for (const t of types) {
@@ -76,20 +76,20 @@ export default function LessonSlidesManager({
         if (idxAttr && /^\d+$/.test(idxAttr)) return parseInt(idxAttr, 10);
       }
     }
-    // If nothing matched, snap to end if we have slides
+   
     return slides.length ? slides.length - 1 : 0;
   };
 
-  // --- Container-level DnD (single source of truth) ---
+  // Handle drag over event on the list
   const handleListDragOver = (e) => {
-    e.preventDefault(); // required to allow drop
+    e.preventDefault(); 
     try {
       e.dataTransfer.dropEffect = "move";
     } catch {}
     const idx = getRowIndexFromPoint(e.clientX, e.clientY);
     dragOverRef.current = idx;
   };
-
+// Handle drop event on the list
   const handleListDrop = (e) => {
     e.preventDefault();
     const from = Number.isInteger(dragFromRef.current)
@@ -101,7 +101,7 @@ export default function LessonSlidesManager({
 
     dragFromRef.current = null;
     dragOverRef.current = null;
-
+// Validate indices and call onReorder
     if (!Number.isInteger(from) || !Number.isInteger(to)) return;
     if (from === to) return;
     onReorder(from, to);

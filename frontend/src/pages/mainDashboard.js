@@ -6,7 +6,7 @@ import "../css/studentListTable.css";
 import StudentToolBar from "../components/studentToolBar";
 import AddStudent from "../components/addStudent";
 import axios from "axios";
-
+// API base URL from environment variables
 const API_BASE = process.env.REACT_APP_API_BASE;
 function toTitleCase(str = "") {
   return str
@@ -16,7 +16,7 @@ function toTitleCase(str = "") {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
-
+// Map API student data to frontend format
 function mapApiStudent(s) {
   const first = toTitleCase(s.firstName || "");
   const last = toTitleCase(s.lastName || "");
@@ -31,7 +31,7 @@ function mapApiStudent(s) {
   const safeCreatedTimestamp = Number.isFinite(createdTimestamp)
     ? createdTimestamp
     : 0;
-
+// Return mapped student object
   return {
     id: s.userId || s._id,
     name,
@@ -47,7 +47,7 @@ function mapApiStudent(s) {
     mostRecentEnrollmentTimestamp: safeEnrollmentTimestamp,
   };
 }
-
+// Main Dashboard component
 export default function MainDashboard() {
   const navigate = useNavigate();
   const [students, setStudents] = useState([]);
@@ -65,11 +65,11 @@ export default function MainDashboard() {
   const [showAllStudents, setShowAllStudents] = useState(false);
   const [isCourseScrollable, setIsCourseScrollable] = useState(false);
   const courseSliderRef = useRef(null);
-
+// Handle navigation to allocate student page
   const handleAllocateStudent = () => {
     navigate("/student-groups");
   };
-
+// Fetch all students on mount
   useEffect(() => {
     const controller = new AbortController();
 
@@ -82,7 +82,7 @@ export default function MainDashboard() {
           signal: controller.signal,
           timeout: 10000,
         });
-
+// Fetch all students on mount
         const list = Array.isArray(res.data?.students) ? res.data.students : [];
         setStudents(list.map(mapApiStudent));
       } catch (e) {
@@ -98,10 +98,10 @@ export default function MainDashboard() {
     loadStudents();
     return () => controller.abort();
   }, []);
-
+// Fetch courses on mount
   useEffect(() => {
     const controller = new AbortController();
-
+// Load courses from API
     async function loadCourses() {
       try {
         setCoursesLoading(true);
@@ -128,11 +128,11 @@ export default function MainDashboard() {
         setCoursesLoading(false);
       }
     }
-
+// Call loadCourses function
     loadCourses();
     return () => controller.abort();
   }, []);
-
+// Check if course slider is scrollable
   useEffect(() => {
     const updateScrollable = () => {
       if (!courseSliderRef.current) {
@@ -145,7 +145,7 @@ export default function MainDashboard() {
 
     const timer = requestAnimationFrame(updateScrollable);
     window.addEventListener("resize", updateScrollable);
-
+// Cleanup on unmount
     return () => {
       cancelAnimationFrame(timer);
       window.removeEventListener("resize", updateScrollable);
@@ -156,7 +156,7 @@ export default function MainDashboard() {
     if (!courseId) return;
     navigate(`/edit-course?id=${courseId}`);
   };
-
+// Scroll courses left or right
   const scrollCourses = (direction) => {
     if (!courseSliderRef.current) return;
     const scrollAmount = direction === "left" ? -320 : 320;
@@ -165,12 +165,12 @@ export default function MainDashboard() {
       behavior: "smooth",
     });
   };
-
+// Handle navigation to student details page
   const handleStudentClick = (studentId) => {
     if (!studentId) return;
     navigate(`/students/${studentId}`);
   };
-
+// Get style class for exam readiness
   const getExamReadinessStyle = (readiness) => {
     switch (String(readiness)) {
       case "High":
@@ -183,7 +183,7 @@ export default function MainDashboard() {
         return "text-gray-600";
     }
   };
-
+// Filtered + searched students
   const filteredStudents = useMemo(() => {
     let list = [...students];
 
@@ -218,7 +218,7 @@ export default function MainDashboard() {
     [showAllStudents, filteredStudents]
   );
   const hasMoreStudents = filteredStudents.length > 3;
-
+// Reset showAllStudents when filters or search change
   useEffect(() => {
     setShowAllStudents(false);
   }, [selectedFilter, searchTerm, students]);

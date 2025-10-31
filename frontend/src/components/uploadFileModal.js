@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "../css/addModule.css";
-
+// Allowed file extensions and MIME types
 const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
 const ALLOWED_MIME = new Set([
   "video/mp4",
@@ -8,13 +8,14 @@ const ALLOWED_MIME = new Set([
   "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
-
+// UploadFileModal component for uploading media files
 export default function UploadFileModal({
   visible,
   lessonTitle = "",
   onClose,
   onUpload,
 }) {
+  // Component state
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,13 +27,13 @@ export default function UploadFileModal({
       inputRef.current.value = "";
     }
   };
-
+// Reset state when modal visibility changes
   useEffect(() => {
     if (!visible) return;
     resetPicker(true);
     setBusy(false);
   }, [visible]);
-
+// Validate selected file
   const validateFile = (f) => {
     if (!f) return { ok: false, message: "Please select a file." };
     const name = (f.name || "").toLowerCase();
@@ -45,7 +46,7 @@ export default function UploadFileModal({
       return { ok: false, message: "File exceeds 1GB." };
     return { ok: true };
   };
-
+// Handle file selection
   const onPick = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -59,7 +60,7 @@ export default function UploadFileModal({
       setError("");
     }
   };
-
+// Handle save/upload action
   const handleSave = async () => {
     if (!file) {
       setError("Please upload a file.");
@@ -81,7 +82,7 @@ export default function UploadFileModal({
   };
 
   if (!visible) return null;
-
+// Check if the selected file is a slide presentation
   const isSlides = file ? /\.(pptx?)$/i.test(file.name) : false;
 
   return (

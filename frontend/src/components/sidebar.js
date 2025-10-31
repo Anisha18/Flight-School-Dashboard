@@ -7,6 +7,7 @@ import { NavLink } from "react-router-dom";
 const IconDashboard = () => (
   <span className="material-symbols-outlined">dashboard</span>
 );
+// Define other icons similarly
 const IconStudents = () => (
   <span className="material-symbols-outlined">chat</span>
 );
@@ -24,7 +25,7 @@ const IconClose = () => (
   <span className="material-symbols-outlined">close</span>
 );
 
-// No "Flying Syllabus" here
+// Define the sidebar menu items
 
 const MENU = [
   {
@@ -46,11 +47,11 @@ const MENU = [
     icon: <IconMedia />,
   },
 ];
-
+// Sidebar component
 export default function Sidebar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-
+// Handle window resize to determine mobile view
   useEffect(() => {
     const checkIsMobile = () => {
       setIsMobile(window.innerWidth <= 900);
@@ -61,11 +62,11 @@ export default function Sidebar() {
 
     return () => window.removeEventListener("resize", checkIsMobile);
   }, []);
-
+// Toggle mobile menu visibility
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);
   };
-
+// Close mobile menu
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
   };

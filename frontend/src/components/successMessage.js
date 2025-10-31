@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import "../css/successMessage.css";
-
+// SuccessMessage component for displaying success messages
 export default function SuccessMessage({ show, message, onClose }) {
   useEffect(() => {
     if (show) {
@@ -12,7 +12,7 @@ export default function SuccessMessage({ show, message, onClose }) {
   }, [show, onClose]);
 
   if (!show) return null;
-
+// Render the success message with a close button
   return (
     <div className="success-message">
       <span style={{ flex: 1 }}>{message}</span>

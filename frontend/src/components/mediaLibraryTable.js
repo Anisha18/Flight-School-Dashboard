@@ -6,7 +6,7 @@ import "../css/studentListTable.css";
 import SuccessMessage from "../components/successMessage.js";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
-
+// MediaLibraryTable component for displaying media library courses
 export default function MediaLibraryTable() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,7 +16,7 @@ export default function MediaLibraryTable() {
   const [visibleCount, setVisibleCount] = useState(7);
   const dropdownRef = useRef(null); // <-- add ref
   const navigate = useNavigate();
-
+// Fetch media library data on component mount
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -37,7 +37,7 @@ export default function MediaLibraryTable() {
     };
   }, []);
 
-  // 🔹 Close dropdown when clicking outside
+  // Close dropdown when clicking outside
   useEffect(() => {
     function handleClickOutside(e) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -55,7 +55,7 @@ export default function MediaLibraryTable() {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [editingStatusId]);
-
+// Format last accessed date
   function formatLastAccessed(dateStr) {
     if (!dateStr) return "—";
     const updated = new Date(dateStr);
@@ -68,9 +68,9 @@ export default function MediaLibraryTable() {
     if (diffDays === 1) return "Yesterday";
     return `${diffDays} Days Ago`;
   }
-
+// Navigate to course edit page
   const goToEdit = (courseId) => navigate(`/edit-course?id=${courseId}`);
-
+// Toggle course status between Active and Inactive
   const toggleStatus = async (course) => {
     const newStatus = course.status === "Active" ? "Inactive" : "Active";
     try {
@@ -90,7 +90,7 @@ export default function MediaLibraryTable() {
       setErr("Failed to update status. Please try again.");
     }
   };
-
+// Handle "View More Courses" button click
   const handleViewMore = () => {
     setVisibleCount((prev) => Math.min(prev + 10, rows.length));
   };

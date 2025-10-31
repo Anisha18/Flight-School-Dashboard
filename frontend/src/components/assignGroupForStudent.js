@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "../css/addStudent.css";
 const API_BASE = process.env.REACT_APP_API_BASE;
+// AssignGroupForStudent component for assigning groups to a student
 export default function AssignGroupForStudent({
   visible,
   onClose,
@@ -12,6 +13,7 @@ export default function AssignGroupForStudent({
   studentName,
   currentGroups = [],
 }) {
+  // Component state
   const [groupId, setGroupId] = useState("");
   const [groupOpen, setGroupOpen] = useState(false);
 
@@ -39,7 +41,7 @@ export default function AssignGroupForStudent({
       groupName,
     });
   };
-
+// Confirm removal of group
   const confirmRemoveGroup = async () => {
     const group = modifiedGroups[confirmRemove.index];
     const groupId = typeof group === "string" ? null : group._id;
@@ -63,7 +65,7 @@ export default function AssignGroupForStudent({
 
     setConfirmRemove({ visible: false, index: null, groupName: "" });
   };
-
+// Cancel removal of group
   const cancelRemoveGroup = () => {
     setConfirmRemove({ visible: false, index: null, groupName: "" });
   };

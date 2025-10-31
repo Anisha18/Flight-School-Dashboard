@@ -23,11 +23,11 @@ export default function AddStudent({ visible, onClose, onSaved }) {
   const [groups, setGroups] = useState([]);
   const [filteredGroups, setFilteredGroups] = useState([]);
   const [groupSearch, setGroupSearch] = useState("");
-
+// Instructor dropdown stateq
   const [instructors, setInstructors] = useState([]);
   const [filteredInstructors, setFilteredInstructors] = useState([]);
   const [instructorSearch, setInstructorSearch] = useState("");
-
+// Reset form when modal becomes visible
   useEffect(() => {
     if (!visible) return;
 
@@ -41,7 +41,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
     setInstructorSearch("");
     setErrors({});
     setMsg(null);
-
+// Fetch groups and instructors for dropdowns
     const fetchOptions = async () => {
       try {
         const [g, i] = await Promise.all([
@@ -58,7 +58,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
   }, [visible]);
 
   if (!visible) return null;
-
+// Validate form inputs
   const validate = () => {
     const e = {};
     if (!firstName.trim()) e.firstName = "First name required";
@@ -82,7 +82,7 @@ export default function AddStudent({ visible, onClose, onSaved }) {
     setErrors(e);
     return Object.keys(e).length === 0;
   };
-
+// Handle save button click
   const handleSave = async () => {
     if (!validate()) return;
 

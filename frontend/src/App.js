@@ -9,9 +9,10 @@ import NewCourseCreate from "./components/newCourseCreate";
 import CourseInfoEdit from "./components/courseInfoEdit";
 import PreviewCourse from "./pages/previewCourse";
 import Sidebar from "./components/sidebar";
-
+// Main application component
 function App() {
   return (
+    // Application layout with sidebar and main content area
     <div className="app-container">
       <Sidebar />
       <main className="main-content">

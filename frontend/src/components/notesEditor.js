@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import "../css/notesEditor.css";
 
 const IconEdit = () => <span className="material-symbols-outlined">edit</span>;
-
+// NotesEditor component for viewing and editing notes
 const NotesEditor = ({
   initialNotes = "",
   onSave,
@@ -11,11 +11,11 @@ const NotesEditor = ({
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState(initialNotes);
   const [originalContent, setOriginalContent] = useState(initialNotes);
-
+// Handle edit button click
   const handleEdit = () => {
     setIsEditing(true);
     setOriginalContent(content);
-
+// Focus the textarea after rendering
     setTimeout(() => {
       const textarea = document.querySelector(".notes-textarea");
       if (textarea) {
@@ -27,7 +27,7 @@ const NotesEditor = ({
       }
     }, 0);
   };
-
+// Handle save button click
   const handleSave = async () => {
     try {
       if (onSave) {
@@ -38,12 +38,12 @@ const NotesEditor = ({
       console.error("Error saving notes:", error);
     }
   };
-
+// Handle cancel button click
   const handleCancel = () => {
     setContent(originalContent);
     setIsEditing(false);
   };
-
+// Handle keyboard shortcuts
   const handleKeyDown = (e) => {
     if (e.key === "Escape") {
       handleCancel();

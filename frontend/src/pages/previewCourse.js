@@ -93,7 +93,7 @@ export default function PreviewCourse() {
 
     const kind = lesson.media?.kind?.toLowerCase();
 
-    // 1. Handle PDF/PPT slides
+  
     if (["ppt", "pptx", "pdf"].includes(kind)) {
       try {
         const res = await axios.get(
@@ -103,10 +103,10 @@ export default function PreviewCourse() {
       } catch (e) {
         console.warn("Pages not available yet:", e.message);
       }
-      return; // If it's a media lesson, we stop here (slides will render)
+      return; 
     }
 
-    // 2. Handle Manual Content (savedItems)
+    
     // Normalize image URLs as done in CourseInfoEdit.jsx to ensure the full URL is available
     if (Array.isArray(lesson.savedItems) && lesson.savedItems.length > 0) {
       const items = lesson.savedItems.map((item) => {
@@ -136,7 +136,7 @@ export default function PreviewCourse() {
     return total ? Math.round((done / total) * 100) : 0;
   };
 
-  // Display lesson content
+  
   const renderLessonContent = () => {
     if (!selectedLesson) {
       return (
@@ -150,11 +150,11 @@ export default function PreviewCourse() {
     const media = selectedLesson.media;
     const kind = media?.kind?.toLowerCase();
 
-    // 1. Handle Media (Video, Slides)
+    
     if (media) {
       const streamUrl = `${API_BASE}/api/media/lesson/${selectedLesson._id}/stream`;
 
-      // MP4 Video
+  
       if (kind === "mp4") {
         return (
           <div className="lesson-content-display-pc">
@@ -166,7 +166,7 @@ export default function PreviewCourse() {
         );
       }
 
-      // PDF / PPT slides as images
+    
       if (["pdf", "ppt", "pptx"].includes(kind)) {
         return (
           <div className="lesson-content-display-pc">
@@ -193,7 +193,7 @@ export default function PreviewCourse() {
       }
     }
 
-    // 2. Handle Manual Content (Text/Images from savedItems)
+  
     if (lessonContent) {
       return (
         <div className="lesson-content-display-pc">
@@ -202,7 +202,7 @@ export default function PreviewCourse() {
       );
     }
 
-    // 3. Fallback (No media or saved items)
+   
     return (
       <div className="lesson-content-display-pc">
         <p>No content has been uploaded for this lesson.</p>
@@ -244,7 +244,7 @@ export default function PreviewCourse() {
         <div className="course-title-pc">{course.title}</div>
 
         <div className="course-content-columns-pc">
-          {/* LEFT: Modules & Lessons */}
+       
           <div className="course-modules-column-pc">
             {course.modules?.length > 0 ? (
               course.modules.map((module) => {
@@ -334,7 +334,7 @@ export default function PreviewCourse() {
             )}
           </div>
 
-          {/* RIGHT: Lesson Preview */}
+          
           <div className="course-content-column-pc">
             <h2 className="column-title-pc">
               {selectedLesson ? selectedLesson.title : "Lesson Content"}

@@ -7,7 +7,7 @@ import AddStudent from "../components/addStudent";
 import axios from "axios";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
-
+  // Convert string to Title Case
 function toTitleCase(str = "") {
   return str
     .toLowerCase()
@@ -16,12 +16,12 @@ function toTitleCase(str = "") {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
-
+// Map API student data to frontend format
 function mapApiStudent(s) {
   const first = toTitleCase(s.firstName || "");
   const last = toTitleCase(s.lastName || "");
   const name = [first, last].filter(Boolean).join(" ") || "Unknown";
-
+// Return mapped student object
   return {
     id: s.userId || s._id,
     name,
@@ -33,19 +33,19 @@ function mapApiStudent(s) {
     mostRecentExamResults: s.mostRecentExamResults || "-",
   };
 }
-
+// Student Dashboard component
 export default function StudentDashboard() {
   const navigate = useNavigate();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
+// Search and filter states
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState(null);
-
+// Modal visibility states
   const [open, setOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
-
+// Handle navigation to allocate student page
   const handleAllocateStudent = () => {
     navigate("/student-groups");
   };
@@ -98,7 +98,7 @@ export default function StudentDashboard() {
 
     return list;
   }, [students, selectedFilter, searchTerm]);
-
+// Render component
   return (
     <div className="studentDashboard">
       <div className="mainContent">

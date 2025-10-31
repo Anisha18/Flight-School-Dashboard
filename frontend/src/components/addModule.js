@@ -1,23 +1,8 @@
-/**
- * AddModule (Draft or Upload-on-save)
- * -----------------------------------
- * Props:
- * - visible
- * - courseId                 (unused here; kept for signature compatibility)
- * - existingTitles: string[] (prevent duplicates client-side)
- * - onClose()
- * - onAddDraft({ title, lessonTitle, file }) // file = File OR server-shaped meta
- *
- * Optional upload props (to mimic AddLesson's “immediate persist” pattern):
- * - uploadOnSave?: boolean = false
- * - uploadUrl?: string = "/api/media/upload"
- * - getAuthHeaders?: () => Record<string,string> = () => ({})
- */
+
 
 import { useEffect, useMemo, useState } from "react";
 import "../css/addModule.css";
-
-// Accept ppt as well (backend supports both ppt & pptx)
+// Allowed file extensions and MIME types
 const ALLOWED_EXT = [".mp4", ".pdf", ".ppt", ".pptx"];
 const ALLOWED_MIME = new Set([
   "video/mp4",
@@ -26,7 +11,7 @@ const ALLOWED_MIME = new Set([
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 const MAX_BYTES = 1024 * 1024 * 1024; // 1GB
-
+// Normalize string for comparison
 const norm = (s) => (s ?? "").normalize?.("NFKC").trim().toLowerCase();
 
 export default function AddModule({
@@ -36,7 +21,7 @@ export default function AddModule({
   onClose,
   onAddDraft,
 
-  // Optional upload controls
+ 
   uploadOnSave = false,
   uploadUrl = "/api/media/upload",
   getAuthHeaders = () => ({}),
@@ -44,7 +29,7 @@ export default function AddModule({
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
   const [file, setFile] = useState(null);
-
+// Component state
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState("");
@@ -78,14 +63,14 @@ export default function AddModule({
     const t = norm(moduleTitle);
     return t && existingTitles.some((x) => norm(String(x)) === t);
   }, [moduleTitle, existingTitles]);
-
+// Validate selected file
   const validateFile = (f) => {
     if (!f) return { ok: true };
 
     if (typeof f.size === "number" && f.size > MAX_BYTES) {
       return { ok: false, message: "File exceeds 1GB limit." };
     }
-
+// Check extension and MIME type
     const name = f.name?.toLowerCase?.() || "";
     const extOk = ALLOWED_EXT.some((ext) => name.endsWith(ext));
     const type = f.type || "";
@@ -99,7 +84,7 @@ export default function AddModule({
     }
     return { ok: true };
   };
-
+// Handle file drop
   const onDrop = (e) => {
     e.preventDefault();
     const files = e.dataTransfer.files;
@@ -125,7 +110,7 @@ export default function AddModule({
       setFile(f);
     }
   };
-
+// Handle file selection via input
   const onPick = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -144,7 +129,7 @@ export default function AddModule({
       setFile(f);
     }
   };
-
+// Validate form inputs
   const validate = () => {
     const e = {};
     let b = "";
@@ -169,17 +154,17 @@ export default function AddModule({
     setBanner(b);
     return Object.keys(e).length === 0;
   };
-
+// Upload file to server if needed
   async function uploadFileIfNeeded(localFile) {
     if (!uploadOnSave || !localFile) return null;
 
     const fd = new FormData();
     fd.append("file", localFile);
-    // If your backend accepts path hints (e.g., folder/objectKey), append here.
-
+    
+// Perform the upload
     const resp = await fetch(uploadUrl, {
       method: "POST",
-      headers: { ...getAuthHeaders() }, // DO NOT set Content-Type with FormData
+      headers: { ...getAuthHeaders() },
       body: fd,
     });
 
@@ -187,7 +172,7 @@ export default function AddModule({
       const text = await resp.text();
       throw new Error(text || `Upload failed (${resp.status})`);
     }
-
+// Parse upload response
     const json = await resp.json();
     if (!json?.fileName || !json?.mime) {
       throw new Error("Upload response missing fileName/mime.");
@@ -200,7 +185,7 @@ export default function AddModule({
       size: json.size ?? localFile.size ?? 0,
     };
   }
-
+// Handle save button click
   const handleSave = async () => {
     if (!validate()) return;
     try {
@@ -214,8 +199,7 @@ export default function AddModule({
       onAddDraft?.({
         title: moduleTitle.trim(),
         lessonTitle: lessonTitle.trim() || "",
-        // If uploadOnSave === true, pass server-shaped object.
-        // Otherwise keep passing the raw File for parent-side upload.
+        
         file: filePayload ?? file ?? null,
       });
 
@@ -229,7 +213,7 @@ export default function AddModule({
   };
 
   if (!visible) return null;
-
+// Determine if file upload is allowed
   const canUpload = lessonTitle.trim().length > 0 && !busy;
 
   return (

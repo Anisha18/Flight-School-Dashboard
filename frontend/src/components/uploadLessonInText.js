@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import "../css/uploadLessonInText.css";
-
+// UploadLessonInText component for uploading images and adding text context
 export default function UploadLessonInText({
   onUploadImage,
   onAddContext,
@@ -15,24 +15,24 @@ export default function UploadLessonInText({
   onReorderSavedItems,
 }) {
   const fileInputRef = useRef(null);
-
+// Drag and drop handlers for reordering saved items
   const handleDragStart = (e, index) => {
     e.dataTransfer.setData("text/plain", index.toString());
     e.dataTransfer.effectAllowed = "move";
     const row = e.target.closest(".saved-content-row");
     if (row) row.classList.add("dragging");
   };
-
+// Remove dragging class on drag end
   const handleDragEnd = (e) => {
     const row = e.target.closest(".saved-content-row");
     if (row) row.classList.remove("dragging");
   };
-
+// Allow drop by preventing default
   const handleDragOver = (e) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
   };
-
+// Handle drop event to reorder items
   const handleDrop = (e, dropIndex) => {
     e.preventDefault();
     const dragIndex = parseInt(e.dataTransfer.getData("text/plain"), 10);
@@ -54,7 +54,7 @@ export default function UploadLessonInText({
   return (
     <div className="upload-lesson-container">
       <div className="upload-lesson-content-wrapper">
-        {/* ---------------- Saved items (preview section) ---------------- */}
+       
         {savedItems.map((item, index) => (
           <div
             key={`${item.type}-${index}`}
@@ -65,7 +65,7 @@ export default function UploadLessonInText({
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, index)}
           >
-            {/* Delete button */}
+           
             <div
               className="saved-content-delete-btn"
               onClick={() => onDeleteSavedItem && onDeleteSavedItem(index)}
@@ -73,12 +73,11 @@ export default function UploadLessonInText({
               <span className="material-symbols-outlined">remove</span>
             </div>
 
-            {/* Drag handle */}
             <div className="drag-handle">
               <span className="material-symbols-outlined">drag_indicator</span>
             </div>
 
-            {/* Content preview */}
+        
             {item.type === "text" ? (
               <div className="saved-text-area">
                 <div className="saved-text-content">{item.content}</div>
@@ -101,7 +100,7 @@ export default function UploadLessonInText({
           </div>
         ))}
 
-        {/* ---------------- Text input (when adding context) ---------------- */}
+        
         {showTextInput ? (
           <div className="upload-lesson-area text-input-mode">
             <div className="text-input-container">
@@ -127,7 +126,7 @@ export default function UploadLessonInText({
             </div>
           </div>
         ) : (
-          // ---------------- Default upload options ----------------
+        
           <div className="upload-lesson-row">
             <div className="upload-lesson-icon">
               <span className="material-symbols-outlined">add</span>
@@ -135,7 +134,7 @@ export default function UploadLessonInText({
             <div className="upload-lesson-area">
               <div className="upload-lesson-content">
                 <div className="upload-options">
-                  {/* Upload Image */}
+                 
                   <button
                     className={`upload-option-btn ${
                       disabled ? "disabled" : ""
@@ -161,7 +160,6 @@ export default function UploadLessonInText({
 
                   <div className="option-divider">/</div>
 
-                  {/* Add Context */}
                   <button
                     className={`upload-option-btn ${
                       disabled ? "disabled" : ""

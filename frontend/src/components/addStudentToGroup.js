@@ -3,7 +3,7 @@ import axios from "axios";
 import "../css/addStudentToGroup.css";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
-
+// AddStudentToGroup component for adding a student to a group
 export default function AddStudentToGroup({
   visible,
   onClose,
@@ -12,6 +12,7 @@ export default function AddStudentToGroup({
   existingMemberIds = [],
   onAdded,
 }) {
+  // Component state
   const [allStudents, setAllStudents] = useState([]);
   const [members, setMembers] = useState([]); // [{_id, name}]
   const [query, setQuery] = useState("");
@@ -34,10 +35,10 @@ export default function AddStudentToGroup({
     setNeedEmail(false);
     setConfirmEmail("");
     setBanner("");
-
+// Fetch data
     const load = async () => {
       try {
-        // 1) All students (include email)
+       // Fetch all students
         const sRes = await axios.get(`${API_BASE}/api/students`, {
           timeout: 15000,
         });
@@ -51,7 +52,7 @@ export default function AddStudentToGroup({
         }));
         setAllStudents(list);
 
-        // 2) Current members (for the list + to hide from dropdown)
+        // Fetch current members of the group
         const mRes = await axios.get(`${API_BASE}/api/users-with-groups`, {
           params: { groupId },
           timeout: 15000,
@@ -121,7 +122,7 @@ export default function AddStudentToGroup({
       setConfirmEmail("");
     }
   };
-
+// Handle adding the student to the group
   const handleAdd = async () => {
     if (!selected) {
       setBanner("Choose a student from the list.");
@@ -152,7 +153,7 @@ export default function AddStudentToGroup({
       }
       finalStudent = match;
     }
-
+// Proceed to add the student to the group
     try {
       setBusy(true);
       await axios.put(
@@ -160,7 +161,7 @@ export default function AddStudentToGroup({
         {},
         { timeout: 15000 }
       );
-
+// Notify parent component
       onAdded?.(finalStudent);
       setBusy(false);
       onClose?.();
@@ -171,7 +172,7 @@ export default function AddStudentToGroup({
       setBusy(false);
     }
   };
-
+// Return null if not visible
   if (!visible) return null;
 
   return (

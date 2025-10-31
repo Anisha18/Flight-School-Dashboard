@@ -2,8 +2,9 @@ import { useRef, useEffect, useState } from "react";
 import "../css/studentGroupListTable.css";
 import SuccessMessage from "../components/successMessage.js";
 import axios from "axios";
+// API base URL from environment variables
 const API_BASE = process.env.REACT_APP_API_BASE;
-
+// StudentGroupListTable component for displaying a list of students in a group
 export default function StudentGroupListTable({
   students = [],
   loading = false,
@@ -14,6 +15,7 @@ export default function StudentGroupListTable({
   onStudentRemoved = null,
   onAddNewStudents = null,
 }) {
+  // Component state
   const tableRef = useRef(null);
   const [columnCount, setColumnCount] = useState(1);
   const [visibleCount, setVisibleCount] = useState(6);
@@ -35,18 +37,18 @@ export default function StudentGroupListTable({
       }))
     );
   }, [students]);
-
+// Determine the number of columns in the table
   useEffect(() => {
     if (tableRef.current) {
       const thCount = tableRef.current.querySelectorAll("thead th").length;
       setColumnCount(thCount || 1);
     }
   }, []);
-
+// Reset visible count when students change
   useEffect(() => {
     setVisibleCount(6);
   }, [students]);
-
+// Handle "View More Students" button click
   const handleViewMore = () => {
     setVisibleCount((n) => Math.min(n + 10, studentList.length));
   };
@@ -55,7 +57,7 @@ export default function StudentGroupListTable({
   const handleRemoveClick = (student) => {
     setConfirmRemove({ visible: true, student });
   };
-
+// Confirm removal of student from group
   const confirmRemoveStudent = async () => {
     const student = confirmRemove.student;
     if (!student || !selectedGroupName) return;
@@ -82,14 +84,14 @@ export default function StudentGroupListTable({
       setConfirmRemove({ visible: false, student: null });
     }
   };
-
+// Cancel removal of student from group
   const cancelRemoveStudent = () => {
     setConfirmRemove({ visible: false, student: null });
   };
-
+// Get the list of students to display based on visibleCount
   const visibleStudents = studentList.slice(0, visibleCount);
   const hasMore = visibleCount < studentList.length;
-  const hasGroup = Boolean(selectedGroupId); // convenience
+  const hasGroup = Boolean(selectedGroupId); 
 
   return (
     <div className="mt-4 bg-white p-6 shadow text-black">
