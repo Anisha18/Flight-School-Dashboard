@@ -231,12 +231,12 @@ POPPLER_PATH="C:\poppler\Library\bin"
 ---
 
 ##  9. Technology Stack
-Frontend: React 19, TypeScript 
-Backend: Node.js, Express.js, Mongoose 
-Database: MongoDB (Atlas Replica Set) 
-Storage: MinIO Object Storage 
-Testing: Jest 
-External Tools: LibreOffice, Poppler 
+1. **Frontend**: React 19, TypeScript 
+2. **Backend**: Node.js, Express.js, Mongoose 
+3. **Database**: MongoDB (Atlas Replica Set) 
+4. **Storage**: MinIO Object Storage 
+5. **Testing**: Jest 
+6. **External Tools**: LibreOffice, Poppler 
 
 ---
 
