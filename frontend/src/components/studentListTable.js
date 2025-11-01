@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../css/studentListTable.css";
-
+// StudentListTable component for displaying a list of students
 export default function StudentListTable({
   students = [],
   loading = false,
@@ -11,18 +11,18 @@ export default function StudentListTable({
   const navigate = useNavigate();
   const [columnCount, setColumnCount] = useState(7);
   const [visibleCount, setVisibleCount] = useState(6);
-
+  // Determine the number of columns in the table
   useEffect(() => {
     if (tableRef.current) {
       const thCount = tableRef.current.querySelectorAll("thead th").length;
       setColumnCount(thCount || 7);
     }
   }, []);
-
+  // Reset visible count when students change
   useEffect(() => {
     setVisibleCount(6);
   }, [students]);
-
+  // Get CSS class for exam readiness styling
   const getExamReadinessStyle = (readiness) => {
     switch (String(readiness)) {
       case "High":
@@ -35,7 +35,7 @@ export default function StudentListTable({
         return "text-gray-600";
     }
   };
-
+  // Handle "View More" button click
   const handleViewMore = () => {
     setVisibleCount((n) => Math.min(n + 10, students.length));
   };
@@ -50,7 +50,7 @@ export default function StudentListTable({
     id: s.userId || s._id || s.id, // ensure we always pass MongoDB ObjectId
     name: s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
   }));
-
+  // Check if there are more students to show
   const hasMore = visibleCount < students.length;
 
   return (
