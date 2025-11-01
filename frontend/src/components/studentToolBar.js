@@ -24,7 +24,7 @@ export default function StudentToolBar({
     <div className="student-dashboard-container">
       <div className="dashboard-header">
         <h3
-          className="text-xl font-semibold mb-4"
+          className=""
           style={{
             fontFamily: "Montserrat, sans-serif",
             fontWeight: 700,
