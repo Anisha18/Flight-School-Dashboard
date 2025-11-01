@@ -7,7 +7,7 @@ const {
   streamImage,
   streamByObjectKey,
 } = require("../controllers/mediaController");
-
+// Import the Lesson model
 const Lesson = require("../models/lessonModel");
 const {
   minioClient,
@@ -15,10 +15,10 @@ const {
   deleteFileFromMinio,
   bucketName,
 } = require("../utils/minioUpload");
-
+// Mock the Lesson model and minioUpload utils
 jest.mock("../models/lessonModel");
 jest.mock("../utils/minioUpload");
-
+// Helper to create mock request and response objects
 const mockReq = (
   body = {},
   files = {},
@@ -32,7 +32,7 @@ const mockReq = (
   query,
   headers,
 });
-
+// Mock response object
 const mockRes = () => {
   const res = {};
   res.status = jest.fn().mockReturnThis();
@@ -41,7 +41,7 @@ const mockRes = () => {
   res.end = jest.fn();
   return res;
 };
-
+// Tests for mediaController
 describe("Media Controller Tests", () => {
   let req;
   let res;
@@ -50,7 +50,7 @@ describe("Media Controller Tests", () => {
     jest.clearAllMocks();
     res = mockRes();
   });
-
+// Tests for uploadSingle
   describe("uploadSingle", () => {
     it("should upload a file and return 201", async () => {
       const mockFile = { name: "test.pdf" };
@@ -68,7 +68,7 @@ describe("Media Controller Tests", () => {
         file: mockMeta,
       });
     });
-
+// Test: 400 if no file uploaded
     it("should return 400 if no file uploaded", async () => {
       req = mockReq({}, {});
       await uploadSingle(req, res);
@@ -77,7 +77,7 @@ describe("Media Controller Tests", () => {
         message: "No file uploaded. Use form field 'file'.",
       });
     });
-
+// Test: 500 if upload fails
     it("should return 500 if upload fails", async () => {
       const mockFile = { name: "test.pdf" };
       uploadFileToMinio.mockRejectedValue(new Error("Fail"));
@@ -89,7 +89,7 @@ describe("Media Controller Tests", () => {
       expect(res.json).toHaveBeenCalledWith({ message: "Fail" });
     });
   });
-
+// Tests for convertLessonPptToDrafts
   describe("convertLessonPptToDrafts", () => {
     it("should return 404 if lesson not found", async () => {
       Lesson.findById.mockResolvedValue(null);
@@ -98,7 +98,7 @@ describe("Media Controller Tests", () => {
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ message: "Lesson not found" });
     });
-
+// Test: 400 if lesson media not PPT/PPTX
     it("should return 400 if lesson media is not PPT/PPTX", async () => {
       Lesson.findById.mockResolvedValue({ media: { kind: "pdf" } });
       req = mockReq({}, {}, { lessonId: "lesson1" });
@@ -108,7 +108,7 @@ describe("Media Controller Tests", () => {
         message: "Lesson media is not PPT/PPTX",
       });
     });
-
+// Test: 500 on internal error
     it("should return 500 on internal error", async () => {
       Lesson.findById.mockRejectedValue(new Error("DB error"));
       req = mockReq({}, {}, { lessonId: "lesson1" });
@@ -119,7 +119,7 @@ describe("Media Controller Tests", () => {
         error: "DB error",
       });
     });
-
+// Test: Happy path conversion
     it("should convert PPTX to PNGs and save pages (happy path)", async () => {
       const os = require("os");
       const p = require("path");
@@ -199,7 +199,7 @@ describe("Media Controller Tests", () => {
       });
     });
   });
-
+//  describe tests for deleteObject
   describe("deleteObject", () => {
     it("should delete object successfully", async () => {
       req = mockReq({}, {}, { objectKey: "key1" });
@@ -225,7 +225,7 @@ describe("Media Controller Tests", () => {
       expect(res.json).toHaveBeenCalledWith({ message: "Fail" });
     });
   });
-
+// Tests for streamImage
   describe("streamImage", () => {
     it("should return 400 if fileName missing", async () => {
       req = mockReq({}, {}, {});
@@ -235,7 +235,7 @@ describe("Media Controller Tests", () => {
         message: "fileName is required",
       });
     });
-
+// Test: Successful image streaming
     it("should stream image successfully", async () => {
       const mockStream = { on: jest.fn(), pipe: jest.fn() };
       minioClient.statObject.mockResolvedValue({
@@ -264,7 +264,7 @@ describe("Media Controller Tests", () => {
       expect(res.json).toHaveBeenCalledWith({ message: "Image not found" });
     });
   });
-
+// Tests for streamByObjectKey
   describe("streamByObjectKey", () => {
     it("should return 400 if key missing", async () => {
       req = mockReq({}, {}, {});
@@ -283,7 +283,7 @@ describe("Media Controller Tests", () => {
       expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "image/png");
       expect(mockStream.pipe).toHaveBeenCalledWith(res);
     });
-
+// Test: 404 if getObject fails
     it("should return 404 if getObject fails", async () => {
       minioClient.getObject.mockRejectedValue(new Error("Not found"));
       req = mockReq({}, {}, { key: "key.png" });
@@ -292,7 +292,7 @@ describe("Media Controller Tests", () => {
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ message: "Object not found" });
     });
-
+// Test: does not call status if headers already sent
     it("should not call status if headers already sent", async () => {
       const stream = {
         on: jest.fn(),
@@ -305,7 +305,7 @@ describe("Media Controller Tests", () => {
       await streamByObjectKey(req, res);
       expect(res.status).not.toHaveBeenCalled();
     });
-
+//  test: handles error event in stream
     it("should handle error event in streamByObjectKey", async () => {
       const mockStream = {
         on: jest.fn((e, cb) => {
@@ -321,7 +321,7 @@ describe("Media Controller Tests", () => {
     });
   });
 });
-
+//  unit tests for uploadSlideDraft
 describe("uploadSlideDraft", () => {
   it("should return 400 if no file is uploaded", async () => {
     const req = mockReq({}, {});
@@ -342,7 +342,7 @@ describe("uploadSlideDraft", () => {
       message: "Only PNG slides are accepted.",
     });
   });
-
+// Test: Successful PNG slide draft upload
   it("should upload a PNG slide draft successfully", async () => {
     const buf = Buffer.from([1, 2, 3, 4]);
     const req = mockReq(
@@ -373,7 +373,7 @@ describe("uploadSlideDraft", () => {
       })
     );
   });
-
+// Test: Upload from tempFilePath
   it("should read from tempFilePath and upload successfully", async () => {
     const os = require("os");
     const p = require("path");
@@ -414,7 +414,7 @@ describe("uploadSlideDraft", () => {
 
     await fspLocal.unlink(tmpFile);
   });
-
+// size limit test
   it("should read from path property and return 413 when too large", async () => {
     const fspLocal = require("fs/promises");
     const p = require("path");
@@ -455,7 +455,7 @@ describe("uploadSlideDraft", () => {
     expect(res.json).toHaveBeenCalledWith({ message: "upload fail" });
   });
 });
-
+// streamLessonMedia tests
 describe("streamLessonMedia", () => {
   let req, res;
 
@@ -472,7 +472,7 @@ describe("streamLessonMedia", () => {
       headers: {},
     };
   });
-
+// status 404 if lesson not found
   it("should return 404 if lesson not found", async () => {
     Lesson.findById.mockImplementation(() => ({
       lean: () => Promise.resolve(null),
@@ -483,7 +483,7 @@ describe("streamLessonMedia", () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ message: "Lesson not found" });
   });
-
+// 404 if media not found
   it("should return 404 if media not found", async () => {
     Lesson.findById.mockImplementation(() => ({
       lean: () => Promise.resolve({ media: {} }),
@@ -510,7 +510,7 @@ describe("streamLessonMedia", () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.end).toHaveBeenCalledWith("Media file not found in storage.");
   });
-
+// 206 for range request
   it("should return 206 and stream video with range request", async () => {
     const lesson = {
       media: { objectKey: "lesson-media-key", mime: "video/mp4" },
@@ -535,7 +535,7 @@ describe("streamLessonMedia", () => {
     expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "video/mp4");
     expect(stream.pipe).toHaveBeenCalledWith(res);
   });
-
+// 416 for invalid range
   it("should return 416 for invalid range request", async () => {
     const lesson = {
       media: { objectKey: "lesson-media-key", mime: "video/mp4" },
@@ -554,7 +554,7 @@ describe("streamLessonMedia", () => {
     expect(res.status).toHaveBeenCalledWith(416);
     expect(res.end).toHaveBeenCalled();
   });
-
+// correct headers for PDF and PPTX
   it("should stream PDF with correct headers", async () => {
     const lesson = {
       media: { objectKey: "lesson-media-key", mime: "application/pdf" },
@@ -581,7 +581,7 @@ describe("streamLessonMedia", () => {
     expect(res.setHeader).toHaveBeenCalledWith("Content-Length", "1000");
     expect(stream.pipe).toHaveBeenCalledWith(res);
   });
-
+// correct headers for PPTX
   it("should stream PPTX with correct headers", async () => {
     const lesson = {
       media: {
@@ -611,7 +611,7 @@ describe("streamLessonMedia", () => {
     expect(res.setHeader).toHaveBeenCalledWith("Content-Length", "1000");
     expect(stream.pipe).toHaveBeenCalledWith(res);
   });
-
+// Error during statObject
   it("should return 500 on error during streaming", async () => {
     Lesson.findById.mockImplementation(() => ({
       lean: () => Promise.resolve({ media: { objectKey: "lesson-media-key" } }),
@@ -627,7 +627,7 @@ describe("streamLessonMedia", () => {
       "Server error during media stream setup."
     );
   });
-
+// Error during stream.pipe
   it("should handle error during stream.pipe", async () => {
     const lesson = {
       media: { objectKey: "lesson-media-key", mime: "application/pdf" },
@@ -652,7 +652,7 @@ describe("streamLessonMedia", () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.end).toHaveBeenCalledWith("Stream error");
   });
-
+// Full video stream when no range header
   it("should stream full video when no range header", async () => {
     const lesson = { media: { objectKey: "lesson.mp4", mime: "video/mp4" } };
     const stat = { size: 2000 };
@@ -669,7 +669,7 @@ describe("streamLessonMedia", () => {
     expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "video/mp4");
     expect(stream.pipe).toHaveBeenCalledWith(res);
   });
-
+// headers already sent case
   it("should skip setting status when headers already sent", async () => {
     res.headersSent = true;
     Lesson.findById.mockImplementation(() => ({
@@ -691,7 +691,7 @@ describe("streamLessonMedia", () => {
     expect(res.status).toHaveBeenCalledWith(416);
   });
 });
-
+// Tests for streamLessonSlide
 describe("streamLessonSlide", () => {
   let req, res;
 
@@ -706,7 +706,7 @@ describe("streamLessonSlide", () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ message: "Invalid slide index" });
   });
-
+// 404 if lesson not found
   it("should return 404 if lesson not found", async () => {
     Lesson.findById.mockImplementation(() => ({
       lean: () => Promise.resolve(null),
@@ -716,7 +716,7 @@ describe("streamLessonSlide", () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ message: "Lesson not found" });
   });
-
+// 404 if slide or objectKey missing
   it("should return 404 if slide or object missing", async () => {
     Lesson.findById.mockImplementation(() => ({
       lean: () => Promise.resolve({ media: { kind: "pptx", pages: [] } }),
@@ -734,7 +734,7 @@ describe("streamLessonSlide", () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ message: "Slide object missing" });
   });
-
+// Successful slide streaming
   it("should stream slide PNG successfully", async () => {
     const mockStream = { on: jest.fn(), pipe: jest.fn() };
     Lesson.findById.mockImplementation(() => ({
@@ -760,7 +760,7 @@ describe("streamLessonSlide", () => {
     );
     expect(mockStream.pipe).toHaveBeenCalledWith(res);
   });
-
+// 400 if lesson kind not ppt/pptx/pdf
   it("should return 400 if lesson kind is not ppt/pptx/pdf", async () => {
     Lesson.findById.mockImplementation(() => ({
       lean: () => Promise.resolve({ media: { kind: "mp4" } }),
@@ -772,7 +772,7 @@ describe("streamLessonSlide", () => {
       message: "Slides are only available for PDF or PPT/PPTX lessons",
     });
   });
-
+// 500 if getObject fails
   it("should return 500 when getObject throws error", async () => {
     Lesson.findById.mockImplementation(() => ({
       lean: () =>
@@ -789,7 +789,7 @@ describe("streamLessonSlide", () => {
     );
   });
 });
-
+// Tests for finalizeSlides
 describe("finalizeSlides", () => {
   let req, res;
 
@@ -804,7 +804,7 @@ describe("finalizeSlides", () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ message: "draftGroupId required" });
   });
-
+// 404 if lesson not found
   it("should return 404 if lesson not found", async () => {
     Lesson.findById.mockResolvedValue(null);
     req = mockReq({ draftGroupId: "dg1" }, {}, { lessonId: "lesson1" });
@@ -812,7 +812,7 @@ describe("finalizeSlides", () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ message: "Lesson not found" });
   });
-
+// 400 if no draft slides found
   it("should return 400 if no draft slides found", async () => {
     Lesson.findById.mockResolvedValue({ media: {} });
 
@@ -837,7 +837,7 @@ describe("finalizeSlides", () => {
       message: "No draft slide images found",
     });
   });
-
+// Successful finalize with and without keeping drafts
   it("should finalize slides and remove drafts when keepDrafts is false", async () => {
     const lesson = {
       media: { pages: [{ objectKey: "lessons/lesson1/slides/old.png" }] },
@@ -934,7 +934,7 @@ describe("finalizeSlides", () => {
       expect.objectContaining({ error: "DB fail" })
     );
   });
-
+// 500 if copyObject fails
   it("should return 500 if finalize operation fails", async () => {
     Lesson.findById.mockResolvedValue({ save: jest.fn() });
     minioClient.copyObject.mockRejectedValue(new Error("copy fail"));

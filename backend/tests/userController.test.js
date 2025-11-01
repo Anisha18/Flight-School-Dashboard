@@ -4,43 +4,43 @@ const {
   getStudentById,
   updateStudentStatus,
 } = require("../controllers/userController");
-
+// Import models
 const User = require("../models/userModel");
 const ExamRecord = require("../models/examRecordModel");
 const QuestionRecord = require("../models/questionRecordModel");
 const Enrollment = require("../models/enrolmentModel");
-
+// Import validationResult
 const { validationResult } = require("express-validator");
-
+// Mock models and validationResult
 jest.mock("../models/userModel");
 jest.mock("../models/examRecordModel");
 jest.mock("../models/questionRecordModel");
 jest.mock("../models/enrolmentModel");
 jest.mock("express-validator");
-
+// Helper functions to mock req and res
 const mockReq = (body = {}, params = {}, query = {}, headers = {}) => ({
   body,
   params,
   query,
   headers,
 });
-
+// Mock response object
 const mockRes = () => {
   const res = {};
   res.status = jest.fn().mockReturnThis();
   res.json = jest.fn().mockReturnThis();
   return res;
 };
-
+// Tests for userController
 describe("User Controller", () => {
   let req;
   let res;
-
+// Reset mocks before each test
   beforeEach(() => {
     jest.clearAllMocks();
     res = mockRes();
   });
-
+// Tests for createUser
   describe("createUser", () => {
     it("should return 201 and created user on success", async () => {
       validationResult.mockReturnValue({ isEmpty: () => true });
@@ -66,7 +66,7 @@ describe("User Controller", () => {
         populate: jest.fn().mockReturnThis(),
         lean: jest.fn().mockResolvedValue(savedUser),
       });
-
+// Prepare request
       req = mockReq({
         firstName: "John",
         lastName: "Doe",
@@ -81,7 +81,7 @@ describe("User Controller", () => {
         expect.objectContaining({ id: savedId, email: "john@example.com" })
       );
     });
-
+// Validation failure test
     it("should return 400 when validation fails", async () => {
       validationResult.mockReturnValue({
         isEmpty: () => false,
@@ -108,7 +108,7 @@ describe("User Controller", () => {
         message: "Email already exists",
       });
     });
-
+// Unexpected error test
     it("should return 500 on unexpected error", async () => {
       validationResult.mockReturnValue({ isEmpty: () => true });
       User.findOne.mockReturnValue({
@@ -122,7 +122,7 @@ describe("User Controller", () => {
       });
     });
   });
-
+// Tests for listStudents
   describe("listStudents", () => {
     it("should return combined student list", async () => {
       const overall = [
@@ -135,7 +135,7 @@ describe("User Controller", () => {
           overallTheoryCompleted: "50%",
         },
       ];
-
+//query mocks
       const exams = [
         { userId: "u1", mostRecentExamResults: "80%", examReadiness: "High" },
       ];
@@ -167,14 +167,14 @@ describe("User Controller", () => {
         })
       );
     });
-
+// should return empty list when no students found
     it("should call next on aggregate failure", async () => {
       User.aggregate.mockRejectedValue(new Error("agg fail"));
       const next = jest.fn();
       await listStudents(mockReq(), res, next);
       expect(next).toHaveBeenCalled();
     });
-
+// Test weakestArea inclusion
     it("should include weakestArea when ExamRecord.aggregate returns a tag", async () => {
       const uid = "507f1f77bcf86cd799439016";
       const overall = [
@@ -204,7 +204,7 @@ describe("User Controller", () => {
       const callArg = res.json.mock.calls[0][0];
       expect(callArg.students[0].weakestArea).toBe("AERO");
     });
-
+// Test weakestArea fallback
     it("should return '-' for weakestArea when no exam records exist", async () => {
       // Overall theory has one student
       User.aggregate
@@ -222,7 +222,7 @@ describe("User Controller", () => {
       expect(student.weakestArea).toBe("-");
     });
   });
-
+// Tests for getStudentById
   describe("getStudentById", () => {
     it("should return student details when found", async () => {
       const student = {
@@ -254,7 +254,7 @@ describe("User Controller", () => {
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ message: "Student not found" });
     });
-
+// should return 500 on internal error
     it("should return 500 on internal error", async () => {
       User.aggregate.mockRejectedValue(new Error("boom"));
       req = mockReq({}, { id: "id1" });
@@ -264,7 +264,7 @@ describe("User Controller", () => {
         expect.objectContaining({ message: "Internal server error" })
       );
     });
-
+// Test computation of progress and results
     it("should compute theoryProgress, subjectBreakdowns and courseExamResults when enrollments and exams present", async () => {
       const studentId = "507f1f77bcf86cd799439013";
       const student = {
@@ -327,7 +327,7 @@ describe("User Controller", () => {
       ).toBe(true);
     });
   });
-
+// unit tests for updateStudentStatus
   describe("updateStudentStatus", () => {
     it("should update and return student status", async () => {
       const updated = {
@@ -352,7 +352,7 @@ describe("User Controller", () => {
         })
       );
     });
-
+// should return 400 if enabled missing/invalid
     it("should return 400 if enabled missing/invalid", async () => {
       req = mockReq({ enabled: "yes" }, { id: "id1" });
       await updateStudentStatus(req, res);
@@ -371,7 +371,7 @@ describe("User Controller", () => {
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ message: "Student not found" });
     });
-
+// should return 500 on error
     it("should return 500 on error", async () => {
       User.findByIdAndUpdate = jest.fn().mockReturnValue({
         lean: jest.fn().mockRejectedValue(new Error("fail")),

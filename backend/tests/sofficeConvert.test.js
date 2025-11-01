@@ -2,7 +2,7 @@ const os = require("os");
 const path = require("path");
 const fsp = require("fs/promises");
 const child_process = require("child_process");
-
+// Mock child_process.spawn
 jest.spyOn(child_process, "spawn").mockImplementation((cmd, args, opts) => {
   const events = {};
   const proc = {
@@ -18,13 +18,13 @@ jest.spyOn(child_process, "spawn").mockImplementation((cmd, args, opts) => {
   });
   return proc;
 });
-
+// Import sofficeConvert utilities
 const {
   ensureTmpDir,
   rimraf,
   sofficeConvertToPngs,
 } = require("../utils/sofficeConvert");
-
+// Tests for sofficeConvert utilities
 describe("sofficeConvert utils", () => {
   test("ensureTmpDir creates a directory with prefix", async () => {
     const tmp = await ensureTmpDir("pptconv-test-");
@@ -33,7 +33,7 @@ describe("sofficeConvert utils", () => {
     await fsp.writeFile(path.join(tmp, "t.txt"), "x");
     await rimraf(tmp);
   });
-
+// Test sofficeConvertToPngs normal operation
   test("sofficeConvertToPngs renames generated pngs and returns list", async () => {
     const tmpBase = path.join(os.tmpdir(), `pptconv-test-${Date.now()}`);
     const outDir = path.join(tmpBase, "out");
@@ -57,7 +57,7 @@ describe("sofficeConvert utils", () => {
     expect(exists0.isFile()).toBe(true);
     await rimraf(tmpBase);
   });
-
+// Test when no PDF is produced
   test("sofficeConvertToPngs throws when no pdf produced", async () => {
     const tmpBase = path.join(os.tmpdir(), `pptconv-test-${Date.now()}`);
     const outDir = path.join(tmpBase, "out");
@@ -71,12 +71,12 @@ describe("sofficeConvert utils", () => {
 
     await rimraf(tmpBase);
   });
-
+// Test rimraf on non-existent path
   test("rimraf safely ignores non-existent paths", async () => {
     // Should not throw even if target doesn't exist
     await expect(rimraf("/non/existent/path")).resolves.toBeUndefined();
   });
-
+// Test sofficeConvertToPngs fallback for PDF detection
   test("sofficeConvertToPngs handles fallback PDF file detection", async () => {
     const tmpBase = path.join(os.tmpdir(), `pptconv-fallback-${Date.now()}`);
     const outDir = path.join(tmpBase, "out");
@@ -96,7 +96,7 @@ describe("sofficeConvert utils", () => {
 
     await rimraf(tmpBase);
   });
-
+// Test empty PDF handling
   test("sofficeConvertToPngs throws when generated PDF is empty", async () => {
     const tmpBase = path.join(os.tmpdir(), `pptconv-empty-${Date.now()}`);
     const outDir = path.join(tmpBase, "out");
@@ -113,7 +113,7 @@ describe("sofficeConvert utils", () => {
 
     await rimraf(tmpBase);
   });
-
+// Tests for run() error and timeout behaviours
   describe("run() error and timeout behaviours", () => {
     afterEach(() => {
       jest.resetModules();
@@ -143,7 +143,7 @@ describe("sofficeConvert utils", () => {
       }));
 
       const { sofficeConvertToPngs } = require("../utils/sofficeConvert");
-
+// Prepare temp dirs
       const tmpBase = path.join(os.tmpdir(), `pptconv-err-${Date.now()}`);
       const outDir = path.join(tmpBase, "out");
       await fsp.mkdir(outDir, { recursive: true });
@@ -155,7 +155,7 @@ describe("sofficeConvert utils", () => {
       );
       await rimraf(tmpBase);
     });
-
+// Test soffice run timeout
     test("soffice run rejects on non-zero exit code", async () => {
       jest.resetModules();
       jest.doMock("child_process", () => ({

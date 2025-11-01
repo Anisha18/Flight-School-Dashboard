@@ -1,22 +1,4 @@
-// tests/groupController.test.js
-//
-// Purpose:
-// - Unit test the following functions of groupController:
-//   1) createGroup
-//   2) getAllGroups
-//   3) getUsersWithGroups
-//   4) updateGroup
-//   5) addUserToGroup
-//   6) removeUserFromGroup
-//   7) deleteGroupAndCleanup
-//   8) getUnassignedUsers
-//
-// Notes on mocking Mongoose:
-// - Mongoose query methods are chainable (e.g., find().select().lean()).
-// - In tests, we return a "chain" object where each method is a jest.fn()
-//   that returns `this` (mockReturnThis()) so the chain can continue.
-// - For constructor + save(), we mock the model constructor and the instance.save() method.
-//
+
 
 const {
   createGroup,
@@ -41,14 +23,14 @@ const mockReq = (body = {}, query = {}, params = {}) => ({
   query,
   params,
 });
-
+// Minimal res mock with status and json methods
 const mockRes = () => {
   const res = {};
   res.status = jest.fn().mockReturnThis();
   res.json = jest.fn().mockReturnThis();
   return res;
 };
-
+// Tests for groupController.js
 describe("groupController - functions", () => {
   let req;
   let res;
@@ -64,15 +46,12 @@ describe("groupController - functions", () => {
     errorSpy?.mockRestore();
     warnSpy?.mockRestore();
   });
-
+// Reset mocks before each test
   beforeEach(() => {
     jest.clearAllMocks();
     res = mockRes();
   });
 
-  // ==========================================================================================
-  // createGroup
-  // ==========================================================================================
   describe("createGroup", () => {
     const NOW = new Date("2024-01-01T00:00:00.000Z");
     const name = "Alpha";
@@ -89,12 +68,7 @@ describe("groupController - functions", () => {
       return chain;
     };
 
-    /**
-     * Test: Responds 400 when name is missing/blank (trim).
-     * Scenario: req.body.name = "   "
-     * Expected: 400 + { message: "Group name is required" }
-     * Side effect: Should not hit DB (no Group.findOne call).
-     */
+   // it: Responds 400 when name is missing/blank (after trim)
     it("400 when name is missing/blank (trim)", async () => {
       req = mockReq({ name: "   " });
       await createGroup(req, res);
@@ -106,11 +80,7 @@ describe("groupController - functions", () => {
       expect(Group.findOne).not.toHaveBeenCalled();
     });
 
-    /**
-     * Test: Responds 409 when duplicate exists (case-insensitive).
-     * Scenario: Duplicate is found by findOne().collation().lean()
-     * Expected: 409 + { message: "Group name already exists" }
-     */
+    // it: Responds 409 when duplicate group name exists (case-insensitive via collation)
     it("409 when duplicate exists (case-insensitive via collation)", async () => {
       const chain = makeDupCheckChain({ _id: "dup" });
 
@@ -162,11 +132,7 @@ describe("groupController - functions", () => {
       });
     });
 
-    /**
-     * Test: Responds 500 when save throws.
-     * Scenario: No duplicate; save rejects.
-     * Expected: 500 + { message: "Failed to create group" }
-     */
+   // Test: Responds 500 when save throws.
     it("500 when save throws", async () => {
       makeDupCheckChain(null); // no duplicate
 
@@ -184,11 +150,7 @@ describe("groupController - functions", () => {
       });
     });
 
-    /**
-     * Test: Responds 500 when duplicate-check chain throws.
-     * Scenario: findOne().collation().lean() rejects
-     * Expected: 500 + { message: "Failed to create group" }
-     */
+    // Test: Responds 500 when duplicate check throws.
     it("500 when duplicate check throws", async () => {
       const chain = {
         collation: jest.fn().mockReturnThis(),
@@ -206,16 +168,14 @@ describe("groupController - functions", () => {
     });
   });
 
-  // ==========================================================================================
-  // getAllGroups
-  // ==========================================================================================
+ // getAllGroups
   describe("getAllGroups", () => {
     const mockGroups = [
       { _id: "g1", name: "Alpha" },
       { _id: "g2", name: "Beta" },
     ];
 
-    // Helper: mock the chain for Group.find().select().lean()
+    
     const makeFindChain = (resolved, rejectErr) => {
       const chain = {
         select: jest.fn().mockReturnThis(),
@@ -227,11 +187,7 @@ describe("groupController - functions", () => {
       return chain;
     };
 
-    /**
-     * Test: Responds 200 with list of groups.
-     * Scenario: Query succeeds and returns array.
-     * Expected: res.json(groups), no res.status call (defaults to 200).
-     */
+    
     it("200 returns groups", async () => {
       const chain = makeFindChain(mockGroups);
 
@@ -246,11 +202,7 @@ describe("groupController - functions", () => {
       expect(res.status).not.toHaveBeenCalled();
     });
 
-    /**
-     * Test: Responds 500 when query fails.
-     * Scenario: find().select().lean() rejects
-     * Expected: 500 + { message: "Failed to fetch groups" }
-     */
+    
     it("500 when query fails", async () => {
       makeFindChain(null, new Error("DB read error"));
 
@@ -264,11 +216,9 @@ describe("groupController - functions", () => {
     });
   });
 
-  // ==========================================================================================
-  // getUsersWithGroups
-  // ==========================================================================================
+  
   describe("getUsersWithGroups", () => {
-    // What the DB returns (with nested group docs)
+   
     const mockUsersRaw = [
       {
         _id: "u1",
@@ -289,7 +239,7 @@ describe("groupController - functions", () => {
       },
     ];
 
-    // What the controller maps to (only group names)
+    
     const expectedMapped = [
       {
         _id: "u1",
@@ -300,7 +250,6 @@ describe("groupController - functions", () => {
       { _id: "u2", firstName: "Bob", lastName: "Yellow", groups: ["Alpha"] },
     ];
 
-    // Helper: mock chain for User.find().select().populate().sort().lean()
     const makeUserFindChain = (resolved, rejectErr) => {
       const chain = {
         select: jest.fn().mockReturnThis(),
@@ -314,11 +263,7 @@ describe("groupController - functions", () => {
       return chain;
     };
 
-    /**
-     * Test: No filters ⇒ returns enabled users mapped to group names.
-     * Scenario: req.query empty; controller adds { enabled: true }
-     * Expected: res.json(mapped users)
-     */
+   
     it("no filters ⇒ returns enabled users mapped to names", async () => {
       const chain = makeUserFindChain(mockUsersRaw);
 
@@ -339,11 +284,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith(expectedMapped);
     });
 
-    /**
-     * Test: Filter by groupId ⇒ controller queries by groups: <id>.
-     * Scenario: req.query.groupId exists
-     * Expected: res.json(mapped users), User.find called with { enabled: true, groups: groupId }
-     */
+  
     it("filter by groupId ⇒ adds groups: <id> to query", async () => {
       const chain = makeUserFindChain(mockUsersRaw);
 
@@ -361,13 +302,9 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith(expectedMapped);
     });
 
-    /**
-     * Test: Filter by groupName ⇒ resolves the group _id first, then queries users by that _id.
-     * Scenario: req.query.groupName exists and Group.findOne returns {_id}
-     * Expected: res.json(mapped users), Group.findOne called with { name }, then User.find with groups: <resolved _id>
-     */
+ 
     it("filter by groupName ⇒ resolves to groupId and queries users", async () => {
-      // Mock Group.findOne({ name }).select("_id")
+     
       const findOneChain = {
         select: jest.fn().mockResolvedValue({ _id: "g2" }),
       };
@@ -388,11 +325,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith(expectedMapped);
     });
 
-    /**
-     * Test: Filter by groupName but group not found ⇒ early return [] (no User.find).
-     * Scenario: Group.findOne returns null
-     * Expected: res.json([]) and User.find not called
-     */
+  
     it("filter by groupName but group not found ⇒ returns []", async () => {
       const findOneChain = {
         select: jest.fn().mockResolvedValue(null),
@@ -409,11 +342,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith([]);
     });
 
-    /**
-     * Test: Responds 500 when users query chain fails.
-     * Scenario: User.find().select().populate().sort().lean() rejects
-     * Expected: 500 + { message: "Failed to fetch users with groups" }
-     */
+    
     it("500 when User.find chain fails", async () => {
       makeUserFindChain(null, new Error("user read error"));
 
@@ -426,11 +355,7 @@ describe("groupController - functions", () => {
       });
     });
 
-    /**
-     * Test: Responds 500 when Group.findOne (by name) fails.
-     * Scenario: Group.findOne({ name }).select("_id") rejects
-     * Expected: 500 + { message: "Failed to fetch users with groups" }
-     */
+ 
     it("500 when Group.findOne (by name) fails", async () => {
       const findOneChain = {
         select: jest.fn().mockRejectedValue(new Error("group read error")),
@@ -447,15 +372,9 @@ describe("groupController - functions", () => {
     });
   });
 
-  // ==========================================================================================
-  // updateGroup
-  // ==========================================================================================
+
   describe("updateGroup", () => {
-    /**
-     * Test: Responds with updatedGroup when found.
-     * Scenario: Group.findByIdAndUpdate resolves to updated doc.
-     * Expected: res.json(updatedGroup)
-     */
+   // Test: Success ⇒ returns updated group.
     it("returns updated group on success", async () => {
       const updated = { _id: "g1", name: "NewName" };
       Group.findByIdAndUpdate.mockResolvedValue(updated);
@@ -472,11 +391,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith(updated);
     });
 
-    /**
-     * Test: Responds 404 when group not found.
-     * Scenario: Group.findByIdAndUpdate resolves null.
-     * Expected: 404 + { message: "Group not found" }
-     */
+   // Test: Responds 404 when group not found.
     it("404 when group not found", async () => {
       Group.findByIdAndUpdate.mockResolvedValue(null);
 
@@ -488,11 +403,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith({ message: "Group not found" });
     });
 
-    /**
-     * Test: Responds 500 on DB error.
-     * Scenario: Group.findByIdAndUpdate rejects.
-     * Expected: 500 + { message: "Failed to update group name" }
-     */
+    // Test: Responds 500 when query throws.
     it("500 when update throws", async () => {
       Group.findByIdAndUpdate.mockRejectedValue(new Error("db fail"));
 
@@ -507,15 +418,9 @@ describe("groupController - functions", () => {
     });
   });
 
-  // ==========================================================================================
-  // addUserToGroup
-  // ==========================================================================================
+ 
   describe("addUserToGroup", () => {
-    /**
-     * Test: Success ⇒ returns updated user with groups populated.
-     * Scenario: User.findByIdAndUpdate + .populate resolves user doc.
-     * Expected: res.json(user)
-     */
+  // Test: Success ⇒ returns updated user after adding group.
     it("success ⇒ returns updated user", async () => {
       const updatedUser = { _id: "u1", groups: [{ _id: "g1", name: "Alpha" }] };
       const chain = { populate: jest.fn().mockResolvedValue(updatedUser) };
@@ -534,11 +439,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith(updatedUser);
     });
 
-    /**
-     * Test: Responds 404 when user not found.
-     * Scenario: populate resolves null.
-     * Expected: 404 + { message: "User not found" }
-     */
+    // Test: Responds 404 when user not found.
     it("404 when user not found", async () => {
       const chain = { populate: jest.fn().mockResolvedValue(null) };
       User.findByIdAndUpdate.mockReturnValue(chain);
@@ -551,11 +452,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith({ message: "User not found" });
     });
 
-    /**
-     * Test: Responds 500 when query throws.
-     * Scenario: populate rejects.
-     * Expected: 500 + { message: "Failed to add user to group" }
-     */
+    // Test: Responds 500 when query throws.
     it("500 when query throws", async () => {
       const chain = {
         populate: jest.fn().mockRejectedValue(new Error("fail")),
@@ -573,15 +470,9 @@ describe("groupController - functions", () => {
     });
   });
 
-  // ==========================================================================================
-  // removeUserFromGroup
-  // ==========================================================================================
+// Remove user from group
   describe("removeUserFromGroup", () => {
-    /**
-     * Test: Success ⇒ returns updated user after removing group.
-     * Scenario: User.findByIdAndUpdate + .populate resolves updated doc.
-     * Expected: res.json(user)
-     */
+    // Test: Success ⇒ returns updated user after removing group.
     it("success ⇒ returns updated user", async () => {
       const updatedUser = { _id: "u1", groups: [] };
       const chain = { populate: jest.fn().mockResolvedValue(updatedUser) };
@@ -600,11 +491,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith(updatedUser);
     });
 
-    /**
-     * Test: Responds 404 when user not found.
-     * Scenario: populate resolves null.
-     * Expected: 404 + { message: "User not found" }
-     */
+    // Test: Responds 404 when user not found.
     it("404 when user not found", async () => {
       const chain = { populate: jest.fn().mockResolvedValue(null) };
       User.findByIdAndUpdate.mockReturnValue(chain);
@@ -617,11 +504,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith({ message: "User not found" });
     });
 
-    /**
-     * Test: Responds 500 when DB throws.
-     * Scenario: populate rejects.
-     * Expected: 500 + { message: "Failed to remove user from group" }
-     */
+    // Test: Responds 500 when query throws.
     it("500 when DB error", async () => {
       const chain = { populate: jest.fn().mockRejectedValue(new Error("err")) };
       User.findByIdAndUpdate.mockReturnValue(chain);
@@ -637,15 +520,9 @@ describe("groupController - functions", () => {
     });
   });
 
-  // ==========================================================================================
   // deleteGroupAndCleanup
-  // ==========================================================================================
   describe("deleteGroupAndCleanup", () => {
-    /**
-     * Test: Success ⇒ removes group from users and deletes group doc.
-     * Scenario: updateMany modifies users, deleteOne deletes group.
-     * Expected: res.json({ ok:true, removedFromUsers, deletedGroupId })
-     */
+    // Test: Success ⇒ removes group from users and deletes group.
     it("success ⇒ removes from users and deletes group", async () => {
       User.updateMany.mockResolvedValue({ modifiedCount: 2 });
       Group.deleteOne.mockResolvedValue({ deletedCount: 1 });
@@ -666,11 +543,7 @@ describe("groupController - functions", () => {
       });
     });
 
-    /**
-     * Test: Responds 404 when group not found.
-     * Scenario: updateMany.modifiedCount = 0, deleteOne.deletedCount = 0
-     * Expected: 404 + { message: "Group not found" }
-     */
+   // Test: Responds 404 when group not found.
     it("404 when group not found", async () => {
       User.updateMany.mockResolvedValue({ modifiedCount: 0 });
       Group.deleteOne.mockResolvedValue({ deletedCount: 0 });
@@ -683,11 +556,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith({ message: "Group not found" });
     });
 
-    /**
-     * Test: Responds 500 when DB throws.
-     * Scenario: updateMany or deleteOne rejects.
-     * Expected: 500 + { message: "Failed to delete group" }
-     */
+    // Test: Responds 500 when DB throws.
     it("500 when DB throws", async () => {
       User.updateMany.mockRejectedValue(new Error("fail"));
 
@@ -702,10 +571,8 @@ describe("groupController - functions", () => {
     });
   });
 
-  // ==========================================================================================
-  // getUnassignedUsers
-  // ==========================================================================================
-  describe("getUnassignedUsers", () => {
+    // getUnassignedUsers
+    describe("getUnassignedUsers", () => {
     const mockUsers = [
       {
         _id: "u1",
@@ -743,11 +610,7 @@ describe("groupController - functions", () => {
       return chain;
     };
 
-    /**
-     * Test: Success ⇒ returns users with no groups.
-     * Scenario: User.find({ groups:$size:0, enabled:true }).lean() resolves users.
-     * Expected: res.json(mapped users with empty groups)
-     */
+    // Test: Success ⇒ returns mapped unassigned users
     it("success ⇒ returns mapped unassigned users", async () => {
       const chain = makeFindChain(mockUsers);
 
@@ -766,11 +629,7 @@ describe("groupController - functions", () => {
       expect(res.json).toHaveBeenCalledWith(expected);
     });
 
-    /**
-     * Test: Responds 500 when query fails.
-     * Scenario: User.find().select().sort().lean() rejects.
-     * Expected: 500 + { message: "Failed to fetch unassigned users" }
-     */
+    // Test: 500 when query failsS
     it("500 when query fails", async () => {
       makeFindChain(null, new Error("fail"));
 

@@ -12,17 +12,17 @@ const {
   copySafe,
   bucketName,
 } = require("../utils/minioUpload");
-
+// Mock MinIO client methods
 jest.mock("../utils/minioUpload", () => {
   const original = jest.requireActual("../utils/minioUpload");
   return { ...original };
 });
-
+// Tests for MinIO upload utilities
 describe("minioUpload utils", () => {
   beforeEach(() => {
     jest.restoreAllMocks();
   });
-
+//  buildFileUrl encodes path and respects http/https
   test("buildFileUrl encodes path and respects http/https", () => {
     const oldEnv = { ...process.env };
     process.env.MINIO_USE_SSL = "true";
@@ -42,7 +42,7 @@ describe("minioUpload utils", () => {
 
     process.env = oldEnv;
   });
-
+// uploadFileToMinio validations
   test("uploadFileToMinio throws when no file or invalid mimetype", async () => {
     await expect(uploadFileToMinio()).rejects.toThrow("No file provided.");
 
@@ -53,7 +53,7 @@ describe("minioUpload utils", () => {
     };
     await expect(uploadFileToMinio(bad)).rejects.toThrow("Invalid file type");
   });
-
+// uploadFileToMinio with tempFilePath
   test("uploadFileToMinio uses fPutObject when tempFilePath present", async () => {
     minioClient.bucketExists = jest.fn().mockResolvedValue(true);
     minioClient.fPutObject = jest.fn((b, key, p, meta, cb) => cb(null));
@@ -69,7 +69,7 @@ describe("minioUpload utils", () => {
     expect(res.fileName).toBeDefined();
     expect(res.mime).toBe("application/pdf");
   });
-
+// uploadFileToMinio with buffer
   test("uploadFileToMinio uses putObject when buffer provided", async () => {
     minioClient.bucketExists = jest.fn().mockResolvedValue(true);
     minioClient.putObject = jest.fn((b, key, data, len, meta, cb) => cb(null));
@@ -85,7 +85,7 @@ describe("minioUpload utils", () => {
     expect(minioClient.putObject).toHaveBeenCalled();
     expect(res.fileUrl).toContain(bucketName);
   });
-
+// deleteFileFromMinio handles NoSuchKey gracefully
   test("deleteFileFromMinio resolves for empty key and handles NoSuchKey", async () => {
     await expect(deleteFileFromMinio()).resolves.toBeUndefined();
 
@@ -97,7 +97,7 @@ describe("minioUpload utils", () => {
       "MinIO delete failed"
     );
   });
-
+// statSafe returns null on error and value on success
   test("statSafe returns null on error and value on success", async () => {
     minioClient.statObject = jest.fn().mockRejectedValue(new Error("nope"));
     await expect(statSafe("k")).resolves.toBeNull();
@@ -114,7 +114,7 @@ describe("minioUpload utils", () => {
     minioClient.copyObject = jest.fn().mockRejectedValue(new Error("bad"));
     await expect(copySafe("d", "s")).resolves.toBe(false);
   });
-
+// ensureBucket creates bucket if not exists
   test("ensureBucket creates bucket if not exists", async () => {
     minioClient.bucketExists = jest.fn().mockResolvedValue(false);
     minioClient.makeBucket = jest.fn().mockResolvedValue();
@@ -129,7 +129,7 @@ describe("minioUpload utils", () => {
       bucketName
     );
   });
-
+// uploadFileToMinio rejects oversized files
   test("uploadFileToMinio throws when file exceeds max size", async () => {
     const bigFile = {
       name: "big.pdf",
@@ -140,7 +140,7 @@ describe("minioUpload utils", () => {
       /File exceeds server limit/
     );
   });
-
+// uploadFileToMinio rejects if no buffer and no temp path
   test("uploadFileToMinio throws if no buffer and no temp path", async () => {
     const badFile = {
       name: "file.pdf",
@@ -153,7 +153,7 @@ describe("minioUpload utils", () => {
       "No temp file path or buffer found for upload."
     );
   });
-
+// deleteFileFromMinio rejects for generic error without code
   test("deleteFileFromMinio rejects for generic error without code", async () => {
     minioClient.removeObject = jest.fn((b, k, cb) => cb(new Error("failure")));
     await expect(deleteFileFromMinio("somekey")).rejects.toThrow(

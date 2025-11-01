@@ -10,7 +10,7 @@ jest.mock("../models/instructorModel");
 const mockReq = (body = {}) => ({
   body,
 });
-
+// Mock response object
 const mockRes = () => {
   const res = {};
   res.status = jest.fn().mockReturnThis();
@@ -24,12 +24,12 @@ const MOCK_INSTRUCTOR_DATA = {
   lastName: "Doe",
   email: "jane.doe@example.com",
 };
-
+// Mock saved instructor with _id
 const MOCK_SAVED_INSTRUCTOR = {
   ...MOCK_INSTRUCTOR_DATA,
   _id: "60c7283b5f90d10015b633d9",
 };
-
+// Tests for instructorController
 describe("Instructor Controller Tests", () => {
   let req;
   let res;
@@ -38,7 +38,7 @@ describe("Instructor Controller Tests", () => {
     jest.clearAllMocks();
     res = mockRes();
   });
-
+// Tests for createInstructor
   describe("createInstructor", () => {
     it("should create a new instructor and return 201 status with the saved object", async () => {
       Instructor.mockImplementation(() => ({
@@ -58,7 +58,7 @@ describe("Instructor Controller Tests", () => {
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(MOCK_SAVED_INSTRUCTOR);
     });
-
+// Test: Handles server error during creation
     it("should handle server errors during creation and return 500 status", async () => {
       const mockError = new Error("DB write error");
 
@@ -77,7 +77,7 @@ describe("Instructor Controller Tests", () => {
       });
     });
   });
-
+// Tests for getInstructors
   describe("getInstructors", () => {
     it("should fetch all instructors and return them as JSON", async () => {
       const mockInstructorsList = [
@@ -102,7 +102,7 @@ describe("Instructor Controller Tests", () => {
       expect(res.json).toHaveBeenCalledWith(mockInstructorsList);
       expect(res.status).not.toHaveBeenCalled();
     });
-
+// Test: Handles server error during fetching
     it("should handle server errors during fetching and return 500 status", async () => {
       const mockError = new Error("DB read error");
 
