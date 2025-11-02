@@ -93,13 +93,20 @@ export default function PreviewCourse() {
 
     const kind = lesson.media?.kind?.toLowerCase();
 
-  
+    // Check for PDF/PPT/PPTX media types
     if (["ppt", "pptx", "pdf"].includes(kind)) {
       try {
         const res = await axios.get(
           `${API_BASE}/api/course/lessons/${lesson._id}/pages`
         );
-        setLessonSlides(res.data.pages || []);
+        
+        // Filter the pages to keep only visible ones.
+        // The condition `page.visible !== false` ensures pages that are `true` or `undefined` (default) are shown.
+        const visiblePages = (res.data.pages || []).filter(
+          (page) => page.visible !== false
+        );
+        
+        setLessonSlides(visiblePages); 
       } catch (e) {
         console.warn("Pages not available yet:", e.message);
       }
@@ -154,7 +161,7 @@ export default function PreviewCourse() {
     if (media) {
       const streamUrl = `${API_BASE}/api/media/lesson/${selectedLesson._id}/stream`;
 
-  
+      // Video content
       if (kind === "mp4") {
         return (
           <div className="lesson-content-display-pc">
@@ -166,7 +173,7 @@ export default function PreviewCourse() {
         );
       }
 
-    
+      // PDF/PPT slide content (already filtered for visibility in handleLessonSelect)
       if (["pdf", "ppt", "pptx"].includes(kind)) {
         return (
           <div className="lesson-content-display-pc">
@@ -186,14 +193,17 @@ export default function PreviewCourse() {
                 ))}
               </div>
             ) : (
-              <p>Pages are being generated... please check later.</p>
+              <p>
+                No visible pages available for this lesson, or pages are being
+                generated.
+              </p>
             )}
           </div>
         );
       }
     }
 
-  
+    // Manual (Text/Image) content
     if (lessonContent) {
       return (
         <div className="lesson-content-display-pc">
@@ -202,7 +212,7 @@ export default function PreviewCourse() {
       );
     }
 
-   
+    // Fallback if no media or manual content is present
     return (
       <div className="lesson-content-display-pc">
         <p>No content has been uploaded for this lesson.</p>
@@ -244,7 +254,7 @@ export default function PreviewCourse() {
         <div className="course-title-pc">{course.title}</div>
 
         <div className="course-content-columns-pc">
-       
+          {/* Course Modules Column */}
           <div className="course-modules-column-pc">
             {course.modules?.length > 0 ? (
               course.modules.map((module) => {
@@ -334,7 +344,7 @@ export default function PreviewCourse() {
             )}
           </div>
 
-          
+          {/* Lesson Content Column */}
           <div className="course-content-column-pc">
             <h2 className="column-title-pc">
               {selectedLesson ? selectedLesson.title : "Lesson Content"}
