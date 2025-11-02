@@ -8,7 +8,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
 
-// ---------------------- Inline setup ----------------------
+
 const realConsoleError = console.error;
 const realConsoleWarn = console.warn;
 
@@ -56,7 +56,7 @@ afterAll(() => {
   console.warn.mockRestore();
 });
 
-// --------------------------------- Mocks ---------------------------------
+
 jest.mock("axios");
 
 // Router (query param id=course123, and navigate spy)
@@ -269,10 +269,10 @@ jest.mock("../components/uploadLessonInText", () => {
   };
 });
 
-// --------------------------------- SUT -----------------------------------
+
 import CourseInfoEdit from "../components/courseInfoEdit";
 
-// --------------------------------- Helpers --------------------------------
+
 const API_BASE = "http://localhost:3001";
 process.env.REACT_APP_API_BASE = API_BASE;
 
@@ -318,7 +318,7 @@ beforeEach(() => {
   mockSearchParams = new URLSearchParams("?id=course123");
 });
 
-// --------------------------------- Tests ----------------------------------
+
 
 test("ppt slides: editing title/visibility updates payload on Save", async () => {
   const LESSON_ID = "507f191e810c19729de86111";

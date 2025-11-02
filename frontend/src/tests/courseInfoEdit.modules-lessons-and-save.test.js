@@ -46,7 +46,7 @@ afterAll(() => {
   console.warn.mockRestore();
 });
 
-// --------------------------------- Mocks ---------------------------------
+
 jest.mock("axios");
 const mockNavigate = jest.fn();
 let mockSearchParams = new URLSearchParams("?id=course123");
@@ -190,10 +190,10 @@ jest.mock("../components/lessonSlidesManager", () => {
   };
 });
 
-// --------------------------------- SUT -----------------------------------
+
 import CourseInfoEdit from "../components/courseInfoEdit";
 
-// --------------------------------- Helpers --------------------------------
+
 const API_BASE = "http://localhost:3001";
 const PERSIST_LESSON_ID = "507f191e810c19729de860ea"; // real ObjectId
 
@@ -243,7 +243,7 @@ beforeEach(() => {
   mockUlintSavedCount = 0;
 });
 
-// --------------------------------- Tests ----------------------------------
+
 
 test("open module detail view", async () => {
   renderCourse();

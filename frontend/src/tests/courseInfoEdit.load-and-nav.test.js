@@ -8,7 +8,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
 
-// ---------------------- Inline setup ----------------------
+
 const realConsoleError = console.error;
 const realConsoleWarn = console.warn;
 
@@ -75,7 +75,7 @@ afterAll(() => {
   console.warn.mockRestore();
 });
 
-// --------------------------------- Mocks ---------------------------------
+
 jest.mock("axios");
 const mockNavigate = jest.fn();
 let mockSearchParams = new URLSearchParams("?id=course123");
@@ -115,10 +115,10 @@ jest.mock("../components/uploadFileModal.js", () => {
   };
 });
 
-// --------------------------------- SUT -----------------------------------
+
 import CourseInfoEdit from "../components/courseInfoEdit";
 
-// --------------------------------- Helpers --------------------------------
+
 const API_BASE = "http://localhost:3001";
 const PERSIST_LESSON_ID = "507f191e810c19729de860ea"; // 24-char hex
 
@@ -164,7 +164,7 @@ beforeEach(() => {
   mockSearchParams = new URLSearchParams("?id=course123");
 });
 
-// --------------------------------- Tests ----------------------------------
+
 
 test("access groups: add Beta via dropdown and Save sends both ids; then remove Beta and Save sends only Alpha", async () => {
   renderCourse();
@@ -503,7 +503,7 @@ test("back arrow on pristine page navigates immediately (no unsaved modal)", asy
   expect(screen.queryByText(/Unsaved Changes/i)).not.toBeInTheDocument();
 });
 
-// --- back arrow when dirty: show Unsaved, choose Leave (isolated render) ---
+//  back arrow when dirty: show Unsaved, choose Leave (isolated render) 
 test("back arrow when dirty shows Unsaved modal; choosing Leave closes it", async () => {
   const API_BASE = "http://localhost:3001";
   process.env.REACT_APP_API_BASE = API_BASE;

@@ -12,7 +12,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-/* ---------- Silence only benign console noise (keep real failures visible) ---------- */
+
 const __origConsoleError = console.error;
 beforeEach(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
@@ -33,7 +33,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-/* ---------- Polyfill DOM point APIs (jsdom lacks these) ---------- */
+
 const __origElementsFromPoint = document.elementsFromPoint;
 const __origElementFromPoint = document.elementFromPoint;
 beforeAll(() => {
@@ -49,7 +49,7 @@ afterAll(() => {
   document.elementFromPoint = __origElementFromPoint;
 });
 
-/* ---------- Lazy import with env so API_BASE is picked up at module import ---------- */
+
 let LessonSlidesManager;
 const load = () => {
   if (!LessonSlidesManager) {
@@ -60,7 +60,7 @@ const load = () => {
   return LessonSlidesManager;
 };
 
-/* --------------------------------- Helpers --------------------------------- */
+
 
 const DataTransferStub = () => {
   const store = {};
@@ -105,7 +105,7 @@ const getDeleteBtn = (row, idx) =>
     name: new RegExp(`Delete Page ${idx + 1}`, "i"),
   });
 
-/* --------------------------------- Tests --------------------------------- */
+
 
 test("returns null for non-slide kind (e.g., mp4)", () => {
   const Comp = load();
@@ -284,7 +284,7 @@ test("container DnD also works using dataTransfer payload (no prior dragStart)",
   document.elementsFromPoint = origEfp;
 });
 
-/* ----------------------- Extra coverage add-ons ----------------------- */
+
 
 test("progress panel: processing with indeterminate progress shows spinner", () => {
   mount({
