@@ -6,7 +6,7 @@ A full-stack platform for course and student management built with **React** (fr
 
 ##  1. Repository Setup
 
-You only need to **clone the repository once** — not separately for frontend and backend.
+You only need to **clone the repository once**  not separately for frontend and backend.
 
 ### Clone via SSH (recommended)
 ```bash
@@ -240,4 +240,4 @@ POPPLER_PATH="C:\poppler\Library\bin"
 
 ---
 
-2025 RMIT Computing Technologies — Aviation Academy Project
+2025 RMIT Computing Technologies Aviation Academy Project
