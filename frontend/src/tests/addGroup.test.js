@@ -22,7 +22,7 @@ import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
-import AddGroup from "../components/modals/AddGroup";
+import AddGroup from "../components/AddGroup";
 
 jest.mock("axios");
 // Helper to type into the group name input

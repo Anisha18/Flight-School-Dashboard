@@ -29,7 +29,7 @@ import {
   fireEvent,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import AddStudent from "../components/modals/AddStudent";
+import AddStudent from "../components/AddStudent";
 import axios from "axios";
 
 jest.mock("axios");
