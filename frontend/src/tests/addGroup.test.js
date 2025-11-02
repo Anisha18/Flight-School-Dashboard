@@ -22,22 +22,14 @@ import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
-import AddGroup from "../components/AddGroup";
+import AddGroup from "../components/modals/AddGroup";
 
 jest.mock("axios");
-
-/* ===========================
-   Shared utilities & helpers
-   =========================== */
-
-/** Types into the Title input (group name). */
+// Helper to type into the group name input
 const typeTitle = (value) =>
   userEvent.type(screen.getByPlaceholderText(/Eg\. Instructor Rating/i), value);
 
-/**
- * Renders AddGroup with stable defaults and sets axios GET mocks using path suffix matching.
- * This makes tests insensitive to environment-specific API base URLs.
- */
+// Renders the AddGroup modal with default or overridden props
 const renderAddGroup = (opts = {}) => {
   const {
     visible = true,
@@ -48,14 +40,14 @@ const renderAddGroup = (opts = {}) => {
       { _id: "g1", name: "Alpha" },
       { _id: "g2", name: "Beta" },
     ],
-    // NOTE: counts are computed by NAME in the component
+    // users: array of {_id, groups: [groupName, ...]}
     users = [
       { _id: "u1", groups: ["Alpha"] },
       { _id: "u2", groups: ["Beta", "Alpha"] },
       { _id: "u3", groups: ["Beta"] },
     ],
   } = opts;
-
+// Mock axios GET responses for groups and users-with-groups
   axios.get.mockImplementation((url) => {
     if (url.endsWith("/api/groups")) return Promise.resolve({ data: groups });
     if (url.endsWith("/api/users-with-groups"))
@@ -73,7 +65,7 @@ const renderAddGroup = (opts = {}) => {
   );
 };
 
-/* Limit console noise to meaningful errors during tests. */
+// Limit console noise to meaningful errors during tests.
 const realError = console.error;
 beforeAll(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
@@ -84,29 +76,25 @@ beforeAll(() => {
   });
 });
 afterAll(() => {
-  // @ts-ignore
+  
   console.error.mockRestore?.();
 });
 
 beforeEach(() => {
-  jest.resetAllMocks(); // full reset: implementations + call history
+  jest.resetAllMocks();
 });
-
-/* ===========
-   Test suite
-   =========== */
-
+// Tests for AddGroup modal component
 describe("AddGroup modal", () => {
   it("does not render when visible=false", () => {
     renderAddGroup({ visible: false });
     expect(screen.queryByText(/New Group/i)).not.toBeInTheDocument();
   });
-
+//  loads lists and shows empty state
   it("loads lists then renders groups with computed counts; table shows 'No groups yet' when empty", async () => {
     renderAddGroup({ groups: [], users: [] });
     expect(await screen.findByText(/No groups yet\./i)).toBeInTheDocument();
   });
-
+// sorts by descending student count with tie handling
   it("renders groups sorted by descending student count (ties keep original order)", async () => {
     const data = {
       groups: [
@@ -120,7 +108,7 @@ describe("AddGroup modal", () => {
         { _id: "u3", groups: ["Gamma", "Gamma"] }, // Gamma +2 => 2
       ],
     };
-
+// Beta and Gamma both have 2 members; Alpha has 1
     renderAddGroup(data);
 
     const table = await screen.findByRole("table");
@@ -129,7 +117,7 @@ describe("AddGroup modal", () => {
       const allRows = within(table).getAllByRole("row");
       expect(allRows.slice(1)).toHaveLength(3);
     });
-
+// Extract names and counts from table rows
     const rows = within(table).getAllByRole("row").slice(1);
     const cellsByRow = rows.map((r) => within(r).getAllByRole("cell"));
 
@@ -137,12 +125,12 @@ describe("AddGroup modal", () => {
     const counts = cellsByRow.map(
       (cells) => within(cells[1]).getByText(/\d+/).textContent
     );
-
+// Verify correct order and counts
     expect(counts).toEqual(["2", "2", "1"]);
     expect(names.slice(0, 2)).toEqual(["Beta", "Gamma"]);
     expect(names[2]).toBe("Alpha");
   });
-
+// validates title input and shows duplicate-name banner
   it("validates title: required + length; duplicate name shows top banner (client-side)", async () => {
     renderAddGroup({ groups: [{ _id: "g1", name: "Existing Group" }] });
 
@@ -169,7 +157,7 @@ describe("AddGroup modal", () => {
       expect(screen.queryByText(/already exists/i)).not.toBeInTheDocument()
     );
   });
-
+// successful create flow; button disabled during submit; calls onSaved
   it("creates a group successfully; disables button during submit; calls onSaved", async () => {
     const onSaved = jest.fn();
     renderAddGroup({ onSaved });
@@ -194,7 +182,7 @@ describe("AddGroup modal", () => {
       expect(screen.getByRole("button", { name: /create/i })).toBeEnabled()
     );
   });
-
+// shows conflict banner on 409 response
   it("shows conflict banner when server returns 409", async () => {
     renderAddGroup();
     await screen.findByText(/Current Groups/i);
@@ -205,7 +193,7 @@ describe("AddGroup modal", () => {
     await userEvent.click(screen.getByRole("button", { name: /create/i }));
     expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
   });
-
+// shows generic failure banner on other errors
   it("shows generic failure banner when POST fails without server message", async () => {
     renderAddGroup();
     await screen.findByText(/Current Groups/i);
@@ -218,7 +206,7 @@ describe("AddGroup modal", () => {
       await screen.findByText(/Failed to create group\./i)
     ).toBeInTheDocument();
   });
-
+// close actions: Cancel button and close icon call onClose; inside modal clicks do not close
   it("close actions: Cancel button and close icon call onClose; inside modal clicks do not close", async () => {
     const onClose = jest.fn();
     const { unmount } = renderAddGroup({ onClose });
@@ -240,7 +228,7 @@ describe("AddGroup modal", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     fresh.unmount();
   });
-
+// jump-to-group calls onJumpToGroup and onClose
   it("jump-to-group triggers onJumpToGroup and then onClose", async () => {
     const onJumpToGroup = jest.fn();
     const onClose = jest.fn();
@@ -257,7 +245,7 @@ describe("AddGroup modal", () => {
         { _id: "u2", groups: ["Beta", "Alpha"] },
       ],
     });
-
+// Wait for table to load
     const table = await screen.findByRole("table");
     await waitFor(() => {
       expect(within(table).queryByText(/Loading…/i)).not.toBeInTheDocument();
@@ -276,7 +264,7 @@ describe("AddGroup modal", () => {
     );
     expect(onClose).toHaveBeenCalled();
   });
-
+// resets form and banner when reopened
   it("resets form and banner when reopened", async () => {
     const { rerender } = renderAddGroup();
 
@@ -306,7 +294,7 @@ describe("AddGroup modal", () => {
     expect(screen.queryByText(/Name required/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/already exists/i)).not.toBeInTheDocument();
   });
-
+// handles initial fetch failures without crashing (covers catch branch)
   it("handles initial list fetch failures without crashing (covers catch branch)", async () => {
     axios.get
       .mockRejectedValueOnce(new Error("groups failed"))
@@ -322,7 +310,7 @@ describe("AddGroup modal", () => {
     );
     expect(await screen.findByText(/No groups yet\./i)).toBeInTheDocument();
   });
-
+// handles non-array responses for groups/users gracefully (uses [] fallbacks)
   it("handles non-array responses for groups/users gracefully (uses [] fallbacks)", async () => {
     axios.get.mockImplementation((url) => {
       if (url.endsWith("/api/groups"))
@@ -342,7 +330,7 @@ describe("AddGroup modal", () => {
     );
     expect(await screen.findByText(/No groups yet\./i)).toBeInTheDocument();
   });
-
+// uses group name as key when _id is missing
   it("uses group name as key when _id is missing", async () => {
     axios.get.mockImplementation((url) => {
       if (url.endsWith("/api/groups"))
@@ -363,10 +351,7 @@ describe("AddGroup modal", () => {
     expect(await screen.findByText(/Nameless Group/i)).toBeInTheDocument();
   });
 
-  /**
-   * FIXED: Now waits for loading to complete before checking wrapper class.
-   * When >4 groups, needsScroll=true ⇒ wrapper should NOT have `no-scroll`.
-   */
+  // additional tests for scrollable wrapper and zero-member sorting
   it("adds scrollable table wrapper when there are more than 4 groups (needsScroll=true)", async () => {
     renderAddGroup({
       groups: [
@@ -389,7 +374,7 @@ describe("AddGroup modal", () => {
     expect(wrapper).toBeTruthy();
     expect(wrapper.className).not.toMatch(/no-scroll/);
   });
-
+// sorts groups with zero members after groups with members (exercises || 0 fallback)
   it("sorts groups with zero members after groups with members (exercises || 0 fallback)", async () => {
     renderAddGroup({
       groups: [

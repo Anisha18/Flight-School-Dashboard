@@ -33,8 +33,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-/* -------------------------- Silence benign console noise -------------------------- */
-/* Mute common React test warnings + two expected error objects. Keep real errors visible. */
+// Suppress expected console.error outputs during tests
 const __origConsoleError = console.error;
 beforeEach(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
@@ -59,7 +58,7 @@ beforeEach(() => {
     __origConsoleError(...args);
   });
 });
-/* NOTE: we do NOT call mockRestore here; the file's existing afterEach uses jest.restoreAllMocks(). */
+// Restore original console.error after tests
 
 let AddModule;
 
@@ -81,7 +80,7 @@ const mount = (props = {}) => {
   const utils = render(<AddModule {...defaults} {...props} />);
   return { ...defaults, ...props, ...utils };
 };
-
+// Cleanup
 afterEach(() => {
   cleanup();
   jest.restoreAllMocks();
@@ -90,14 +89,14 @@ afterEach(() => {
 
 const makeFile = (name, type = "application/pdf", content = "x") =>
   new File([content], name, { type });
-
+// Getters  
 const getModuleTitle = () => screen.getByPlaceholderText(/Eg\. Pre Solo/i);
 
 const getLessonTitle = () =>
   screen.getByPlaceholderText(/Eg\. Medium Level Turns/i);
 
 const getSaveBtn = () => screen.getByRole("button", { name: /^Save$/i });
-
+// Close button within a specific container
 const getCloseBtn = (container) =>
   within(container.querySelector(".amodal")).getByRole("button", {
     name: /Close/i,
@@ -107,7 +106,7 @@ const getUpload = () => document.querySelector(".amodal-upload");
 const getFileInput = () => getUpload().querySelector("input[type='file']");
 
 describe("AddModule modal", () => {
-  /* ---------------------------- Visibility & lifecycle ---------------------------- */
+  // Visibility & lifecycle reset
 
   test("renders nothing when visible=false", () => {
     mount({ visible: false });
@@ -160,7 +159,7 @@ describe("AddModule modal", () => {
     ).not.toBeInTheDocument();
   });
 
-  /* ----------------------------- Validation & banners ---------------------------- */
+ // validation: required title, duplicate title
 
   test("requires module title", async () => {
     const { onAddDraft } = mount();
@@ -170,7 +169,7 @@ describe("AddModule modal", () => {
     ).toBeInTheDocument();
     expect(onAddDraft).not.toHaveBeenCalled();
   });
-
+// duplicate title detection
   test("prevents duplicate titles (case/whitespace/Unicode-insensitive)", async () => {
     mount({ existingTitles: ["  Pre Solo  "] });
     await userEvent.type(getModuleTitle(), " pre solo ");
@@ -180,7 +179,7 @@ describe("AddModule modal", () => {
     ).toBeInTheDocument();
     expect(getModuleTitle().className).toMatch(/is-invalid/);
   });
-
+// clears duplicate error when user edits the title
   test("clears duplicate error when user edits the title", async () => {
     mount({ existingTitles: ["Pre Solo"] });
     await userEvent.type(getModuleTitle(), "Pre Solo");
@@ -198,7 +197,7 @@ describe("AddModule modal", () => {
     expect(getModuleTitle().className).not.toMatch(/is-invalid/);
   });
 
-  /* -------------------- Upload gating: disabled until lesson title -------------------- */
+// Upload gating: file input & DnD disabled until lessonTitle is non-empty
 
   test("file input disabled and DnD ignored until lessonTitle is non-empty", async () => {
     mount();
@@ -238,7 +237,7 @@ describe("AddModule modal", () => {
     expect(evt2.defaultPrevented).toBe(true);
   });
 
-  /* -------------------------- File validation & transitions -------------------------- */
+ // File validation: ext/MIME (incl. empty MIME), >1GB size, multi-file DnD
 
   test("rejects invalid files (picker) then accepts valid; updates styling and banner", async () => {
     mount();
@@ -257,7 +256,7 @@ describe("AddModule modal", () => {
     });
     expect(upload.className).not.toMatch(/is-invalid/);
   });
-
+//  rejects invalid files (DnD) then accepts valid; updates styling and banner
   test("rejects invalid DnD then accepts valid DnD; updates styling and banner", async () => {
     mount();
     await userEvent.type(getLessonTitle(), "L1");
@@ -286,7 +285,7 @@ describe("AddModule modal", () => {
     });
     expect(upload.className).not.toMatch(/is-invalid/);
   });
-
+//  multi-file DnD shows "Please drop a single file." and clears selection
   test("DnD with multiple files shows 'Please drop a single file.' and clears selection", async () => {
     mount();
     await userEvent.type(getLessonTitle(), "L1");
@@ -312,7 +311,7 @@ describe("AddModule modal", () => {
     expect(screen.queryByText("a.pdf")).not.toBeInTheDocument();
     expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
   });
-
+// size >1GB rejected with explicit banner
   test("size > 1GB rejected with explicit banner", async () => {
     mount();
     await userEvent.type(getLessonTitle(), "L1");
@@ -326,7 +325,7 @@ describe("AddModule modal", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/huge\.mp4/i)).not.toBeInTheDocument();
   });
-
+//  extension OK but MIME empty string (picker)
   test('accepts valid extension when MIME is empty string (type === "")', async () => {
     mount();
     await userEvent.type(getLessonTitle(), "L1");
@@ -340,7 +339,7 @@ describe("AddModule modal", () => {
     expect(screen.getByText("video.mp4")).toBeInTheDocument();
   });
 
-  /* --------- EXTENSION OK but MIME DISALLOWED (picker + DnD) extra branches --------- */
+ 
 
   test("rejects allowed extension but disallowed MIME (picker path)", async () => {
     mount();
@@ -355,7 +354,7 @@ describe("AddModule modal", () => {
     ).not.toBeInTheDocument();
     expect(getUpload().className).toMatch(/is-invalid/);
   });
-
+//  rejects allowed extension but disallowed MIME (drag-drop path)
   test("rejects allowed extension but disallowed MIME (drag-drop path)", async () => {
     mount();
     await userEvent.type(getLessonTitle(), "L1");
@@ -371,7 +370,7 @@ describe("AddModule modal", () => {
         },
       });
     });
-
+// exception banner shown
     expect(await screen.findByText(ALLOWED_BANNER_RX)).toBeInTheDocument();
     expect(screen.queryByText(/video\.mp4/i)).not.toBeInTheDocument();
     expect(getUpload().className).toMatch(/is-invalid/);
@@ -394,7 +393,7 @@ describe("AddModule modal", () => {
     });
   });
 
-  /* -------------------------------- Draft-only save -------------------------------- */
+ // Save flows: draft-only (no uploadOnSave)
 
   test("successful draft-only save trims fields, includes file if present, then closes", async () => {
     const onAddDraft = jest.fn();
@@ -417,7 +416,7 @@ describe("AddModule modal", () => {
     });
     expect(onClose).toHaveBeenCalled();
   });
-
+//  draft-only save with no file
   test('lesson title whitespace collapses to empty on save (uses `lessonTitle.trim() || ""`)', async () => {
     const onAddDraft = jest.fn();
     mount({ onAddDraft });
@@ -431,7 +430,7 @@ describe("AddModule modal", () => {
       lessonTitle: "",
     });
   });
-
+// uses default existingTitles=[] when prop is undefined
   test("uses default existingTitles=[] when prop is undefined", async () => {
     const onAddDraft = jest.fn();
     mount({ existingTitles: undefined, onAddDraft });
@@ -466,7 +465,7 @@ describe("AddModule modal", () => {
     expect(getUpload().className).not.toMatch(/is-invalid/);
   });
 
-  /* -------------------------------- Upload-on-save -------------------------------- */
+ // Save flows: uploadOnSave success (server-shaped payload)
 
   test("uploadOnSave: success → passes server-shaped file meta to onAddDraft, shows busy UI", async () => {
     const jsonResp = {
@@ -512,7 +511,7 @@ describe("AddModule modal", () => {
         json: () => Promise.resolve(jsonResp),
       })
     );
-
+// wait for uploadOnSave flow to complete
     await waitFor(() =>
       expect(onAddDraft).toHaveBeenCalledWith({
         title: "Uploader",
@@ -527,7 +526,7 @@ describe("AddModule modal", () => {
     );
     expect(onClose).toHaveBeenCalled();
   });
-
+// uploadOnSave passes file:null if no file selected
   test("uploadOnSave: HTTP failure → shows server text as banner, does not close", async () => {
     jest.spyOn(global, "fetch").mockResolvedValue({
       ok: false,
@@ -553,7 +552,7 @@ describe("AddModule modal", () => {
     expect(await screen.findByText(/Oops/i)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
-
+// uploadOnSave: malformed JSON (missing fileName/mime) → error banner
   test("uploadOnSave: malformed JSON (missing fileName/mime) → error banner", async () => {
     jest.spyOn(global, "fetch").mockResolvedValue({
       ok: true,
@@ -574,7 +573,7 @@ describe("AddModule modal", () => {
       await screen.findByText(/Upload response missing fileName\/mime\./i)
     ).toBeInTheDocument();
   });
-
+// uploadOnSave with no file: skips upload and passes file:null
   test("uploadOnSave with no file: skips upload and passes file:null", async () => {
     const onAddDraft = jest.fn();
     const onClose = jest.fn();
@@ -595,7 +594,7 @@ describe("AddModule modal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  /* ------------------------------- Modal mechanics ------------------------------- */
+// Event containment (stopPropagation inside modal)
 
   test("clicks inside modal do not close (stopPropagation); backdrop click closes", async () => {
     const onClose = jest.fn();
@@ -608,7 +607,7 @@ describe("AddModule modal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  /* ----------------------------- Early-return DnD no files ----------------------------- */
+// Drag-drop with no files is a no-op (early return)
 
   test("drag-drop with no files is a no-op (early return)", async () => {
     mount();
@@ -626,7 +625,7 @@ describe("AddModule modal", () => {
     expect(getUpload().className).not.toMatch(/is-invalid/);
   });
 
-  /* ------------------------------- Re-pick same file ------------------------------- */
+ // Re-pick same file after clearing (input `key` behavior)
 
   test("can re-pick the same file after clearing (input key changes)", async () => {
     mount();
@@ -648,7 +647,7 @@ describe("AddModule modal", () => {
     expect(await screen.findByText("same.pdf")).toBeInTheDocument();
   });
 
-  /* ------------------ Remove-file disabled while busy (uploadOnSave) ------------------ */
+ // remove-file disabled while busy (uploadOnSave in-flight)
 
   test("remove-file button disabled while busy (uploadOnSave in-flight)", async () => {
     let resolveFetch;
@@ -685,11 +684,11 @@ describe("AddModule modal", () => {
     );
   });
 
-  /* ------------------ Upload JSON fallbacks + auth headers ------------------ */
+ // uploadOnSave JSON fallbacks (fileUrl/size), and auth headers injection
 
   test("uploadOnSave: missing fileUrl & size → falls back to '' and localFile.size; sends auth headers", async () => {
     // Local file with known byte length
-    const localContent = "abcde"; // 5 bytes
+    const localContent = "abcde"; 
     const localFile = new File([localContent], "briefing.pdf", {
       type: "application/pdf",
     });
@@ -744,7 +743,7 @@ describe("AddModule modal", () => {
 
     expect(fetchSpy).toHaveBeenCalled();
   });
-
+// Re-validates file at save time and sets file error + banner (size becomes >1GB)
   test("re-validates file at save time and sets file error + banner (size becomes >1GB)", async () => {
     const onAddDraft = jest.fn();
     mount({ onAddDraft, existingTitles: [] }); // ensure unique title → no banner yet

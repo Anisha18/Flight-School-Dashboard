@@ -42,9 +42,7 @@ const renderUploadLessonInText = (props = {}) => {
   return { ...utils, props: defaultProps };
 };
 
-/* -------------------------------------------------------------------------- */
-/*                               TESTS BEGIN                                   */
-/* -------------------------------------------------------------------------- */
+// Tests for UploadLessonInText component
 
 describe("UploadLessonInText component (.js)", () => {
   beforeEach(() => {
@@ -54,10 +52,7 @@ describe("UploadLessonInText component (.js)", () => {
     global.URL.revokeObjectURL.mockClear();
   });
 
-  /**
-   * Test: Component renders with default upload options.
-   * Expectation: Upload Image and Add Context buttons are visible.
-   */
+  // Test: Renders default upload options
   test("renders default upload options", () => {
     renderUploadLessonInText();
 
@@ -73,10 +68,7 @@ describe("UploadLessonInText component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Upload Image button triggers file input.
-   * Expectation: Clicking Upload Image opens file selection dialog.
-   */
+  // Test: Upload image button triggers file input
   test("upload image button triggers file input", async () => {
     renderUploadLessonInText();
 
@@ -95,10 +87,7 @@ describe("UploadLessonInText component (.js)", () => {
     clickSpy.mockRestore();
   });
 
-  /**
-   * Test: File selection triggers onUploadImage callback.
-   * Expectation: Selecting a file calls onUploadImage with file and URL.
-   */
+  // Test: File selection triggers onUploadImage callback
   test("file selection triggers onUploadImage callback", async () => {
     global.URL.createObjectURL = jest.fn().mockReturnValue("mock-file-url");
     const { props } = renderUploadLessonInText();
@@ -117,10 +106,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(fileInput.value).toBe("");
   });
 
-  /**
-   * Test: Add Context button triggers text input mode.
-   * Expectation: Clicking Add Context calls onAddContext callback.
-   */
+  // Test: Add context button triggers onAddContext callback
   test("add context button triggers text input mode", async () => {
     const { props } = renderUploadLessonInText();
 
@@ -132,10 +118,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(props.onAddContext).toHaveBeenCalled();
   });
 
-  /**
-   * Test: Text input mode displays correctly.
-   * Expectation: When showTextInput is true, textarea and buttons are shown.
-   */
+  // Test: Text input mode renders correctly
   test("displays text input mode when showTextInput is true", () => {
     renderUploadLessonInText({
       showTextInput: true,
@@ -154,10 +137,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(screen.queryByText("Upload Image")).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Text input changes trigger onTextChange callback.
-   * Expectation: Typing in textarea calls onTextChange with new value.
-   */
+  // Test: Text input changes trigger onTextChange callback
   test("text input changes trigger onTextChange callback", async () => {
     const { props } = renderUploadLessonInText({
       showTextInput: true,
@@ -180,10 +160,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(calls[calls.length - 1]).toBe("o");
   });
 
-  /**
-   * Test: Save button behavior in text input mode.
-   * Expectation: Save button is disabled when text is empty, enabled when text exists.
-   */
+  // Test: Save button enabled/disabled state based on text input
   test("save button is disabled when text is empty", () => {
     renderUploadLessonInText({
       showTextInput: true,
@@ -204,10 +181,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(saveButton).not.toBeDisabled();
   });
 
-  /**
-   * Test: Save button triggers onTextSave callback.
-   * Expectation: Clicking Save calls onTextSave.
-   */
+  // Test: Save button triggers onTextSave callback
   test("save button triggers onTextSave callback", async () => {
     const { props } = renderUploadLessonInText({
       showTextInput: true,
@@ -220,10 +194,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(props.onTextSave).toHaveBeenCalled();
   });
 
-  /**
-   * Test: Cancel button triggers onTextCancel callback.
-   * Expectation: Clicking Cancel calls onTextCancel.
-   */
+  // Test: Cancel button triggers onTextCancel callback
   test("cancel button triggers onTextCancel callback", async () => {
     const { props } = renderUploadLessonInText({
       showTextInput: true,
@@ -236,10 +207,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(props.onTextCancel).toHaveBeenCalled();
   });
 
-  /**
-   * Test: Saved items are displayed correctly.
-   * Expectation: Saved text and image items are rendered with appropriate content.
-   */
+  // Test: Displays saved text items correctly
   test("displays saved text items correctly", () => {
     const savedItems = [
       { type: "text", content: "This is a text item" },
@@ -268,10 +236,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(image).toHaveAttribute("src", "test-image-url.jpg");
   });
 
-  /**
-   * Test: Image error handling works correctly.
-   * Expectation: When image fails to load, placeholder image is shown.
-   */
+  // handles image loading errors
   test("handles image loading errors", () => {
     const savedItems = [
       {
@@ -293,10 +258,7 @@ describe("UploadLessonInText component (.js)", () => {
     );
   });
 
-  /**
-   * Test: Delete button functionality works.
-   * Expectation: Clicking delete button calls onDeleteSavedItem with correct index.
-   */
+ // Test: Delete button removes saved items
   test("delete button removes saved items", async () => {
     const savedItems = [
       { type: "text", content: "First item" },
@@ -316,10 +278,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(props.onDeleteSavedItem).toHaveBeenCalledWith(0);
   });
 
-  /**
-   * Test: Drag and drop functionality works.
-   * Expectation: Drag and drop events trigger onReorderSavedItems.
-   */
+  // drag and drop functionality works
   test("drag and drop functionality works", () => {
     const savedItems = [
       { type: "text", content: "First item" },
@@ -355,10 +314,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(props.onReorderSavedItems).toHaveBeenCalledWith(0, 2);
   });
 
-  /**
-   * Test: Drag visual feedback works correctly.
-   * Expectation: Dragging adds and removes CSS classes appropriately.
-   */
+  // drag visual feedback works correctly
   test("drag visual feedback works correctly", () => {
     const savedItems = [{ type: "text", content: "Draggable item" }];
     renderUploadLessonInText({ savedItems });
@@ -382,10 +338,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(draggableItem).not.toHaveClass("dragging");
   });
 
-  /**
-   * Test: Disabled state works correctly.
-   * Expectation: When disabled=true, buttons are disabled and non-interactive.
-   */
+  // Test: Disabled state disables buttons
   test("disabled state disables buttons", () => {
     renderUploadLessonInText({ disabled: true });
 
@@ -400,10 +353,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(addContextButton).toHaveClass("disabled");
   });
 
-  /**
-   * Test: Disabled buttons don't trigger callbacks.
-   * Expectation: Clicking disabled buttons doesn't call callback functions.
-   */
+  // Test: Disabled buttons don't trigger callbacks
   test("disabled buttons don't trigger callbacks", async () => {
     const { props } = renderUploadLessonInText({ disabled: true });
 
@@ -419,10 +369,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(props.onAddContext).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Component handles empty savedItems array.
-   * Expectation: No saved items are displayed when array is empty.
-   */
+  // Test: handles empty saved items array
   test("handles empty saved items array", () => {
     renderUploadLessonInText({ savedItems: [] });
 
@@ -434,10 +381,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(screen.getByText("Add Context")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Component handles mixed content types.
-   * Expectation: Both text and image items can be displayed together.
-   */
+  // Test: handles mixed content types
   test("handles mixed content types", () => {
     const savedItems = [
       { type: "text", content: "Text content" },
@@ -453,10 +397,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(document.querySelectorAll(".saved-content-row")).toHaveLength(3);
   });
 
-  /**
-   * Test: Accessibility features work correctly.
-   * Expectation: Component has proper accessibility attributes.
-   */
+  //  has proper accessibility features
   test("has proper accessibility features", () => {
     renderUploadLessonInText({
       showTextInput: true,
@@ -471,10 +412,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(screen.getByRole("button", { name: /Cancel/ })).toBeInTheDocument();
   });
 
-  /**
-   * Test: File input accepts only images.
-   * Expectation: File input has correct accept attribute.
-   */
+  // file input accepts only images
   test("file input accepts only images", () => {
     renderUploadLessonInText();
 
@@ -483,10 +421,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(fileInput).toHaveStyle("display: none");
   });
 
-  /**
-   * Test: Component handles undefined callbacks gracefully.
-   * Expectation: Component doesn't crash when optional callbacks are undefined.
-   */
+  //  handles undefined callbacks gracefully
   test("handles undefined callbacks gracefully", async () => {
     // Render with undefined callbacks
     render(
@@ -503,10 +438,7 @@ describe("UploadLessonInText component (.js)", () => {
     expect(screen.getByText("Test item")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Drag over and drag end events work correctly.
-   * Expectation: Drag over prevents default and sets proper drop effect.
-   */
+  // drag over event works correctly
   test("drag over event works correctly", () => {
     const savedItems = [{ type: "text", content: "Draggable item" }];
     renderUploadLessonInText({ savedItems });

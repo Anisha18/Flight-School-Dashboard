@@ -29,9 +29,9 @@ jest.mock("../components/successMessage.js", () => {
     );
   };
 });
-
+// Base API URL for tests
 const API_BASE = "http://localhost:3001";
-
+// Helper to render component with default props
 const renderComponent = (props = {}) => {
   const defaultProps = {
     visible: true,
@@ -60,39 +60,27 @@ const renderComponent = (props = {}) => {
 
   return render(<AssignGroupForStudent {...defaultProps} />);
 };
-
-/* -------------------------------------------------------------------------- */
-/*                               TESTS BEGIN                                   */
-/* -------------------------------------------------------------------------- */
+// Tests for AssignGroupForStudent component
 
 describe("AssignGroupForStudent", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  /**
-   * Test: Does not render when visible is false.
-   * Expectation: Component should not be in the document.
-   */
+  // Test: Does not render when visible is false
   test("does not render when visible is false", () => {
     renderComponent({ visible: false });
     expect(screen.queryByText("John Doe")).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Renders with student name.
-   * Expectation: Student name is displayed in header.
-   */
+  // Test: Renders with student name
   test("renders with student name", async () => {
     renderComponent({ studentName: "Jane Smith" });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
     expect(screen.getByText("Jane Smith")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Renders no groups message when currentGroups is empty.
-   * Expectation: No groups message is displayed.
-   */
+  // Test: Shows no groups message when currentGroups is empty
   test("shows no groups message when currentGroups is empty", async () => {
     renderComponent({ currentGroups: [] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -101,10 +89,7 @@ describe("AssignGroupForStudent", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Renders current groups correctly from various formats.
-   * Expectation: Groups display correctly whether as objects or strings.
-   */
+  // Test: Renders current groups correctly when given as objects.
   test("displays current groups as objects", async () => {
     const currentGroups = [
       { _id: "g1", name: "RPL Group" },
@@ -117,10 +102,7 @@ describe("AssignGroupForStudent", () => {
     expect(screen.getByText("PPL Group")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Renders current groups correctly when given as strings.
-   * Expectation: Groups display correctly when passed as strings.
-   */
+  // Test: Renders current groups correctly when given as strings.
   test("displays current groups as strings", async () => {
     renderComponent({ currentGroups: ["RPL Group", "PPL Group"] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -129,20 +111,14 @@ describe("AssignGroupForStudent", () => {
     expect(screen.getByText("PPL Group")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Handles groups missing name property.
-   * Expectation: Displays "Unknown Group" for such cases.
-   */
+  // Test: Handles groups with missing name property
   test("handles groups with missing name property", async () => {
     renderComponent({ currentGroups: [{ _id: "g1" }] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
     expect(screen.getByText("Unknown Group")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows error message when groups fail to load.
-   * Expectation: Error alert is displayed.
-   */
+  // Test: Shows error when groups fail to load
   test("shows error when groups fail to load", async () => {
     axios.get.mockRejectedValueOnce(new Error("Network error"));
     renderComponent();
@@ -154,10 +130,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Filters groups based on search input.
-   * Expectation: Only matching groups appear in dropdown.
-   */
+  // Test: Filters groups based on search input
   test("filters groups based on search input", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -172,10 +145,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Shows no results message when filter yields nothing.
-   * Expectation: "No results found" message is displayed.
-   */
+  //  Test: Shows no results message when filter yields nothing
   test("shows no results message when filter yields nothing", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -189,10 +159,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Selects group from dropdown.
-   * Expectation: Selected group is displayed in input.
-   */
+  // Test: Selects group from dropdown
   test("selects group from dropdown", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -212,10 +179,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Closes dropdown after selection.
-   * Expectation: Dropdown is closed after a group is selected.
-   */
+  //  Test: Closes dropdown after selection
   test("closes dropdown after selection", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -236,10 +200,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Closes dropdown on blur.
-   * Expectation: Dropdown is closed when input loses focus.
-   */
+  // Test: Closes dropdown on blur
   test("closes dropdown on blur", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -260,10 +221,7 @@ describe("AssignGroupForStudent", () => {
     expect(screen.queryByText("RPL Group")).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Add button is disabled when no group selected.
-   * Expectation: Button is disabled initially.
-   */
+  // Test: Add button is disabled when no group selected
   test("add button is disabled when no group selected", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -272,10 +230,7 @@ describe("AssignGroupForStudent", () => {
     expect(addButton).toBeDisabled();
   });
 
-  /**
-   * Test: Add button is enabled after selecting a group.
-   * Expectation: Button enables when a group is chosen.
-   */
+  // Test: Add button is enabled after selecting a group
   test("add button is enabled after selecting a group", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -296,10 +251,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Successfully adds a new group.
-   * Expectation: New group is added when input is submitted.
-   */
+  //  Test: Successfully adds a new group
   test("successfully adds a new group", async () => {
     renderComponent({ currentGroups: [] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -332,10 +284,7 @@ describe("AssignGroupForStudent", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows error when trying to add already assigned group.
-   * Expectation: Error message is displayed and API is not called.
-   */
+  // Test: Shows error when trying to add already assigned group
   test("shows error when trying to add already assigned group", async () => {
     renderComponent({ currentGroups: [{ _id: "g1", name: "RPL Group" }] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -368,10 +317,7 @@ describe("AssignGroupForStudent", () => {
     expect(axios.put).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Shows error when add group API fails.
-   * Expectation: Error message is displayed.
-   */
+  //  Test: Shows error when add group API fails
   test("shows error when add group API fails", async () => {
     axios.put.mockRejectedValueOnce(new Error("API Error"));
     renderComponent({ currentGroups: [] });
@@ -395,10 +341,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Shows confirmation modal when removing group.
-   * Expectation: Confirmation dialog appears with correct info.
-   */
+  // show confirmation modal when removing group
   test("shows confirmation modal when removing group", async () => {
     renderComponent({
       currentGroups: [{ _id: "g1", name: "RPL Group" }],
@@ -417,10 +360,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Cancels group removal.
-   * Expectation: Confirmation dialog closes and group remains.
-   */
+  // cancel group removal
   test("cancels group removal", async () => {
     renderComponent({ currentGroups: [{ _id: "g1", name: "RPL Group" }] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -443,10 +383,7 @@ describe("AssignGroupForStudent", () => {
     expect(axios.delete).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Successfully removes group.
-   * Expectation: Group is removed and success message shown.
-   */
+ /// Test: Successfully removes group
   test("successfully removes group", async () => {
     renderComponent({ currentGroups: [{ _id: "g1", name: "RPL Group" }] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -472,10 +409,7 @@ describe("AssignGroupForStudent", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows error when remove group API fails.
-   * Expectation: Error message is displayed.
-   */
+  //  Test: Shows error when remove group API fails
   test("shows error when remove group API fails", async () => {
     axios.delete.mockRejectedValueOnce(new Error("API Error"));
     renderComponent({ currentGroups: [{ _id: "g1", name: "RPL Group" }] });
@@ -496,10 +430,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Handles removing group without _id (string format).
-   * Expectation: No API call is made.
-   */
+// test for removing group without _id (string format)
   test("handles removing group without _id (string format)", async () => {
     renderComponent({ currentGroups: ["RPL Group"] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -518,10 +449,7 @@ describe("AssignGroupForStudent", () => {
     expect(axios.delete).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Removes multiple groups sequentially.
-   * Expectation: Each group is removed correctly in sequence.
-   */
+ //  Test: removes multiple groups sequentially
   test("removes multiple groups sequentially", async () => {
     renderComponent({
       currentGroups: [
@@ -548,10 +476,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Closes modal when close button clicked.
-   * Expectation: onClose callback is invoked.
-   */
+  // Test: Closes modal when close button clicked
   test("closes modal when close button clicked", async () => {
     const onClose = jest.fn();
     renderComponent({ onClose });
@@ -563,10 +488,7 @@ describe("AssignGroupForStudent", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * Test: Success message can be closed.
-   * Expectation: Success message disappears when clicked.
-   */
+  //  Test: Success message can be closed
   test("success message can be closed", async () => {
     renderComponent({ currentGroups: [] });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
@@ -595,10 +517,7 @@ describe("AssignGroupForStudent", () => {
     });
   });
 
-  /**
-   * Test: Initializes with currentGroups when modal opens.
-   * Expectation: Current groups are displayed in the modal.
-   */
+  // initializes with currentGroups when modal opens
   test("initializes with currentGroups when modal opens", async () => {
     const currentGroups = [
       { _id: "g1", name: "RPL Group" },
@@ -611,10 +530,7 @@ describe("AssignGroupForStudent", () => {
     expect(screen.getByText("PPL Group")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Clears search when changing input.
-   * Expectation: Search input is cleared.
-   */
+  // clears search when changing input
   test("clears search when changing input", async () => {
     renderComponent();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());

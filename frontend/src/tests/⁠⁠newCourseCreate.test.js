@@ -21,7 +21,7 @@ import userEvent from "@testing-library/user-event";
 import NewCourseCreate from "../components/newCourseCreate";
 import axios from "axios";
 
-/* ------------------------------ Global mocks ------------------------------ */
+// Mock axios
 
 jest.mock("axios");
 
@@ -46,7 +46,7 @@ jest.mock("react-select", () => {
       <span data-testid="rs-placeholder">{children}</span>
     ),
   };
-
+// MockSelect component
   function MockSelect({
     options = [],
     onChange,
@@ -63,7 +63,7 @@ jest.mock("react-select", () => {
         if (opt) onChange(opt);
       }
     };
-
+// Render the mock select
     return (
       <div data-testid="react-select">
         {/* Force-call the injected SingleValue so NoSingleValue executes */}
@@ -131,7 +131,7 @@ afterEach(() => {
   cleanup();
 });
 
-/* --------------------------------- Helpers -------------------------------- */
+
 
 const renderNewCourseCreate = (opts = {}) => {
   const {
@@ -170,7 +170,7 @@ const renderNewCourseCreate = (opts = {}) => {
   return render(<NewCourseCreate />);
 };
 
-/* ---------------------------------- Tests ---------------------------------- */
+
 
 describe("NewCourseCreate component (.js)", () => {
   test("renders all form sections correctly", async () => {
@@ -242,7 +242,7 @@ describe("NewCourseCreate component (.js)", () => {
       "Search here…"
     );
   });
-
+// Test: Create button enables only with title; busy label shown while saving
   test("Create button enables only with title; busy label shown while saving", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
@@ -259,7 +259,7 @@ describe("NewCourseCreate component (.js)", () => {
       screen.getByRole("button", { name: /Creating…/i })
     ).toBeInTheDocument();
   });
-
+// Test: accepts input in all fields
   test("accepts input in all fields", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
@@ -288,7 +288,7 @@ describe("NewCourseCreate component (.js)", () => {
       screen.getByText(/Accepted File Type:\s*mp4,\s*pdf,\s*ppt,\s*pptx/i)
     ).toBeInTheDocument();
   });
-
+// Test: successful creation without file; then navigates after 1200ms
   test("successful creation without file; then navigates after 1200ms", async () => {
     jest.useFakeTimers();
     renderNewCourseCreate();
@@ -307,7 +307,7 @@ describe("NewCourseCreate component (.js)", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/media");
     jest.useRealTimers();
   });
-
+//  error toast when course creation fails
   test("error toast when course creation fails", async () => {
     renderNewCourseCreate({ postShouldFail: true });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
@@ -325,7 +325,7 @@ describe("NewCourseCreate component (.js)", () => {
       /Course creation failed/i
     );
   });
-
+//  specific 400 error message bubbles to toast
   test("specific 400 error bubbles to toast", async () => {
     const error400 = {
       response: { status: 400, data: { message: "Course already exists" } },
@@ -345,7 +345,7 @@ describe("NewCourseCreate component (.js)", () => {
       await screen.findByText("Course already exists")
     ).toBeInTheDocument();
   });
-
+//  test: close error toast and success message
   test("close error toast and success message", async () => {
     renderNewCourseCreate({ postShouldFail: true });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
@@ -379,7 +379,7 @@ describe("NewCourseCreate component (.js)", () => {
     );
     jest.useRealTimers();
   });
-
+//  reset form after successful submission
   test("resets form after successful submission", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
@@ -411,7 +411,7 @@ describe("NewCourseCreate component (.js)", () => {
       /Failed to load groups/i
     );
   });
-
+// back button triggers navigate('/media')
   test("back button triggers navigate('/media')", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
@@ -437,7 +437,7 @@ describe("NewCourseCreate component (.js)", () => {
     expect(button).toHaveClass("disabled");
   });
 
-  /* ----------------------- Upload: branches & guards ----------------------- */
+//lessons with file upload tests
 
   test("file picker: no files -> no-op", async () => {
     renderNewCourseCreate();
@@ -450,7 +450,7 @@ describe("NewCourseCreate component (.js)", () => {
     fireEvent.change(input, { target: { files: [] } });
     expect(screen.queryByTestId("toast")).toBeNull();
   });
-
+// busy guards: onDrop/onPick ignored during save
   test("busy guards: onDrop/onPick ignored during save", async () => {
     renderNewCourseCreate();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));

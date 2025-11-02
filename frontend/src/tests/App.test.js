@@ -2,25 +2,20 @@
 import React from "react";
 import { render } from "@testing-library/react";
 
-/**
- * Fully stub react-router-dom for THIS FILE ONLY.
- * - No references to outer variables inside jest.mock (avoids TDZ).
- * - Route() does NOT render its element; it only records route config.
- * - Navigate is compared by identity (element.type === RRD.Navigate).
- */
+// Mock react-router-dom to record route declarations without rendering real pages
 jest.mock("react-router-dom", () => {
   const React = require("react");
 
   // Internal recording store (exported via __routerTestApi)
   const recorded = {
-    routes: [], // { path, index, element }
+    routes: [], 
   };
 
   const BrowserRouter = ({ children }) => <div data-testid="router">{children}</div>;
   const MemoryRouter = BrowserRouter;
 
   const Routes = ({ children }) => <div data-testid="routes">{children}</div>;
-
+// Route component that records its props
   const Route = ({ path, index, element }) => {
     recorded.routes.push({ path: path ?? null, index: !!index, element });
     // Do NOT render element to avoid mounting real pages
@@ -40,7 +35,7 @@ jest.mock("react-router-dom", () => {
   const useParams = () => ({});
   const useSearchParams = () => [new URLSearchParams(), jest.fn()];
   const useLocation = () => ({ pathname: "/" });
-
+// Export the mocked components and hooks
   return {
     __esModule: true,
     // components
@@ -73,13 +68,13 @@ const setup = () => {
   render(<App />);
   return RRD.__routerTestApi.getRoutes();
 };
-
+// Tests for App route declarations
 test("App mounts and declares some routes", () => {
   const routes = setup();
   expect(Array.isArray(routes)).toBe(true);
   expect(routes.length).toBeGreaterThan(0);
 });
-
+// Test for index route redirecting to /dashboard
 test("index route redirects '/' → '/dashboard'", () => {
   const routes = setup();
 
@@ -92,7 +87,7 @@ test("index route redirects '/' → '/dashboard'", () => {
   expect(indexOrSlash.element.type).toBe(RRD.Navigate);
   expect(indexOrSlash.element.props.to).toBe("/dashboard");
 });
-
+// Test for wildcard route redirecting to /dashboard
 test("unknown route ('*') redirects to '/dashboard'", () => {
   const routes = setup();
 
@@ -103,7 +98,7 @@ test("unknown route ('*') redirects to '/dashboard'", () => {
   expect(wildcard.element.type).toBe(RRD.Navigate);
   expect(wildcard.element.props.to).toBe("/dashboard");
 });
-
+// Test for concrete /dashboard route
 test("has a concrete '/dashboard' route in the map", () => {
   const routes = setup();
 

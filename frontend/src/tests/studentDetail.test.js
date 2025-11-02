@@ -52,7 +52,7 @@ jest.mock(
         </div>
       ) : null
 );
-
+// Mock NotesEditor component
 jest.mock(
   "../components/notesEditor",
   () =>
@@ -73,7 +73,7 @@ jest.mock(
         </div>
       )
 );
-
+// Mock AssignGroupForStudent component
 jest.mock(
   "../components/assignGroupForStudent",
   () =>
@@ -189,9 +189,7 @@ const renderStudentDetail = (opts = {}) => {
   return { ...utils };
 };
 
-/* -------------------------------------------------------------------------- */
-/*                               TESTS BEGIN                                   */
-/* -------------------------------------------------------------------------- */
+// Tests for StudentDetail component
 
 describe("StudentDetail component (.js)", () => {
   beforeEach(() => {
@@ -208,10 +206,7 @@ describe("StudentDetail component (.js)", () => {
     }
   });
 
-  /**
-   * Test: Component loads and displays student information.
-   * Expectation: Student data is fetched and displayed correctly.
-   */
+  //quick helper to wait for loading to finish
   test("loads and displays student information", async () => {
     renderStudentDetail();
 
@@ -232,10 +227,7 @@ describe("StudentDetail component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows loading state while fetching data.
-   * Expectation: Loading indicator is displayed during API calls.
-   */
+ /// Test: Shows loading state
   test("shows loading state", async () => {
     // Mock delayed response
     axios.get.mockImplementation(
@@ -257,10 +249,7 @@ describe("StudentDetail component (.js)", () => {
     );
   });
 
-  /**
-   * Test: Shows error message when student loading fails.
-   * Expectation: Error message is displayed when API call fails.
-   */
+ /// Test: Shows error message on load failure
   test("shows error message on load failure", async () => {
     renderStudentDetail({ shouldFailLoad: true });
 
@@ -270,10 +259,7 @@ describe("StudentDetail component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Displays student status correctly.
-   * Expectation: Active/Inactive status is shown based on enabled field.
-   */
+/// Test: displays student status correctly
   test("displays student status correctly", async () => {
     renderStudentDetail();
 
@@ -290,10 +276,7 @@ describe("StudentDetail component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows inactive status for disabled students.
-   * Expectation: Inactive status is displayed when student is disabled.
-   */
+ /// Test: shows inactive status for disabled students
   test("shows inactive status for disabled students", async () => {
     renderStudentDetail({
       student: {
@@ -312,10 +295,7 @@ describe("StudentDetail component (.js)", () => {
     expect(await screen.findByText("Inactive")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Displays access groups correctly.
-   * Expectation: Student groups are shown in the access groups section.
-   */
+  /// Test: displays access groups
   test("displays access groups", async () => {
     renderStudentDetail();
 
@@ -328,10 +308,7 @@ describe("StudentDetail component (.js)", () => {
     expect(screen.getByText("Alpha, Beta")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Notes editor functionality works correctly.
-   * Expectation: Notes can be displayed and saved.
-   */
+  /// Test: displays and saves notes correctly
   test("displays and saves notes correctly", async () => {
     renderStudentDetail();
 
@@ -355,10 +332,7 @@ describe("StudentDetail component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Learning progress is displayed correctly.
-   * Expectation: Course progress and modules are shown.
-   */
+  /// Test: displays learning progress correctly
   test("displays learning progress correctly", async () => {
     renderStudentDetail();
 
@@ -374,10 +348,7 @@ describe("StudentDetail component (.js)", () => {
     expect(screen.getByText("Overall Theory Completed")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Exam results are displayed correctly.
-   * Expectation: Most recent exam result and chart are shown.
-   */
+  ///displays exam results correctly
   test("displays exam results correctly", async () => {
     renderStudentDetail();
 
@@ -400,10 +371,7 @@ describe("StudentDetail component (.js)", () => {
     expect(screen.getByTestId("bar-chart")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Suggested study areas are displayed correctly.
-   * Expectation: Subjects with low scores are shown as suggested study areas.
-   */
+  /// Test: displays suggested study areas
   test("displays suggested study areas", async () => {
     renderStudentDetail();
 
@@ -420,10 +388,7 @@ describe("StudentDetail component (.js)", () => {
     expect(alertsSection).toHaveTextContent("Meteorology");
   });
 
-  /**
-   * Test: Remove student functionality works correctly.
-   * Expectation: Remove button shows confirmation and calls API.
-   */
+/// Test: removes student after confirmation
   test("removes student after confirmation", async () => {
     renderStudentDetail();
 
@@ -458,10 +423,7 @@ describe("StudentDetail component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Cancel removal confirmation works.
-   * Expectation: Clicking cancel closes confirmation without removing.
-   */
+ /// Test: cancels student removal
   test("cancels student removal", async () => {
     renderStudentDetail();
 
@@ -482,10 +444,7 @@ describe("StudentDetail component (.js)", () => {
     expect(axios.patch).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Back button navigation works.
-   * Expectation: Back button is present and clickable.
-   */
+/// Test: back button is present and functional
   test("back button is present and functional", async () => {
     renderStudentDetail();
 
@@ -506,10 +465,7 @@ describe("StudentDetail component (.js)", () => {
     expect(backButton).toBeInTheDocument();
   });
 
-  /**
-   * Test: Success messages are displayed and can be closed.
-   * Expectation: Success messages appear after operations and can be dismissed.
-   */
+/// Test: shows and closes success messages
   test("shows and closes success messages", async () => {
     renderStudentDetail();
 
@@ -537,10 +493,7 @@ describe("StudentDetail component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Modal interactions work correctly.
-   * Expectation: Assign group modal can be opened, used, and closed.
-   */
+/// Test: assign group modal interactions work
   test("assign group modal interactions work", async () => {
     renderStudentDetail();
 
@@ -562,11 +515,7 @@ describe("StudentDetail component (.js)", () => {
     // Modal should be closed
     expect(screen.queryByTestId("assign-group-modal")).not.toBeInTheDocument();
   });
-
-  /**
-   * Test: Date formatting works correctly.
-   * Expectation: Enrollment date is formatted properly.
-   */
+/// Test: formats enrollment date correctly
   test("formats enrollment date correctly", async () => {
     renderStudentDetail();
 

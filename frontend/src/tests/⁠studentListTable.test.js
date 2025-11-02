@@ -54,19 +54,14 @@ const renderStudentListTable = (opts = {}) => {
   return utils;
 };
 
-/* -------------------------------------------------------------------------- */
-/*                               TESTS BEGIN                                   */
-/* -------------------------------------------------------------------------- */
+// Main test suite for StudentListTable component
 
 describe("StudentListTable component (.js)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  /**
-   * Test: Renders table headers correctly.
-   * Expectation: All expected column headers are visible.
-   */
+// Tests for table headers rendering
   test("renders table headers correctly", () => {
     renderStudentListTable();
 
@@ -79,10 +74,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("Most Recent Exam Results")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Displays student data in table rows.
-   * Expectation: Student information is rendered correctly in the table.
-   */
+  // Tests for student data rendering
   test("displays student data correctly", () => {
     renderStudentListTable();
 
@@ -93,10 +85,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("Alice Brown")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Renders initials avatars for students.
-   * Expectation: Avatars show correct initials based on student names.
-   */
+// Tests for initials avatar rendering
   test("renders initials avatars for students", () => {
     renderStudentListTable();
 
@@ -107,10 +96,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("AB")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Clicking student name navigates to the student detail page.
-   * Expectation: Navigation function is called with correct student ID.
-   */
+ /// Tests for student name navigation capability
   test("clicking student name has navigation capability", async () => {
     const students = [
       { id: "s1", name: "John Doe", email: "john@example.com" },
@@ -135,20 +121,14 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("John Doe")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows loading state correctly.
-   * Expectation: Loading indicator is displayed when loading is true.
-   */
+/// Tests for loading state display
   test("shows loading state", () => {
     renderStudentListTable({ loading: true, students: [] });
 
     expect(screen.getByText(/Loading/i)).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows error message when error occurs.
-   * Expectation: Error message is displayed when error prop is provided.
-   */
+/// Tests for error state display
   test("shows error message", () => {
     renderStudentListTable({
       error: "Failed to load students",
@@ -158,20 +138,14 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("Failed to load students")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows empty state when no students.
-   * Expectation: Appropriate message is shown when students array is empty.
-   */
+/// Tests for empty state display
   test("shows empty state when no students", () => {
     renderStudentListTable({ students: [] });
 
     expect(screen.getByText(/No students found/i)).toBeInTheDocument();
   });
 
-  /**
-   * Test: Limits initial visible students when many records are provided.
-   * Expectation: Only the first six students are shown before expanding.
-   */
+/// Tests for pagination - default page size
   test("limits visible students to default page size", () => {
     const manyStudents = Array.from({ length: 8 }, (_, index) => ({
       id: `s${index + 1}`,
@@ -192,10 +166,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.queryByText("Student 7")).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: "View More" button becomes visible when additional students exist.
-   * Expectation: The control appears and reveals more rows on click.
-   */
+/// Tests for pagination - view more functionality
   test("view more button reveals additional students", async () => {
     const manyStudents = Array.from({ length: 8 }, (_, index) => ({
       id: `s${index + 1}`,
@@ -222,10 +193,7 @@ describe("StudentListTable component (.js)", () => {
     });
   });
 
-  /**
-   * Test: "View More" button is hidden when all students fit on the first page.
-   * Expectation: No pagination control is rendered for small datasets.
-   */
+/// Tests for hiding view more button when not needed
   test("hides view more button when not needed", () => {
     renderStudentListTable();
 
@@ -234,10 +202,7 @@ describe("StudentListTable component (.js)", () => {
     ).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Table handles students with no groups gracefully.
-   * Expectation: Students without groups display appropriate placeholder.
-   */
+/// Tests for students with no groups
   test("handles students with no groups", () => {
     const studentsNoGroups = [
       {
@@ -269,10 +234,7 @@ describe("StudentListTable component (.js)", () => {
     expect(groupCell2.textContent.trim()).toBe("");
   });
 
-  /**
-   * Test: Table updates when students prop changes.
-   * Expectation: New student data is rendered when prop updates.
-   */
+/// Tests for updating students prop
   test("updates when students prop changes", () => {
     const { rerender } = renderStudentListTable();
 
@@ -300,10 +262,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.queryByText("John Doe")).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows student count information.
-   * Expectation: Displays total number of students.
-   */
+/// Tests for student count display
   test("displays student count", () => {
     renderStudentListTable();
 
@@ -320,10 +279,7 @@ describe("StudentListTable component (.js)", () => {
     expect(dataRows.length).toBeGreaterThan(4);
   });
 
-  /**
-   * Test: Renders progress bars and exam badges correctly.
-   * Expectation: Progress bars and badges are present in the DOM.
-   */
+/// Tests for progress bars and exam badges rendering
   test("renders progress bars and exam badges", () => {
     renderStudentListTable();
     expect(
@@ -337,10 +293,7 @@ describe("StudentListTable component (.js)", () => {
     ).toBeGreaterThan(0);
   });
 
-  /**
-   * Test: Handles students with empty or whitespace-only names.
-   * Expectation: Renders without crashing, avatars may be empty or default.
-   */
+/// Tests for student name tooltip
   test("student name has title tooltip", () => {
     renderStudentListTable();
     const nameEl = screen.getByText("John Doe");
@@ -350,10 +303,7 @@ describe("StudentListTable component (.js)", () => {
     );
   });
 
-  /**
-   * Test: Student name generation from firstName and lastName.
-   * Expectation: Combines firstName and lastName when name is not provided.
-   */
+/// Tests for name generation from firstName and lastName
   test("generates name from firstName and lastName", () => {
     const students = [
       {
@@ -381,10 +331,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("OnlyLast")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Avatar generation for empty or whitespace names.
-   * Expectation: Handles empty names gracefully.
-   */
+/// Tests for avatar generation with empty names
   test("handles empty names for avatar generation", () => {
     const students = [
       {
@@ -413,10 +360,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("S")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Avatar generation for names with multiple words.
-   * Expectation: Takes first letter of each word for avatar.
-   */
+/// Tests for multi-word name avatar generation
   test("generates correct avatars for multi-word names", () => {
     const students = [
       {
@@ -437,10 +381,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("ABCD")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Handles students with undefined/null properties gracefully.
-   * Expectation: Component renders without crashing with incomplete data.
-   */
+/// Tests for students with undefined properties
   test("handles students with undefined properties", () => {
     const students = [
       {
@@ -463,10 +404,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.getByText("Another Student")).toBeInTheDocument();
   });
 
-  /**
-   * Test: visibleCount resets when students prop changes.
-   * Expectation: When students change, visible count resets to 6.
-   */
+/// Tests for resetting visible count when students prop changes
   test("resets visible count when students change", () => {
     const initialStudents = Array.from({ length: 10 }, (_, i) => ({
       id: `s${i}`,
@@ -500,10 +438,7 @@ describe("StudentListTable component (.js)", () => {
     expect(screen.queryByText("New Student 6")).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Handles edge case of extremely long student names.
-   * Expectation: Long names are handled gracefully.
-   */
+/// Tests for very long student names
   test("handles very long student names", () => {
     const students = [
       {
@@ -522,10 +457,7 @@ describe("StudentListTable component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Table column count calculation.
-   * Expectation: useEffect correctly counts table headers.
-   */
+/// Tests for correct column count from headers
   test("calculates correct column count from headers", () => {
     renderStudentListTable();
 

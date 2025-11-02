@@ -26,7 +26,7 @@ const renderStudentToolBar = (opts = {}) => {
     onAddStudent = jest.fn(),
     onAllocateStudent = jest.fn(),
   } = opts;
-
+// Render component
   const utils = render(
     <StudentToolBar
       searchTerm={searchTerm}
@@ -38,7 +38,7 @@ const renderStudentToolBar = (opts = {}) => {
       onAllocateStudent={onAllocateStudent}
     />
   );
-
+// Return utilities and mocks
   return {
     onSearchChange,
     onFilterChange,
@@ -48,19 +48,14 @@ const renderStudentToolBar = (opts = {}) => {
   };
 };
 
-/* -------------------------------------------------------------------------- */
-/*                               TESTS BEGIN                                   */
-/* -------------------------------------------------------------------------- */
+// Main test suite for StudentToolBar component
 
 describe("StudentToolBar component (.js)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  /**
-   * Test: Renders all toolbar elements correctly.
-   * Expectation: Dashboard header, filter tags, search input, and action sections are visible.
-   */
+// Test: Renders all main toolbar elements
   test("renders all toolbar elements", () => {
     renderStudentToolBar();
 
@@ -83,10 +78,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(screen.getByText("New Enrollments")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Search input displays current search term.
-   * Expectation: Input shows the provided searchTerm value.
-   */
+// Test: Search input displays current search term
   test("displays current search term in input", () => {
     renderStudentToolBar({ searchTerm: "John Doe" });
 
@@ -94,10 +86,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(searchInput).toHaveValue("John Doe");
   });
 
-  /**
-   * Test: Search input calls onSearchChange when typed into.
-   * Expectation: Callback is called with each character typed.
-   */
+// Test: onSearchChange called on input change
   test("calls onSearchChange when search input changes", async () => {
     const { onSearchChange } = renderStudentToolBar();
 
@@ -112,10 +101,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(onSearchChange).toHaveBeenNthCalledWith(4, "e");
   });
 
-  /**
-   * Test: Filter tags render and can be clicked.
-   * Expectation: All license type filter tags are present and clickable.
-   */
+// Test: Filter tags render and handle clicks
   test("renders filter tags and handles clicks", async () => {
     const { onFilterChange } = renderStudentToolBar();
 
@@ -140,10 +126,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(onFilterChange).toHaveBeenCalledWith("CPL");
   });
 
-  /**
-   * Test: Selected filter tag shows active state.
-   * Expectation: Active filter tag has the 'active' class applied.
-   */
+// Test: Active state for selected filter tag
   test("shows active state for selected filter", () => {
     renderStudentToolBar({ selectedFilter: "RPL" });
 
@@ -154,10 +137,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(pplTag).not.toHaveClass("active");
   });
 
-  /**
-   * Test: Clicking active filter tag deselects it.
-   * Expectation: Clicking an already selected tag calls onFilterChange with null.
-   */
+// Test: Deselect filter when clicking active tag
   test("deselects filter when clicking active tag", async () => {
     const { onFilterChange } = renderStudentToolBar({ selectedFilter: "RPL" });
 
@@ -167,20 +147,14 @@ describe("StudentToolBar component (.js)", () => {
     expect(onFilterChange).toHaveBeenCalledWith(null);
   });
 
-  /**
-   * Test: Total students count is displayed correctly.
-   * Expectation: Student count shows the provided totalStudents value.
-   */
+// Test: Displays correct total students count
   test("displays total students count", () => {
     renderStudentToolBar({ totalStudents: 42 });
 
     expect(screen.getByText("42")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Add Student section calls onAddStudent when clicked.
-   * Expectation: Clicking the Add New Students section triggers the callback.
-   */
+// Test: Add Student section calls onAddStudent when clicked
   test("calls onAddStudent when Add New Students section is clicked", async () => {
     const { onAddStudent } = renderStudentToolBar();
 
@@ -194,10 +168,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(onAddStudent).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * Test: Allocate Student section calls onAllocateStudent when clicked.
-   * Expectation: Clicking the Student Groups section triggers the callback.
-   */
+ /// Test: Allocate Student section calls onAllocateStudent when clicked
   test("calls onAllocateStudent when Student Groups section is clicked", async () => {
     const { onAllocateStudent } = renderStudentToolBar();
 
@@ -210,11 +181,7 @@ describe("StudentToolBar component (.js)", () => {
     await userEvent.click(allocateSection);
     expect(onAllocateStudent).toHaveBeenCalledTimes(1);
   });
-
-  /**
-   * Test: Search icon is present in search wrapper.
-   * Expectation: SVG search icon is rendered within the search wrapper.
-   */
+/// Test: Search icon is rendered correctly
   test("displays search icon", () => {
     renderStudentToolBar();
 
@@ -230,10 +197,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(svgPath).toBeInTheDocument();
   });
 
-  /**
-   * Test: Clear search functionality works correctly.
-   * Expectation: Clearing the search input calls onSearchChange with empty string.
-   */
+ /// Test: Clears search when input is cleared
   test("clears search when input is cleared", async () => {
     const { onSearchChange } = renderStudentToolBar({ searchTerm: "John Doe" });
 
@@ -245,10 +209,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(onSearchChange).toHaveBeenCalledWith("");
   });
 
-  /**
-   * Test: Toolbar sections have correct styling and structure.
-   * Expectation: All sections have proper CSS classes and bordered styling.
-   */
+/// Test: Component has correct styling and structure
   test("has correct styling and structure", () => {
     const { container } = renderStudentToolBar();
 
@@ -270,10 +231,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(hoverableSections.length).toBe(2); // Add Student and Allocate Student sections
   });
 
-  /**
-   * Test: Component handles different student counts.
-   * Expectation: Various student count values are displayed correctly.
-   */
+/// Test: Handles different student counts
   test("handles different student counts", () => {
     // Test with 0 students
     const { rerender } = renderStudentToolBar({ totalStudents: 0 });
@@ -308,10 +266,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(screen.getByText("999")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Filter tags container has correct structure.
-   * Expectation: Tags are contained within the proper wrapper element.
-   */
+/// Test: Filter tags have correct container structure
   test("filter tags have correct container structure", () => {
     const { container } = renderStudentToolBar();
 
@@ -321,11 +276,7 @@ describe("StudentToolBar component (.js)", () => {
     const filterTags = container.querySelectorAll(".filter-tag");
     expect(filterTags).toHaveLength(3); // RPL, PPL, CPL
   });
-
-  /**
-   * Test: Search wrapper contains both input and icon.
-   * Expectation: Search wrapper has the correct structure with input and SVG icon.
-   */
+/// Test: Search wrapper structure
   test("search wrapper has correct structure", () => {
     const { container } = renderStudentToolBar();
 
@@ -338,11 +289,7 @@ describe("StudentToolBar component (.js)", () => {
     const searchIcon = searchWrapper.querySelector(".search-icon");
     expect(searchIcon).toBeInTheDocument();
   });
-
-  /**
-   * Test: Section labels and values are properly paired.
-   * Expectation: Each toolbar section has correct label-value structure.
-   */
+/// Test: Section labels and values are properly structured
   test("section labels and values are properly structured", () => {
     const { container } = renderStudentToolBar({ totalStudents: 50 });
 
@@ -368,10 +315,7 @@ describe("StudentToolBar component (.js)", () => {
     expect(newEnrollmentsValue).toHaveClass("section-value");
   });
 
-  /**
-   * Test: Component handles missing or undefined props gracefully.
-   * Expectation: Component renders without crashing when props are missing.
-   */
+ /// Test: Handles missing props gracefully
   test("handles missing props gracefully", () => {
     // Render with minimal props
     const { container } = render(<StudentToolBar />);

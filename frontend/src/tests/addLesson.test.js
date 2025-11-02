@@ -16,8 +16,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import AddLesson from "../components/addLesson";
 
-/* -------------------------- Silence benign console noise -------------------------- */
-/* Keep real failures visible; mute common React test warnings (e.g., act(...)) */
+// Suppress act() warnings except for known noisy ones
 const originalConsoleError = console.error;
 beforeAll(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
@@ -27,19 +26,19 @@ beforeAll(() => {
         msg
       )
     ) {
-      return; // swallow only the known noisy warnings
+      return; 
     }
-    originalConsoleError(...args); // surface everything else
+    originalConsoleError(...args); 
   });
 });
 afterAll(() => {
   console.error.mockRestore();
 });
 
-/* ----------------------------- Helpers & Fixtures ----------------------------- */
+// Helper to create a File object
 
 const mkFile = (name, type = "") => new File(["dummy"], name, { type });
-
+// Render AddLesson with defaults + overrides 
 const renderAddLesson = (props = {}) => {
   const {
     visible = true,
@@ -61,7 +60,7 @@ const renderAddLesson = (props = {}) => {
     ),
   };
 };
-
+// Getters for commonly used elements
 const getTitleInput = () =>
   screen.getByPlaceholderText(/Eg\. Medium Level Turns/i);
 
@@ -85,10 +84,10 @@ const getFileInput = () => {
 // Updated banner to include .ppt and .pptx.
 const bannerRx = /Only \.mp4, \.pdf, \.ppt, \.pptx files are allowed/i;
 
-/* --------------------------------- Test Suite -------------------------------- */
+// Tests
 
 describe("AddLesson modal", () => {
-  /* ---------------------------- Visibility & lifecycle ---------------------------- */
+// Basic rendering & open/close behaviour
 
   it("does not render when visible=false", () => {
     renderAddLesson({ visible: false });
@@ -139,7 +138,7 @@ describe("AddLesson modal", () => {
     expect(getTitleInput()).toHaveValue("");
   });
 
-  /* ----------------------------- Validation & banners ---------------------------- */
+// Title validation tests
 
   it("shows banner when title is missing", async () => {
     renderAddLesson();
@@ -148,7 +147,7 @@ describe("AddLesson modal", () => {
       await screen.findByText(/Lesson title is required/i)
     ).toBeInTheDocument();
   });
-
+// trims title input before validation and save
   it("shows title clash banner when title already exists (case/space-insensitive)", async () => {
     renderAddLesson({ existingTitles: ["  medium level turns  ", "Intro"] });
     await userEvent.type(getTitleInput(), "Medium Level Turns");
@@ -157,7 +156,7 @@ describe("AddLesson modal", () => {
       await screen.findByText(/A lesson with this title already exists/i)
     ).toBeInTheDocument();
   });
-
+// clears title error and banner on typing
   it("clears inline title error and banner as the user types", async () => {
     renderAddLesson();
     await userEvent.click(getSaveBtn());
@@ -176,7 +175,7 @@ describe("AddLesson modal", () => {
     });
   });
 
-  /* -------------------- Upload is disabled until title entered -------------------- */
+// File input and drag & drop enabling/disabling
 
   it("disables file input and DnD until a non-empty title is provided", async () => {
     renderAddLesson();
@@ -193,12 +192,12 @@ describe("AddLesson modal", () => {
     });
     expect(screen.queryByText("briefing.pdf")).not.toBeInTheDocument();
 
-    // Provide a title → input enabled
+    // Provide a title is input enabled
     await userEvent.type(getTitleInput(), "Has title");
     expect(getFileInput()).toBeEnabled();
   });
 
-  /* -------------------------- File validation & transitions -------------------------- */
+// Invalid file selection tests
 
   it("rejects invalid files (extension or MIME) and shows banner; no chip rendered", async () => {
     renderAddLesson();
@@ -223,7 +222,7 @@ describe("AddLesson modal", () => {
       screen.queryByRole("button", { name: /Remove file/i })
     ).not.toBeInTheDocument();
   });
-
+// Valid file selection tests
   it("accepts allowed files picked via file input (MIME or empty MIME)", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -238,7 +237,7 @@ describe("AddLesson modal", () => {
     await userEvent.upload(getFileInput(), mkFile("camera.mp4", "")); // empty MIME allowed
     expect(await screen.findByText("camera.mp4")).toBeInTheDocument();
   });
-
+// accepts allowed files picked via drag & drop
   it("accepts allowed files via drag & drop", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -255,9 +254,7 @@ describe("AddLesson modal", () => {
     expect(await screen.findByText("slides.pptx")).toBeInTheDocument();
   });
 
-  /**
-   * After an invalid selection (which clears the file), Save with a valid title proceeds with file=null.
-   */
+// Save after invalid file selection
   it("after an invalid file selection (cleared), Save with a valid title proceeds with file=null + _willConvertSlides=false", async () => {
     const { onAddDraft } = renderAddLesson();
 
@@ -276,7 +273,7 @@ describe("AddLesson modal", () => {
       _willConvertSlides: false,
     });
   });
-
+// clears file error + banner when switching from invalid to valid via <input>
   it("clears file error + banner when switching from invalid to valid via <input>", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -296,7 +293,7 @@ describe("AddLesson modal", () => {
       expect(screen.queryByText(bannerRx)).not.toBeInTheDocument();
     });
   });
-
+// clears file error + banner when switching from invalid to valid via drag & drop
   it("clears file error + banner when switching from invalid to valid via drag & drop", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -326,7 +323,7 @@ describe("AddLesson modal", () => {
     });
   });
 
-  /* ----------------------------- EXTRA branch tests ----------------------------- */
+// Early return tests for no files provided
 
   it("ignores drag & drop when no files are provided (onDrop early return)", async () => {
     renderAddLesson();
@@ -340,7 +337,7 @@ describe("AddLesson modal", () => {
       screen.queryByRole("button", { name: /Remove file/i })
     ).not.toBeInTheDocument();
   });
-
+// ignores file input change when no file selected (onPick early return)
   it("ignores file input change when no file selected (onPick early return)", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -370,7 +367,7 @@ describe("AddLesson modal", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("ok.pdf")).toBeInTheDocument();
   });
-
+//file title clash shows banner and keeps the chip
   it("with a valid file present, title clash shows banner and keeps the chip", async () => {
     renderAddLesson({ existingTitles: ["Intro Briefing"] });
 
@@ -388,10 +385,7 @@ describe("AddLesson modal", () => {
     expect(screen.getByText("slides.pdf")).toBeInTheDocument();
   });
 
-  /**
-   * extOk === true but mimeOk === false via file input (.pdf + text/plain).
-   * Expect: banner shown, file cleared, no chip.
-   */
+  // rejects file when extension is allowed but MIME is disallowed (input path)
   it("rejects file when extension is allowed but MIME is disallowed (input path)", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -409,10 +403,7 @@ describe("AddLesson modal", () => {
     ).not.toBeInTheDocument();
   });
 
-  /**
-   * extOk === true but mimeOk === false via drag & drop (.mp4 + application/octet-stream).
-   * Expect: banner shown, file cleared, no chip.
-   */
+  //rejects file when extension is allowed but MIME is disallowed (drag & drop path)
   it("rejects file when extension is allowed but MIME is disallowed (drag & drop path)", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -431,7 +422,7 @@ describe("AddLesson modal", () => {
     ).not.toBeInTheDocument();
   });
 
-  /* ------------------------------ Precedence tests ------------------------------ */
+ // Banner preference tests
 
   it("when title is missing AND an invalid file was attempted, final banner prefers the title-required message", async () => {
     renderAddLesson();
@@ -463,7 +454,7 @@ describe("AddLesson modal", () => {
     ).toBeInTheDocument();
   });
 
-  /* --------------------------- class toggle branches --------------------------- */
+// UI updates on input changes
 
   it("marks the title input with .is-invalid on error then removes it after typing", async () => {
     renderAddLesson();
@@ -477,7 +468,7 @@ describe("AddLesson modal", () => {
       expect(titleInput.className).not.toMatch(/\bis-invalid\b/);
     });
   });
-
+// marks the upload area with .is-invalid for file errors and removes it after a valid file
   it("marks the upload area with .is-invalid for file errors and removes it after a valid file", async () => {
     renderAddLesson();
     await userEvent.type(getTitleInput(), "T");
@@ -498,7 +489,7 @@ describe("AddLesson modal", () => {
       expect(screen.queryByText(bannerRx)).not.toBeInTheDocument();
     });
   });
-
+// typing in the title also clears a prior *file* banner (onChange branch that clears banner)
   it("typing in the title also clears a prior *file* banner (onChange branch that clears banner)", async () => {
     renderAddLesson();
 
@@ -516,7 +507,7 @@ describe("AddLesson modal", () => {
     });
   });
 
-  /* ------------------------------ Slide conversion ------------------------------ */
+// Slide conversion note and _willConvertSlides flag
 
   it("shows slide-conversion note for .ppt/.pptx and passes _willConvertSlides=true", async () => {
     const { onAddDraft } = renderAddLesson();
@@ -543,7 +534,7 @@ describe("AddLesson modal", () => {
     });
   });
 
-  /* -------------------------------- Save flow -------------------------------- */
+// Save with valid title and file
 
   it("saves with trimmed title and selected PDF file; calls onAddDraft (with _willConvertSlides=false) then onClose", async () => {
     const { onAddDraft, onClose } = renderAddLesson();
@@ -562,7 +553,7 @@ describe("AddLesson modal", () => {
     });
     expect(onClose).toHaveBeenCalled();
   });
-
+// saves without a file (file is optional) and sets _willConvertSlides=false
   it("saves without a file (file is optional) and sets _willConvertSlides=false", async () => {
     const { onAddDraft } = renderAddLesson();
 
@@ -575,7 +566,7 @@ describe("AddLesson modal", () => {
       _willConvertSlides: false,
     });
   });
-
+// re-enables Save after the brief busy toggle (behavioral check)
   it("re-enables Save after the brief busy toggle (behavioral check)", async () => {
     const { onAddDraft } = renderAddLesson();
 
@@ -592,7 +583,7 @@ describe("AddLesson modal", () => {
     });
   });
 
-  /* ------------------------------- File chip UX ------------------------------- */
+// File chip removal
 
   it("removes the selected file chip when clicking the X", async () => {
     renderAddLesson();
@@ -610,7 +601,7 @@ describe("AddLesson modal", () => {
     );
   });
 
-  /* ------------------------------- Modal mechanics ------------------------------- */
+// Modal close behaviour tests
 
   it("clicking backdrop calls onClose; clicking inside modal does not", async () => {
     const { onClose } = renderAddLesson();
@@ -629,7 +620,7 @@ describe("AddLesson modal", () => {
     const first = renderAddLesson();
     await userEvent.click(getCloseBtn());
     expect(first.onClose).toHaveBeenCalledTimes(1);
-    first.unmount(); // remove first modal to avoid duplicate buttons
+    first.unmount();
 
     // render: test Cancel button, scoped to this container only
     const second = renderAddLesson();
@@ -703,7 +694,7 @@ describe("AddLesson modal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  /* ---------------------------- Tiny extra edges for 100% lines ---------------------------- */
+// uses default existingTitles=[] when prop is undefined (no clash path covered)
 
   it("uses default existingTitles=[] when prop is undefined (no clash path covered)", async () => {
     const { onAddDraft } = renderAddLesson({

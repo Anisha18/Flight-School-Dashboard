@@ -49,7 +49,7 @@ const renderStudentGroupListTable = (opts = {}) => {
   } else {
     axios.delete.mockResolvedValue({ data: { success: true } });
   }
-
+// Render the component
   const utils = render(
     <StudentGroupListTable
       students={students}
@@ -66,19 +66,14 @@ const renderStudentGroupListTable = (opts = {}) => {
   return { onAddNewStudents, onStudentRemoved, ...utils };
 };
 
-/* -------------------------------------------------------------------------- */
-/*                               TESTS BEGIN                                   */
-/* -------------------------------------------------------------------------- */
+// Test suite for StudentGroupListTable component
 
 describe("StudentGroupListTable component (.js)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  /**
-   * Test: Renders table headers correctly.
-   * Expectation: Student header and Add New Students button are visible.
-   */
+// Test: Renders table headers correctly
   test("renders table headers correctly", () => {
     renderStudentGroupListTable();
 
@@ -88,10 +83,7 @@ describe("StudentGroupListTable component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Displays student data in table rows.
-   * Expectation: Student names are rendered correctly with avatars.
-   */
+// Test: Displays student data correctly
   test("displays student data correctly", () => {
     renderStudentGroupListTable();
 
@@ -106,20 +98,14 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(screen.getByText("BJ")).toBeInTheDocument(); // Bob Johnson avatar
   });
 
-  /**
-   * Test: Shows loading state correctly.
-   * Expectation: Loading message is displayed when loading is true.
-   */
+// Test: Shows loading state
   test("shows loading state", () => {
     renderStudentGroupListTable({ loading: true, students: [] });
 
     expect(screen.getByText(/Loading students/i)).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows error message when error occurs.
-   * Expectation: Error message is displayed when error prop is provided.
-   */
+// Test: Shows error message
   test("shows error message", () => {
     renderStudentGroupListTable({
       error: "Failed to load students",
@@ -129,20 +115,14 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(screen.getByText("Failed to load students")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows empty state when no students.
-   * Expectation: Appropriate message is shown when students array is empty.
-   */
+// Test: Shows empty state when no students
   test("shows empty state when no students", () => {
     renderStudentGroupListTable({ students: [] });
 
     expect(screen.getByText(/No students found/i)).toBeInTheDocument();
   });
 
-  /**
-   * Test: Action column is hidden when showActionColumn is false.
-   * Expectation: Actions header and remove buttons are not visible.
-   */
+// Test: Hides action column when showActionColumn is false
   test("hides action column when showActionColumn is false", () => {
     renderStudentGroupListTable({ showActionColumn: false });
 
@@ -152,10 +132,7 @@ describe("StudentGroupListTable component (.js)", () => {
     ).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Remove button shows confirmation dialog and calls callback.
-   * Expectation: Confirmation dialog appears, and callback is called after confirmation.
-   */
+// Test: Remove button shows confirmation and calls callback
   test("remove button shows confirmation and calls callback", async () => {
     const { onStudentRemoved } = renderStudentGroupListTable();
 
@@ -184,10 +161,7 @@ describe("StudentGroupListTable component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Add new students button appears and works correctly.
-   * Expectation: Button is visible when group is selected and calls callback.
-   */
+/// Test: Add New Students button works correctly
   test("add new students button works correctly", async () => {
     const { onAddNewStudents } = renderStudentGroupListTable();
 
@@ -202,10 +176,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(onAddNewStudents).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * Test: Table updates when students prop changes.
-   * Expectation: New student data is rendered when prop updates.
-   */
+/// Test: Updates when students prop changes
   test("updates when students prop changes", () => {
     const { rerender } = renderStudentGroupListTable();
 
@@ -233,10 +204,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(screen.queryByText("John Doe")).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Handles empty groups field gracefully.
-   * Expectation: Students with no groups show appropriate display.
-   */
+/// Test: Handles students with no groups
   test("handles students with no groups", () => {
     const studentsNoGroups = [
       { id: "s1", name: "Unassigned Student", groups: "" },
@@ -249,10 +217,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(screen.getByText("Another Student")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Remove button is disabled during loading state.
-   * Expectation: Action buttons are disabled when table is loading.
-   */
+/// Test: Disables actions during loading
   test("disables actions during loading", () => {
     renderStudentGroupListTable({ loading: true });
 
@@ -262,10 +227,7 @@ describe("StudentGroupListTable component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Shows correct student count information.
-   * Expectation: Table displays appropriate count or status information.
-   */
+/// Test: Displays student count information
   test("displays student count information", () => {
     renderStudentGroupListTable();
 
@@ -276,10 +238,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(rows).toHaveLength(4);
   });
 
-  /**
-   * Test: Can cancel student removal confirmation.
-   * Expectation: Clicking "No" cancels the removal process.
-   */
+/// Test: Can cancel student removal
   test("can cancel student removal", async () => {
     const { onStudentRemoved } = renderStudentGroupListTable();
 
@@ -300,10 +259,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(axios.delete).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Handles API error during student removal.
-   * Expectation: Error message is shown when removal fails.
-   */
+/// Test: Shows error when student removal fails
   test("shows error when student removal fails", async () => {
     const { onStudentRemoved } = renderStudentGroupListTable({
       deleteShouldFail: true,
@@ -324,10 +280,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(onStudentRemoved).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Shows "View More Students" button when there are many students.
-   * Expectation: Button appears and increases visible count when clicked.
-   */
+///Show more students functionality
   test("shows view more button with many students", async () => {
     // Create many students (more than default visible count of 6)
     const manyStudents = Array.from({ length: 15 }, (_, i) => ({
@@ -358,20 +311,14 @@ describe("StudentGroupListTable component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Displays group title when selectedGroupName is provided.
-   * Expectation: Group title shows correctly formatted name.
-   */
+/// Test: Displays group title correctly
   test("displays group title correctly", () => {
     renderStudentGroupListTable({ selectedGroupName: "Advanced Pilots" });
 
     expect(screen.getByText("Advanced Pilots Group List")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Handles students with different ID field names.
-   * Expectation: Component correctly maps userId, _id, or id fields.
-   */
+/// Test: Handles different student ID field names
   test("handles different student ID field names", () => {
     const studentsWithDifferentIds = [
       { userId: "u1", name: "User ID Student" },
@@ -386,10 +333,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(screen.getByText("Regular ID Student")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Success message appears and can be closed after successful removal.
-   * Expectation: Success message shows and disappears when closed.
-   */
+/// Test: Shows and closes success message after removal
   test("shows and closes success message after removal", async () => {
     renderStudentGroupListTable();
 
@@ -419,10 +363,7 @@ describe("StudentGroupListTable component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Add New Students button is disabled when no group is selected.
-   * Expectation: Button is disabled and shows appropriate tooltip when selectedGroupId is null.
-   */
+/// Test: Disables add button when no group selected
   test("disables add button when no group selected", () => {
     renderStudentGroupListTable({
       selectedGroupId: null,
@@ -434,10 +375,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(addButton).toHaveAttribute("title", "Select a group first");
   });
 
-  /**
-   * Test: Can click confirmation dialog backdrop to cancel removal.
-   * Expectation: Clicking outside dialog cancels the removal.
-   */
+/// Test: Can cancel removal by clicking backdrop
   test("can cancel removal by clicking backdrop", async () => {
     const { onStudentRemoved } = renderStudentGroupListTable();
 
@@ -454,10 +392,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(onStudentRemoved).not.toHaveBeenCalled();
   });
 
-  /**
-   * Test: Handles students with missing name components.
-   * Expectation: Component handles null/undefined firstName/lastName gracefully.
-   */
+/// Test: Handles students with missing name components
   test("handles students with missing name components", () => {
     const studentsWithMissingNames = [
       { id: "s1", firstName: null, lastName: "Doe" },
@@ -475,10 +410,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(emptyNameElements.length).toBeGreaterThan(0);
   });
 
-  /**
-   * Test: Handles students with empty names for avatar generation.
-   * Expectation: Avatar handles empty/null names without crashing.
-   */
+/// Tests for avatar generation with empty names
   test("handles empty names for avatar generation", () => {
     const studentsWithEmptyNames = [
       { id: "s1", name: "" },
@@ -493,10 +425,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(screen.getByText("A Single Letter Name")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Tests removal confirmation with missing student or group.
-   * Expectation: Early return when student or selectedGroupName is missing.
-   */
+/// Test: Handles removal with missing student or group info
   test("handles removal with missing student or group info", async () => {
     // Test with showActionColumn false - no remove buttons should be present
     renderStudentGroupListTable({
@@ -511,10 +440,7 @@ describe("StudentGroupListTable component (.js)", () => {
     );
   });
 
-  /**
-   * Test: Tests onAddNewStudents callback type checking.
-   * Expectation: Callback is only called when it's a function.
-   */
+/// Test: Handles onAddNewStudents callback type checking
   test("only calls onAddNewStudents when it is a function", async () => {
     // Test with non-function callback
     renderStudentGroupListTable({ onAddNewStudents: "not-a-function" });
@@ -526,10 +452,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(addButton).toBeInTheDocument();
   });
 
-  /**
-   * Test: Tests onStudentRemoved callback type checking.
-   * Expectation: Callback is only called when it's a function.
-   */
+/// Test: Handles onStudentRemoved callback type checking
   test("only calls onStudentRemoved when it is a function", async () => {
     // Test with non-function callback
     renderStudentGroupListTable({ onStudentRemoved: "not-a-function" });
@@ -549,10 +472,7 @@ describe("StudentGroupListTable component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Tests column count calculation with no table headers.
-   * Expectation: Falls back to 1 when no headers are found.
-   */
+///handles column count calculation edge cases
   test("handles column count calculation edge cases", () => {
     // Test the column count calculation by checking table structure
     renderStudentGroupListTable();
@@ -566,10 +486,7 @@ describe("StudentGroupListTable component (.js)", () => {
     expect(headers.length).toBeGreaterThan(0);
   });
 
-  /**
-   * Test: Tests button title attributes for different states.
-   * Expectation: Button titles change based on hasGroup state.
-   */
+/// Test: Shows correct button titles based on group selection
   test("shows correct button titles based on group selection", () => {
     // Test with group selected
     const { rerender } = renderStudentGroupListTable({

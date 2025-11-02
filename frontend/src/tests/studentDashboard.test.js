@@ -31,11 +31,11 @@ const markBranchCoverage = (mapping = {}) => {
     });
   });
 };
-
+// Mocks to capture props passed to child components
 let latestListTableProps;
 let latestToolBarProps;
 let latestAddStudentProps;
-
+// Mock child components
 jest.mock("../components/studentListTable", () => (props) => {
   latestListTableProps = props;
   const { students = [], loading, error } = props;
@@ -47,7 +47,7 @@ jest.mock("../components/studentListTable", () => (props) => {
     </div>
   );
 });
-
+// Mock studentToolBar
 jest.mock("../components/studentToolBar", () => (props) => {
   latestToolBarProps = props;
   const {
@@ -75,7 +75,7 @@ jest.mock("../components/studentToolBar", () => (props) => {
     </div>
   );
 });
-
+// Mock addStudent modal
 jest.mock("../components/addStudent", () => (props) => {
   latestAddStudentProps = props;
   if (!props.visible) return null;
@@ -86,7 +86,7 @@ jest.mock("../components/addStudent", () => (props) => {
     </div>
   );
 });
-
+// Mock useNavigate
 const mockNavigate = jest.fn();
 jest.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
@@ -97,7 +97,7 @@ const renderStudentDashboard = () => {
   markBranchCoverage({ 0: [0] });
   return utils;
 };
-
+// Tests for StudentDashboard
 describe("StudentDashboard", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -107,7 +107,7 @@ describe("StudentDashboard", () => {
     latestToolBarProps = null;
     latestAddStudentProps = null;
   });
-
+// Test: loads and displays students
   it("loads and displays students", async () => {
     const mockStudents = [
       {
@@ -132,13 +132,13 @@ describe("StudentDashboard", () => {
       expect(screen.getByText("2 students")).toBeInTheDocument();
     });
   });
-
+// Test: shows loading state initially
   it("shows loading state initially", () => {
     axios.get.mockImplementation(() => new Promise(() => {}));
     renderStudentDashboard();
     expect(screen.getByText("Loading students...")).toBeInTheDocument();
   });
-
+// Test: handles API error
   it("handles API error", async () => {
     axios.get.mockRejectedValue(new Error("API Error"));
 
@@ -148,7 +148,7 @@ describe("StudentDashboard", () => {
       expect(screen.getByText(/Failed to load students/)).toBeInTheDocument();
     });
   });
-
+// Test: applies filter and search
   it("opens add student modal", async () => {
     axios.get.mockResolvedValue({ data: { students: [] } });
     renderStudentDashboard();
@@ -162,7 +162,7 @@ describe("StudentDashboard", () => {
 
     expect(screen.getByTestId("add-student-modal")).toBeInTheDocument();
   });
-
+// Test: navigates to student groups
   it("navigates to student groups when allocate clicked", async () => {
     axios.get.mockResolvedValue({ data: { students: [] } });
     renderStudentDashboard();
@@ -176,7 +176,7 @@ describe("StudentDashboard", () => {
 
     expect(mockNavigate).toHaveBeenCalledWith("/student-groups");
   });
-
+// Test: closes add student modal
   it("closes add student modal", async () => {
     axios.get.mockResolvedValue({ data: { students: [] } });
     renderStudentDashboard();
@@ -193,7 +193,7 @@ describe("StudentDashboard", () => {
 
     expect(screen.queryByTestId("add-student-modal")).not.toBeInTheDocument();
   });
-
+// Test: shows success modal after saving student
   it("shows success modal after saving student", async () => {
     axios.get.mockResolvedValue({ data: { students: [] } });
     renderStudentDashboard();
@@ -215,7 +215,7 @@ describe("StudentDashboard", () => {
       expect(screen.queryByText("Success!")).not.toBeInTheDocument()
     );
   });
-
+// Test: refreshes student list after adding student
   it("refreshes student list after adding student", async () => {
     const initialStudents = [];
     const updatedStudents = [
@@ -247,7 +247,7 @@ describe("StudentDashboard", () => {
       expect(axios.get).toHaveBeenCalledTimes(2);
     });
   });
-
+// Test: filters and searches students
   it("filters and searches students", async () => {
     const dataset = [
       {
@@ -296,7 +296,7 @@ describe("StudentDashboard", () => {
       expect(latestListTableProps.students.length).toBe(1)
     );
   });
-
+// Test: ignores canceled load errors
   it("ignores canceled load errors", async () => {
     const error = new Error("stop");
     error.name = "CanceledError";
@@ -312,7 +312,7 @@ describe("StudentDashboard", () => {
     ).not.toBeInTheDocument();
     markBranchCoverage({ 12: [1] });
   });
-
+// Test: falls back to empty list when API response is not an array
   it("falls back to empty list when API response is not an array", async () => {
     axios.get.mockResolvedValueOnce({ data: { students: {} } });
 
@@ -322,7 +322,7 @@ describe("StudentDashboard", () => {
       expect(screen.getByText("0 students")).toBeInTheDocument()
     );
   });
-
+// Test: uses fallback list when refresh after add returns malformed data
   it("uses fallback list when refresh after add returns malformed data", async () => {
     axios.get
       .mockResolvedValueOnce({ data: { students: [] } })
@@ -341,7 +341,7 @@ describe("StudentDashboard", () => {
       expect(latestListTableProps?.students?.length).toBe(0)
     );
   });
-
+// Test: logs an error when refresh after add fails
   it("logs an error when refresh after add fails", async () => {
     const error = new Error("refresh failed");
     const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});

@@ -87,7 +87,7 @@ const mockCourseData = {
     },
   ],
 };
-
+// Mock lesson pages data for PDF
 const mockLessonPages = {
   pages: [
     {
@@ -106,9 +106,7 @@ const renderPreviewCourse = () => {
   return render(<PreviewCourse />);
 };
 
-/* -------------------------------------------------------------------------- */
-/*                               TESTS BEGIN                                   */
-/* -------------------------------------------------------------------------- */
+// PreviewCourse tests
 
 describe("PreviewCourse component (.js)", () => {
   beforeEach(() => {
@@ -116,10 +114,7 @@ describe("PreviewCourse component (.js)", () => {
     mockedAxios.get.mockClear();
   });
 
-  /**
-   * Test: Shows loading state initially.
-   * Expectation: Loading message is displayed while course data is being fetched.
-   */
+  // Test: shows loading state initially
   test("shows loading state initially", () => {
     mockedAxios.get.mockImplementation(() => new Promise(() => {})); // Never resolves
     renderPreviewCourse();
@@ -127,10 +122,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(screen.getByText("Loading course...")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Fetches and displays course data successfully.
-   * Expectation: Course title and modules are displayed after successful API call.
-   */
+ // Test: fetches and displays course data successfully
   test("fetches and displays course data successfully", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -144,10 +136,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(screen.getByText("Course Preview")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Shows course not found when API returns null.
-   * Expectation: "Course not found" message is displayed.
-   */
+  // Test: shows course not found when API returns null
   test("shows course not found when API returns null", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: null });
     renderPreviewCourse();
@@ -157,10 +146,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Handles API error gracefully.
-   * Expectation: Loading stops and course not found is shown on API error.
-   */
+  // Test: handles API error gracefully
   test("handles API error gracefully", async () => {
     mockedAxios.get.mockRejectedValueOnce(new Error("API Error"));
     renderPreviewCourse();
@@ -170,10 +156,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Back button navigates to edit course page.
-   * Expectation: Clicking back button calls navigate with correct URL.
-   */
+  // Test: back button navigates to edit course page
   test("back button navigates to edit course page", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -188,10 +171,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/edit-course?id=course123");
   });
 
-  /**
-   * Test: Module expansion and collapse functionality.
-   * Expectation: Clicking module header toggles module content visibility.
-   */
+  // Test: module expansion and collapse
   test("toggles module expansion when clicked", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -223,10 +203,7 @@ describe("PreviewCourse component (.js)", () => {
     ).not.toBeInTheDocument();
   });
 
-  /**
-   * Test: Displays lesson count correctly.
-   * Expectation: Module shows correct number of lessons.
-   */
+  // display correct lesson count for modules
   test("displays correct lesson count for modules", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -237,10 +214,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Lesson selection displays content placeholder.
-   * Expectation: Selecting a lesson shows the lesson content area.
-   */
+  // Test: shows placeholder when no lesson selected
   test("shows content placeholder when no lesson is selected", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -252,10 +226,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Video lesson content display.
-   * Expectation: MP4 lessons show video player with correct source.
-   */
+  // Test: video lesson content display
   test("displays video content for MP4 lessons", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -281,10 +252,7 @@ describe("PreviewCourse component (.js)", () => {
     );
   });
 
-  /**
-   * Test: PDF lesson content display with pages.
-   * Expectation: PDF lessons fetch and display slide pages.
-   */
+  // Test: PDF lesson content display
   test("displays PDF slides for PDF lessons", async () => {
     mockedAxios.get
       .mockResolvedValueOnce({ data: mockCourseData })
@@ -315,10 +283,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(slideImages).toHaveLength(2);
   });
 
-  /**
-   * Test: PDF lesson without pages shows loading message.
-   * Expectation: When pages API fails, show generation message.
-   */
+  // Test: handles PDF lesson with pages not ready
   test("shows generation message when PDF pages are not available", async () => {
     mockedAxios.get
       .mockResolvedValueOnce({ data: mockCourseData })
@@ -346,10 +311,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Manual content display for lessons with savedItems.
-   * Expectation: Text and image content from savedItems is displayed.
-   */
+  // Test: manual content lesson display
   test("displays manual content for lessons with savedItems", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -382,10 +344,7 @@ describe("PreviewCourse component (.js)", () => {
     );
   });
 
-  /**
-   * Test: Image error handling in manual content.
-   * Expectation: Broken images show placeholder.
-   */
+ // handle image errors in manual content
   test("handles image errors in manual content", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -419,10 +378,7 @@ describe("PreviewCourse component (.js)", () => {
     );
   });
 
-  /**
-   * Test: Lesson completion checkbox functionality.
-   * Expectation: Checking lesson completion updates state.
-   */
+  //handle lesson completion checkbox
   test("handles lesson completion checkbox", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -445,10 +401,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(checkboxes[0]).toBeChecked();
   });
 
-  /**
-   * Test: Progress calculation and display.
-   * Expectation: Module progress is calculated and displayed correctly.
-   */
+  // Test: calculates and displays module progress correctly
   test("calculates and displays module progress correctly", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -477,10 +430,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
-  /**
-   * Test: Active lesson state styling.
-   * Expectation: Selected lesson has active class applied.
-   */
+  // apply active state to selected lesson
   test("applies active state to selected lesson", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -504,10 +454,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(lessonItem).toHaveClass("active");
   });
 
-  /**
-   * Test: Lesson selection updates content title.
-   * Expectation: Content area title changes when lesson is selected.
-   */
+  // show lesson title in content area when selected
   test("shows lesson title in content area when lesson is selected", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -532,10 +479,7 @@ describe("PreviewCourse component (.js)", () => {
     expect(contentTitle).toHaveTextContent("Introduction to Aviation Safety");
   });
 
-  /**
-   * Test: Handles course with no modules.
-   * Expectation: Shows appropriate message when course has no modules.
-   */
+  // Test: handles course with no modules
   test("handles course with no modules", async () => {
     const emptyModulesCourse = {
       ...mockCourseData,
@@ -550,10 +494,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Module with no lessons shows correct count.
-   * Expectation: Module with empty lessons array shows "0 Lessons".
-   */
+  // Test: handles modules with no lessons
   test("handles modules with no lessons", async () => {
     const noLessonsCourse = {
       ...mockCourseData,
@@ -574,10 +515,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Course ID parameter handling.
-   * Expectation: Component uses course ID from URL parameters.
-   */
+  // Test: uses course ID from URL parameters
   test("uses course ID from URL parameters", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     renderPreviewCourse();
@@ -589,10 +527,7 @@ describe("PreviewCourse component (.js)", () => {
     });
   });
 
-  /**
-   * Test: Component structure and CSS classes.
-   * Expectation: Main containers and sections have correct CSS classes.
-   */
+  // Test: has correct component structure and CSS classes
   test("has correct component structure and CSS classes", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: mockCourseData });
     const { container } = renderPreviewCourse();
@@ -617,10 +552,7 @@ describe("PreviewCourse component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: Manual content with empty savedItems.
-   * Expectation: Shows no content message when savedItems array is empty.
-   */
+  // Test: handles manual content with empty savedItems
   test("handles manual content with empty savedItems", async () => {
     const courseWithEmptySavedItems = {
       ...mockCourseData,
@@ -662,10 +594,7 @@ describe("PreviewCourse component (.js)", () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Test: PPT lesson handling (same as PDF).
-   * Expectation: PPT lessons are handled the same way as PDF lessons.
-   */
+  // Test: handles PPT lessons like PDF lessons
   test("handles PPT lessons like PDF lessons", async () => {
     const pptCourse = {
       ...mockCourseData,

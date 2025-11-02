@@ -27,7 +27,7 @@ jest.mock("react-router-dom", () => ({
 if (typeof global.React === "undefined") {
   global.React = React;
 }
-
+// Helper to set viewport width
 const setViewportWidth = (width) => {
   Object.defineProperty(window, "innerWidth", {
     writable: true,
@@ -36,9 +36,9 @@ const setViewportWidth = (width) => {
   });
   window.dispatchEvent(new Event("resize"));
 };
-
+// Render Sidebar component
 const renderSidebar = () => render(<Sidebar />);
-
+// Sidebar tests
 describe("Sidebar", () => {
   beforeEach(() => {
     setViewportWidth(1024);
@@ -50,12 +50,12 @@ describe("Sidebar", () => {
     expect(screen.getByText("Students")).toBeInTheDocument();
     expect(screen.getByText("Media Library")).toBeInTheDocument();
   });
-
+// Test logo rendering
   it("renders logout link", () => {
     renderSidebar();
     expect(screen.getByText("Logout")).toBeInTheDocument();
   });
-
+// Test active link styling
   it("applies active class to active nav link", () => {
     renderSidebar();
     const dashboardLink = screen.getByTestId("nav-/dashboard");
@@ -63,7 +63,7 @@ describe("Sidebar", () => {
     expect(dashboardLink.className).toContain("aa-link");
     expect(studentsLink.className).toContain("active");
   });
-
+// Test mobile menu toggle
   it("toggles mobile menu and overlay when viewport is mobile", async () => {
     setViewportWidth(800);
     renderSidebar();
@@ -79,7 +79,7 @@ describe("Sidebar", () => {
     overlay = document.querySelector(".aa-overlay");
     expect(overlay).toBeNull();
   });
-
+// Test: closes mobile menu on nav link or overlay click
   it("closes mobile menu when overlay or nav link is clicked", async () => {
     setViewportWidth(700);
     renderSidebar();

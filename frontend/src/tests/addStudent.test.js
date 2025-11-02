@@ -29,20 +29,14 @@ import {
   fireEvent,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import AddStudent from "../components/AddStudent";
+import AddStudent from "../components/modals/AddStudent";
 import axios from "axios";
 
 jest.mock("axios");
 
-/* -----------------------------------------------------------------------------
- * Test Utils
- * ---------------------------------------------------------------------------*/
 
-/**
- * renderAddStudent
- * Renders with sensible defaults and fully mocked axios calls.
- * Override via opts to simulate different backend responses.
- */
+
+// Helper to render AddStudent with mocked axios GET/POST
 const renderAddStudent = (opts = {}) => {
   const {
     visible = true,
@@ -65,7 +59,7 @@ const renderAddStudent = (opts = {}) => {
       return Promise.resolve({ data: instructorList });
     return Promise.resolve({ data: {} });
   });
-
+// Mock POST behavior
   if (postShouldFail) {
     axios.post.mockRejectedValue({
       response: { data: { message: "Server exploded" } },
@@ -80,17 +74,10 @@ const renderAddStudent = (opts = {}) => {
   return { onClose, onSaved, ...utils };
 };
 
-/**
- * getDropdownContainer
- * Given the input element for a dropdown, return the nearest wrapper
- * (".combo") to scope queries (prevents accidental cross-matching).
- */
+// Helper to get the dropdown container (.combo) for an input
 const getDropdownContainer = (inputEl) => inputEl.closest(".combo");
 
-/* -----------------------------------------------------------------------------
- * Noise Control: silence specific React DOM warnings that do not impact test
- * semantics (kept minimal to avoid hiding real issues).
- * ---------------------------------------------------------------------------*/
+// Silence expected console.error calls (from prop validation, etc)
 const origConsoleError = console.error;
 beforeAll(() => {
   jest.spyOn(console, "error").mockImplementation((...args) => {
@@ -101,31 +88,24 @@ beforeAll(() => {
   });
 });
 afterAll(() => {
-  // @ts-ignore
+ 
   console.error.mockRestore?.();
 });
 
-/* -----------------------------------------------------------------------------
- * Suite
- * ---------------------------------------------------------------------------*/
+// Tests for AddStudent modal
 
 describe("AddStudent modal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
-
-  /* ---------------------------------------------------------------------------
-   * Render & Visibility
-   * -------------------------------------------------------------------------*/
+// visibility branches
 
   it("does not render when visible=false", () => {
     renderAddStudent({ visible: false });
     expect(screen.queryByText(/Add New Student/i)).not.toBeInTheDocument();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Async Loading & Type-ahead Interactions
-   * -------------------------------------------------------------------------*/
+ // Async loading of groups & instructors, plus filtering
 
   it("loads groups & instructors and supports filtering", async () => {
     renderAddStudent();
@@ -157,9 +137,7 @@ describe("AddStudent modal", () => {
     );
   });
 
-  /* ---------------------------------------------------------------------------
-   * Validation: Required Fields
-   * -------------------------------------------------------------------------*/
+// Validation: Required fields
 
   it("shows validation messages when saving empty form", async () => {
     renderAddStudent();
@@ -175,9 +153,7 @@ describe("AddStudent modal", () => {
     expect(screen.getByText(/Select an instructor/i)).toBeInTheDocument();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Validation: Email & DOB edge cases
-   * -------------------------------------------------------------------------*/
+// Validation: Email format & DOB future date
 
   it("validates invalid email & future DOB while other fields are valid", async () => {
     renderAddStudent();
@@ -237,9 +213,7 @@ describe("AddStudent modal", () => {
     expect(await screen.findByText(/Email required/i)).toBeInTheDocument();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Validation: Name regex (letters only)
-   * -------------------------------------------------------------------------*/
+// Validation: Alpha-only names
 
   it("shows alpha-only name validation for first and last name", async () => {
     renderAddStudent();
@@ -269,9 +243,7 @@ describe("AddStudent modal", () => {
     expect(msgs.length).toBeGreaterThanOrEqual(2);
   });
 
-  /* ---------------------------------------------------------------------------
-   * Validation: One-missing edge cases
-   * -------------------------------------------------------------------------*/
+// Validation: Group & Instructor required
 
   it("shows ONLY instructor error when group is selected but instructor is not", async () => {
     renderAddStudent();
@@ -318,9 +290,7 @@ describe("AddStudent modal", () => {
     expect(screen.queryByText(/Select an instructor/i)).not.toBeInTheDocument();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Submit: Success & Failure
-   * -------------------------------------------------------------------------*/
+// Submit success/failure (axios POST happy/sad paths)
 
   it("submits successfully and calls onSaved", async () => {
     const { onSaved } = renderAddStudent();
@@ -395,7 +365,7 @@ describe("AddStudent modal", () => {
     expect(await screen.findByText(/Server exploded/i)).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
   });
-
+// Edge branch: optional onSaved
   it("submits successfully even if onSaved is undefined (optional callback branch)", async () => {
     process.env.REACT_APP_API_BASE = "http://api";
     axios.get.mockImplementation((url) => {
@@ -433,10 +403,7 @@ describe("AddStudent modal", () => {
     await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
   });
 
-  /* ---------------------------------------------------------------------------
-   * Loading State (in-flight POST)
-   * -------------------------------------------------------------------------*/
-
+ // Submit button disabled state while POST is in-flight
   it("disables Save and shows 'Saving...' while POST is in-flight", async () => {
     let resolvePost;
     axios.post.mockImplementationOnce(
@@ -477,12 +444,7 @@ describe("AddStudent modal", () => {
     );
   });
 
-  /* ---------------------------------------------------------------------------
-   * Dropdown Empty States & Blur Close
-   *  NOTE: Our component renders a plain <ul>, which Testing Library exposes
-   *        via role="list". We scope to the nearest ".combo" container to avoid
-   *        cross-matching the group dropdown.
-   * -------------------------------------------------------------------------*/
+// Dropdown empty states + blur/timeout behavior
 
   it('shows "No results found" when filtering yields nothing (Group)', async () => {
     renderAddStudent();
@@ -499,7 +461,7 @@ describe("AddStudent modal", () => {
     const list = await within(combo).findByRole("list");
     expect(within(list).getByText(/No results found/i)).toBeInTheDocument();
   });
-
+// Dropdown blur + timeout to close
   it('shows "No results found" when filtering yields nothing (Instructor)', async () => {
     renderAddStudent();
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
@@ -514,7 +476,7 @@ describe("AddStudent modal", () => {
     const list = await within(combo).findByRole("list");
     expect(within(list).getByText(/No results found/i)).toBeInTheDocument();
   });
-
+// Dropdown blur closes list after timeout
   it("closes instructor suggestion list on blur (timeout branch)", async () => {
     jest.useFakeTimers({ legacyFakeTimers: false });
 
@@ -544,9 +506,7 @@ describe("AddStudent modal", () => {
     jest.useRealTimers();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Error Handling: GET failures (state update warning safe)
-   * -------------------------------------------------------------------------*/
+// Edge branch: both dropdowns missing -> dual errors
 
   it("shows banner when dropdown fetch fails (either endpoint)", async () => {
     process.env.REACT_APP_API_BASE = "http://api";
@@ -564,9 +524,7 @@ describe("AddStudent modal", () => {
     ).toBeInTheDocument();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Modal reopen should reset form state
-   * -------------------------------------------------------------------------*/
+// Form reset on reopen
 
   it("resets form when modal re-opens", async () => {
     const { rerender } = render(
@@ -588,9 +546,7 @@ describe("AddStudent modal", () => {
     expect(screen.queryByDisplayValue("X")).not.toBeInTheDocument();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Branch coverage add-ons: GET fallbacks and POST fallback message
-   * -------------------------------------------------------------------------*/
+// Dropdown GETs returning no data (undefined data)
 
   it("handles dropdown GETs that return no data (uses [] fallbacks)", async () => {
     axios.get.mockImplementation((url) => {
@@ -627,7 +583,7 @@ describe("AddStudent modal", () => {
       expect(within(list).getByText(/No results found/i)).toBeInTheDocument();
     }
   });
-
+// Submit POST failure without response message
   it("shows default error banner when POST rejects without a response message", async () => {
     // Explicit mocks for both GETs
     axios.get.mockImplementation((url) => {
@@ -669,16 +625,14 @@ describe("AddStudent modal", () => {
     await waitFor(() => screen.getByText(/Jane Doe/i));
     await userEvent.click(screen.getByText(/Jane Doe/i));
 
-    // Submit -> expect fallback banner
+    // Submit is expect fallback banner
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
     expect(
       await screen.findByText(/Failed to add student\./i)
     ).toBeInTheDocument();
   });
 
-  /* ---------------------------------------------------------------------------
-   * Extra branch: both dropdowns missing -> dual errors
-   * -------------------------------------------------------------------------*/
+// Edge branch: both dropdowns missing -> dual errors
 
   it("shows BOTH group and instructor errors when neither is selected", async () => {
     renderAddStudent();
@@ -696,7 +650,7 @@ describe("AddStudent modal", () => {
   });
 
   it('shows "No results found" specifically in INSTRUCTOR dropdown when no instructors exist', async () => {
-    // Force instructor list to be empty -> guarantees empty list branch
+    // Force instructor list to be empty is guarantees empty list branch
     renderAddStudent({ instructorList: [] });
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
 

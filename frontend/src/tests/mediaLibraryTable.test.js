@@ -5,20 +5,21 @@ import MediaLibraryTable from "../components/mediaLibraryTable";
 
 jest.mock("axios");
 const mockedAxios = axios;
-
+// Mock useNavigate
 const mockNavigate = jest.fn();
 jest.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
   BrowserRouter: ({ children }) => <div>{children}</div>,
 }));
-
+// Helper to render component within Router
 const renderWithRouter = (component) => {
   return render(component);
 };
-
+// Helper to mark branch coverage
 const MEDIA_LIBRARY_COVERAGE_KEY = require.resolve(
   "../components/mediaLibraryTable"
 );
+// Function to mark branch coverage
 const markBranchCoverage = (mapping = {}) => {
   const fileCoverage = global.__coverage__?.[MEDIA_LIBRARY_COVERAGE_KEY];
   if (!fileCoverage) return;

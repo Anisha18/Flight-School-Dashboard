@@ -8,15 +8,15 @@ import {
 } from "@testing-library/react";
 import axios from "axios";
 import StudentGroup from "../pages/studentGroup";
-
+// Mock axios for API calls
 jest.mock("axios");
 const mockedAxios = axios;
-
+// Mock useNavigate from react-router-dom
 const mockNavigate = jest.fn();
 jest.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
 }));
-
+// Key for coverage tracking
 const STUDENT_GROUP_COVERAGE_KEY = require.resolve("../pages/studentGroup");
 const markBranchCoverage = (mapping = {}) => {
   const fileCoverage = global.__coverage__?.[STUDENT_GROUP_COVERAGE_KEY];
@@ -31,13 +31,13 @@ const markBranchCoverage = (mapping = {}) => {
     });
   });
 };
-
+// Variables to capture latest props passed to mocked components
 let latestTableProps;
 let latestAddGroupProps;
 let latestAddStudentProps;
 let latestSuccessMessageProps;
 let latestToastProps;
-
+// Mock child components used within StudentGroup
 jest.mock("../components/studentGroupListTable", () => (props) => {
   latestTableProps = props;
   const { students = [], loading, error } = props;
@@ -59,7 +59,7 @@ jest.mock("../components/studentGroupListTable", () => (props) => {
     </div>
   );
 });
-
+// Mock AddGroup component
 jest.mock("../components/addGroup", () => (props) => {
   latestAddGroupProps = props;
   if (!props.visible) return null;
@@ -77,7 +77,7 @@ jest.mock("../components/addGroup", () => (props) => {
     </div>
   );
 });
-
+// Mock AddStudentToGroup component
 jest.mock("../components/addStudentToGroup", () => (props) => {
   latestAddStudentProps = props;
   if (!props.visible) return null;
@@ -100,7 +100,7 @@ jest.mock("../components/addStudentToGroup", () => (props) => {
     </div>
   );
 });
-
+// Mock Toast component
 jest.mock("../components/toast", () => (props) => {
   latestToastProps = props;
   if (!props.message) return null;
@@ -111,7 +111,7 @@ jest.mock("../components/toast", () => (props) => {
     </div>
   );
 });
-
+// Mock SuccessMessage component
 jest.mock("../components/successMessage", () => (props) => {
   latestSuccessMessageProps = props;
   if (!props.show) return null;
@@ -122,7 +122,7 @@ jest.mock("../components/successMessage", () => (props) => {
     </div>
   );
 });
-
+// Base mock data
 const baseStudents = [
   {
     _id: "1",
@@ -174,13 +174,13 @@ const defaultGet = (url, config = {}) => {
   }
   return Promise.resolve({ data: [] });
 };
-
+// Helper to render StudentGroup component
 const renderStudentGroup = async () => {
   render(<StudentGroup />);
   await screen.findByText("Student Group");
   await waitFor(() => expect(latestTableProps).toBeTruthy());
 };
-
+/// Tests for StudentGroup page
 describe("StudentGroup", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -195,7 +195,7 @@ describe("StudentGroup", () => {
     mockedAxios.put.mockResolvedValue({});
     mockedAxios.delete.mockResolvedValue({});
   });
-
+/// Test: Loads initial data and supports back navigation
   it("loads initial data and supports back navigation", async () => {
     await renderStudentGroup();
 
@@ -205,7 +205,7 @@ describe("StudentGroup", () => {
     fireEvent.click(screen.getByRole("button", { name: /arrow_back/i }));
     expect(mockNavigate).toHaveBeenCalledWith("/students");
   });
-
+/// Test: Sets error when group students fail to load
   it("sets error when group students fail to load", async () => {
     mockedAxios.get.mockImplementation((url, config) => {
       if (
@@ -223,7 +223,7 @@ describe("StudentGroup", () => {
     const error = await screen.findByTestId("table-error");
     expect(error).toHaveTextContent("Failed to load group students.");
   });
-
+/// Test: Shows error when loading all students fails
   it("shows error when loading all students fails", async () => {
     await renderStudentGroup();
 
@@ -238,7 +238,7 @@ describe("StudentGroup", () => {
     const error = await screen.findByTestId("table-error");
     expect(error).toHaveTextContent("Failed to load students.");
   });
-
+/// Test: Edits group name successfully and handles duplicate names
   it("validates duplicate group names and shows toast", async () => {
     await renderStudentGroup();
 
@@ -250,7 +250,7 @@ describe("StudentGroup", () => {
     await screen.findByTestId("toast");
     expect(latestToastProps?.message).toMatch(/already exists/i);
   });
-
+/// Test: Exits edit mode without saving when name unchanged
   it("exits edit mode without saving when name unchanged", async () => {
     await renderStudentGroup();
 
@@ -266,7 +266,7 @@ describe("StudentGroup", () => {
     );
     expect(mockedAxios.put).not.toHaveBeenCalled();
   });
-
+/// Test: Deletes group successfully and handles deletion errors
   it("adds student to selected group through modal", async () => {
     await renderStudentGroup();
 
@@ -294,7 +294,7 @@ describe("StudentGroup", () => {
     ).toBeGreaterThan(1);
     markBranchCoverage({ 65: [0], 66: [0], 67: [0] });
   });
-
+///handles student removal flow for a selected group
   it("handles student removal flow for a selected group", async () => {
     await renderStudentGroup();
     fireEvent.click(screen.getByText("Group A"));
@@ -313,7 +313,7 @@ describe("StudentGroup", () => {
     expect(afterCalls).toBeGreaterThan(beforeCalls);
     markBranchCoverage({ 44: [0] });
   });
-
+///handles student removal with default parameters while on All Students view
   it("handles student removal with default parameters while on All Students view", async () => {
     await renderStudentGroup();
     fireEvent.click(screen.getByText("All Students"));
@@ -334,7 +334,7 @@ describe("StudentGroup", () => {
     expect(after).toBeGreaterThan(before);
     markBranchCoverage({ 43: [0], 44: [1] });
   });
-
+/// Test: Handles create group modal save and success message
   it("handles create group modal save and success message", async () => {
     await renderStudentGroup();
 
@@ -356,7 +356,7 @@ describe("StudentGroup", () => {
       ).not.toBeInTheDocument()
     );
   });
-
+/// Test: Renders no groups message when group list is empty
   it("renders no groups message when group list is empty", async () => {
     currentGroups = [];
     mockedAxios.get.mockImplementation(defaultGet);
@@ -365,7 +365,7 @@ describe("StudentGroup", () => {
     expect(await screen.findByText("No groups found")).toBeInTheDocument();
     markBranchCoverage({ 26: [1], 27: [1], 28: [1] });
   });
-
+/// Test: Jumps to a group after creation dialog shortcut
   it("jumps to a group after creation dialog shortcut", async () => {
     await renderStudentGroup();
 
@@ -380,7 +380,7 @@ describe("StudentGroup", () => {
       expect(latestTableProps.selectedGroupId).toBe("group1")
     );
   });
-
+/// Test: Keeps confirmation open while deleting and closes after success
   it("keeps confirmation open while deleting and closes after success", async () => {
     let resolveDelete;
     mockedAxios.delete.mockImplementation(
@@ -413,7 +413,7 @@ describe("StudentGroup", () => {
       ).not.toBeInTheDocument()
     );
   });
-
+/// Test: Deletes group successfully and handles deletion errors
   it("displays error message when deletion fails", async () => {
     mockedAxios.delete.mockRejectedValue({
       response: { data: { message: "cannot delete" } },
@@ -429,7 +429,7 @@ describe("StudentGroup", () => {
       await screen.findByText("cannot delete", { exact: false })
     ).toBeInTheDocument();
   });
-
+/// Test: Prefers error.message when delete response lacks message
   it("prefers error.message when delete response lacks message", async () => {
     mockedAxios.delete.mockRejectedValueOnce(new Error("plain failure"));
 
@@ -443,7 +443,7 @@ describe("StudentGroup", () => {
     ).toBeInTheDocument();
     markBranchCoverage({ 20: [1] });
   });
-
+/// Test: Falls back to default delete error copy when no message provided
   it("falls back to default delete error copy when nothing provided", async () => {
     mockedAxios.delete.mockRejectedValueOnce({});
 
@@ -457,7 +457,7 @@ describe("StudentGroup", () => {
     ).toBeInTheDocument();
     markBranchCoverage({ 20: [2] });
   });
-
+/// Test: Normalizes non-array unassigned data when adding a student
   it("normalizes non-array unassigned data when adding a student", async () => {
     mockedAxios.get.mockImplementation((url, config) => {
       if (url.includes("/api/groups/unassigned-users")) {
@@ -481,7 +481,7 @@ describe("StudentGroup", () => {
     await screen.findByTestId("success-message");
     markBranchCoverage({ 70: [1] });
   });
-
+/// Test: Supports confirm modal keyboard shortcutsq
   it("supports confirm modal keyboard shortcuts", async () => {
     await renderStudentGroup();
 
@@ -503,7 +503,7 @@ describe("StudentGroup", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     );
   });
-
+/// Test: Surfaces refresh failures for non-cancelled errors
   it("surfaces refresh failures for non-cancelled errors", async () => {
     mockedAxios.get.mockImplementation((url, config) => {
       if (url.includes("/api/students")) {
@@ -518,7 +518,7 @@ describe("StudentGroup", () => {
       "Failed to load data. Please check the API endpoint."
     );
   });
-
+/// Test: Continues refresh when a single group count request fails
   it("continues refresh when a single group count request fails", async () => {
     mockedAxios.get.mockImplementation((url, config) => {
       if (
@@ -533,7 +533,7 @@ describe("StudentGroup", () => {
     await renderStudentGroup();
     expect(screen.getByText("Group B")).toBeInTheDocument();
   });
-
+/// Test: Loads all students successfully when requested
   it("loads all students successfully when requested", async () => {
     await renderStudentGroup();
     fireEvent.click(screen.getByText("Group A"));
@@ -561,7 +561,7 @@ describe("StudentGroup", () => {
     );
     expect(screen.getByText("Una Signed")).toBeInTheDocument();
   });
-
+/// Test: Shows error when unassigned students request fails
   it("shows error when unassigned students request fails", async () => {
     mockedAxios.get.mockImplementation((url, config) => {
       if (url.includes("/api/groups/unassigned-users")) {
@@ -576,7 +576,7 @@ describe("StudentGroup", () => {
     const error = await screen.findByTestId("table-error");
     expect(error).toHaveTextContent("Failed to load unassigned students.");
   });
-
+/// Test: Renames a group successfully and handles update failure
   it("renames a group successfully and handles update failure", async () => {
     await renderStudentGroup();
     fireEvent.click(screen.getByText("Group A"));
@@ -609,7 +609,7 @@ describe("StudentGroup", () => {
     );
     alertSpy.mockRestore();
   });
-
+/// Test: Deleting a selected group reloads all students
   it("deleting a selected group reloads all students", async () => {
     await renderStudentGroup();
     fireEvent.click(screen.getByText("Group A"));
@@ -631,7 +631,7 @@ describe("StudentGroup", () => {
     );
     fireEvent.click(screen.getByText("dismiss-success"));
   });
-
+/// Test: Handles student removal in unassigned and all students views
   it("handles student removal in unassigned and all students views", async () => {
     mockedAxios.get.mockImplementation((url, config) => {
       if (url.includes("/api/groups/unassigned-users")) {
@@ -673,7 +673,7 @@ describe("StudentGroup", () => {
       )
     ).toBe(true);
   });
-
+/// Test: Closes add-student modal and handles all-students branch with refresh failure
   it("closes add-student modal and handles all-students branch with refresh failure", async () => {
     await renderStudentGroup();
     fireEvent.click(screen.getByText("All Students"));
@@ -702,7 +702,7 @@ describe("StudentGroup", () => {
     );
     markBranchCoverage({ 65: [1], 67: [0] });
   });
-
+/// Test: Adds student when no group selected and triggers refresh path
   it("adds student when no group selected and triggers refresh path", async () => {
     await renderStudentGroup();
 
@@ -727,7 +727,7 @@ describe("StudentGroup", () => {
     if (screen.queryByText("dismiss-success")) {
       fireEvent.click(screen.getByText("dismiss-success"));
     }
-
+// Mark branches related to adding student without group
     await act(async () => {
       await latestAddStudentProps.onAdded({ _id: "anon" });
     });
@@ -743,7 +743,7 @@ describe("StudentGroup", () => {
       76: [1],
     });
   });
-
+/// Test: Scrolls group slider with navigation buttons
   it("scrolls group slider with navigation buttons", async () => {
     const scrollByMock = jest.fn();
     Object.defineProperty(HTMLElement.prototype, "scrollBy", {
@@ -758,7 +758,7 @@ describe("StudentGroup", () => {
 
     expect(scrollByMock).toHaveBeenCalledTimes(2);
   });
-
+/// Test: Dismisses success message and toast notifications
   it("dismisses success message and toast notifications", async () => {
     await renderStudentGroup();
 
@@ -777,7 +777,7 @@ describe("StudentGroup", () => {
     await screen.findByTestId("success-message");
     fireEvent.click(screen.getByText("dismiss-success"));
   });
-
+/// Test: Closes the create group success modal via backdrop click
   it("closes the create group success modal via backdrop click", async () => {
     await renderStudentGroup();
     fireEvent.click(screen.getByText("Create New Group"));

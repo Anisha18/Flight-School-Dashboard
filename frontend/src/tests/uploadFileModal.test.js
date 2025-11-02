@@ -16,7 +16,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import UploadFileModal from "../components/uploadFileModal";
 
-/* --------------------------------- Helpers --------------------------------- */
+// Helper to create a File object with given name, type, and content
 
 const mkFile = (name, type = "", content = "x") =>
   new File([content], name, { type });
@@ -37,13 +37,13 @@ const renderModal = (props = {}) => {
       onUpload={onUpload}
     />
   );
-
+// Helper selectors
   const getUploadArea = () => {
     const el = document.querySelector(".amodal-upload");
     if (!el) throw new Error("Upload area (.amodal-upload) not found");
     return el;
   };
-
+// File input selector
   const getFileInput = () => {
     const input = document.querySelector(".amodal-file-input");
     if (!input) throw new Error("File input (.amodal-file-input) not found");
@@ -68,7 +68,7 @@ const renderModal = (props = {}) => {
   const flush = async () => {
     await act(async () => {});
   };
-
+// Return all helpers
   return {
     ...utils,
     onClose,
@@ -85,10 +85,10 @@ const renderModal = (props = {}) => {
   };
 };
 
-/* --------------------------------- Tests ----------------------------------- */
+// Test suite for UploadFileModal
 
 describe("UploadFileModal", () => {
-  /* ---------------------------- Visibility & lifecycle ---------------------------- */
+ //visibility tests
 
   it("renders nothing when visible=false", () => {
     render(<UploadFileModal visible={false} lessonTitle="X" />);
@@ -121,7 +121,7 @@ describe("UploadFileModal", () => {
         onClose={jest.fn()}
       />
     );
-
+// Click upload to enter busy state
     await act(async () => {
       await userEvent.click(getUploadBtn());
     });
@@ -162,7 +162,7 @@ describe("UploadFileModal", () => {
     expect(screen.queryByText(/please upload a file/i)).not.toBeInTheDocument();
   });
 
-  /* ------------------------------- Static fields ------------------------------- */
+// Lesson title display test
 
   it("shows the provided lessonTitle in a disabled, read-only input", () => {
     renderModal({ lessonTitle: "Steep Turns" });
@@ -176,7 +176,7 @@ describe("UploadFileModal", () => {
     expect(getFileInput()).toHaveAttribute("accept", ".mp4,.pdf,.ppt,.pptx");
   });
 
-  /* ------------------------------- Validation -------------------------------- */
+// Validation tests: extension, MIME, size
 
   it("rejects invalid extension/MIME with banner and adds .is-invalid class", async () => {
     const { getFileInput, getUploadArea } = renderModal();
@@ -191,7 +191,7 @@ describe("UploadFileModal", () => {
     expect(getUploadArea().className).toMatch(/\bis-invalid\b/);
     expect(screen.queryByText(/malware\.exe/i)).not.toBeInTheDocument();
   });
-
+// Test: rejects allowed extension but disallowed MIME
   it("rejects allowed extension but disallowed MIME (e.g., .pdf + text/plain)", async () => {
     const { getFileInput } = renderModal();
 
@@ -204,7 +204,7 @@ describe("UploadFileModal", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/looks-like\.pdf/i)).not.toBeInTheDocument();
   });
-
+// Test: accepts allowed extension when MIME is empty string
   it("accepts allowed extension when MIME is empty string", async () => {
     const { getFileInput, getUploadArea } = renderModal();
 
@@ -224,7 +224,7 @@ describe("UploadFileModal", () => {
     expect(await screen.findByText(/file exceeds 1gb\./i)).toBeInTheDocument();
     expect(screen.queryByText(/huge\.mp4/i)).not.toBeInTheDocument();
   });
-
+// Test: valid file clears invalid class if previously set
   it("clears .is-invalid once a valid file is selected after an invalid attempt", async () => {
     const { getFileInput, getUploadArea } = renderModal();
 
@@ -240,7 +240,7 @@ describe("UploadFileModal", () => {
     expect(getUploadArea().className).not.toMatch(/\bis-invalid\b/);
   });
 
-  /* ------------------------------- Save flow -------------------------------- */
+// Upload process tests: no file, success, slide flag, onUpload error
 
   it("Upload with no file shows 'Please upload a file.' and clears the input value", async () => {
     const { getUploadBtn, getFileInput, clickUpload, flush } = renderModal();
@@ -252,7 +252,7 @@ describe("UploadFileModal", () => {
     expect(getFileInput()).toHaveValue("");
     await flush();
   });
-
+// Test: successful upload with non-slides file
   it("successful upload passes file and _willConvertSlides=false for non-slides, closes the modal", async () => {
     const onUpload = jest.fn(() => Promise.resolve());
     const onClose = jest.fn();
@@ -279,7 +279,7 @@ describe("UploadFileModal", () => {
     );
     await flush();
   });
-
+// Test: successful upload with .ppt/.pptx sets _willConvertSlides=true
   it("successful upload sets _willConvertSlides=true for .pptx", async () => {
     const onUpload = jest.fn(() => Promise.resolve());
     const { getFileInput, clickUpload, flush } = renderModal({ onUpload });
@@ -304,7 +304,7 @@ describe("UploadFileModal", () => {
     );
     await flush();
   });
-
+// Test: onUpload throws error
   it("when onUpload throws, shows error banner, re-enables actions, and does not close", async () => {
     const err = new Error("Server broke");
     const onUpload = jest.fn(() => Promise.reject(err));
@@ -327,7 +327,7 @@ describe("UploadFileModal", () => {
     await flush();
   });
 
-  /* --------------------------- Busy/disabled UI hints --------------------------- */
+// Busy state tests
 
   it("while busy: disables controls, adds .is-disabled, ignores backdrop", async () => {
     let resolveUpload;
@@ -375,7 +375,7 @@ describe("UploadFileModal", () => {
     await flush();
   });
 
-  /* ------------------------------- Modal mechanics ------------------------------- */
+// Backdrop and close button tests
 
   it("backdrop click closes when not busy; clicks inside modal do not close", async () => {
     const onClose = jest.fn();
@@ -390,7 +390,7 @@ describe("UploadFileModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  /* ------------------------------- File chip UX ------------------------------- */
+//  Close button closes when not busy
 
   it("remove-file chip button clears selection and allows re-picking the same file", async () => {
     const { getFileInput } = renderModal();
@@ -413,7 +413,7 @@ describe("UploadFileModal", () => {
     expect(await screen.findByText("same.pdf")).toBeInTheDocument();
   });
 
-  /* --------------------------- Class toggle: invalid -> valid --------------------------- */
+ // Test: valid file clears invalid class if previously set
 
   it("marks .amodal-upload invalid only when there's an error and no file", async () => {
     const { getFileInput, getUploadArea } = renderModal();
@@ -429,7 +429,7 @@ describe("UploadFileModal", () => {
     expect(getUploadArea().className).not.toMatch(/\bis-invalid\b/);
   });
 
-  /* ------------------------------- EXTRA branches ------------------------------- */
+// Edge case and branch coverage tests
 
   it("onPick early return (no files) is a no-op", async () => {
     const { getFileInput } = renderModal();
@@ -460,7 +460,7 @@ describe("UploadFileModal", () => {
     // The component clears the input value when invalid
     expect(input).toHaveValue("");
   });
-
+// Test: successful upload with no onClose prop
   it("successful upload with no onClose prop keeps the modal open (onClose?.() no-op)", async () => {
     const onUpload = jest.fn(() => Promise.resolve());
     const { getFileInput, clickUpload, flush } = renderModal({
@@ -480,7 +480,7 @@ describe("UploadFileModal", () => {
     expect(screen.getByText(/upload file/i)).toBeInTheDocument();
     await flush();
   });
-
+// Test: uses default empty lessonTitle when prop is omitted
   it("uses default empty lessonTitle when prop is omitted", () => {
     const { container, unmount } = render(
       <UploadFileModal visible={true} onUpload={jest.fn()} />
@@ -509,7 +509,7 @@ describe("UploadFileModal", () => {
     expect(input.files?.length).toBe(1);
     expect(await screen.findByText("doc.pdf")).toBeInTheDocument();
   });
-
+// Test: ppt/pptx selection renders slides note span
   it("ppt/pptx selection renders the slides note span (isSlides branch)", async () => {
     const { getFileInput } = renderModal();
     await userEvent.upload(
@@ -522,7 +522,7 @@ describe("UploadFileModal", () => {
     // Note span exists (content is intentionally empty)
     expect(document.querySelector(".amodal-filechip-note")).toBeInTheDocument();
   });
-
+// Test: visible=false transition unmounts early
   it("visible=false transition executes early-return effect and unmounts", async () => {
     const { rerender, getFileInput } = renderModal();
 
@@ -538,7 +538,7 @@ describe("UploadFileModal", () => {
     expect(screen.queryByText(/upload file/i)).not.toBeInTheDocument();
   });
 
-  /* --------- Bonus: more branch hits (fallback error, chip disabled, backdrop no-op) --------- */
+// Test: onUpload rejects with no message
 
   it("shows fallback error message when upload rejects without a message", async () => {
     // Reject with a falsy 'message' so catch uses the default text
@@ -560,7 +560,7 @@ describe("UploadFileModal", () => {
     );
     await flush();
   });
-
+// Test: chip remove button disabled while busy
   it("chip remove button is disabled while busy and does not clear file until upload resolves", async () => {
     let resolveUpload;
     const onUpload = jest.fn(
@@ -598,7 +598,7 @@ describe("UploadFileModal", () => {
   });
 
   it("backdrop click is a no-op when onClose is undefined (both idle and busy)", async () => {
-    // ---------- IDLE CASE ----------
+ 
     const idle = render(
       <UploadFileModal
         visible
@@ -614,7 +614,7 @@ describe("UploadFileModal", () => {
     ).toBeInTheDocument();
     idle.unmount();
 
-    // ---------- BUSY CASE ----------
+  
     let resolveUpload;
     const onUpload = jest.fn(
       () =>
@@ -657,7 +657,7 @@ describe("UploadFileModal", () => {
 
     busy.unmount();
   });
-
+// Test: re-selecting invalid file keeps error and is-invalid class
   it("re-selecting an invalid file keeps error banner and .is-invalid styling intact", async () => {
     const { getFileInput, getUploadArea } = renderModal();
 

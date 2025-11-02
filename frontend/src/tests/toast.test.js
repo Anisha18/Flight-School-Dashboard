@@ -19,7 +19,7 @@ import {
 } from "@testing-library/react";
 import Toast from "../components/Toast";
 
-/* ----------------------------- Helpers & Fixtures ----------------------------- */
+// Helper to render Toast with default props
 
 const renderToast = (props = {}) => {
   const {
@@ -34,10 +34,10 @@ const renderToast = (props = {}) => {
   };
 };
 
-/* --------------------------------- Test Suite -------------------------------- */
+// Main test suite for Toast component
 
 describe("Toast component", () => {
-  /* ---------------------------- Visibility & lifecycle ---------------------------- */
+// rendering tests
 
   it("does not render anything when message is null/empty", () => {
     const { container } = render(<Toast message={null} onClose={jest.fn()} />);
@@ -48,12 +48,12 @@ describe("Toast component", () => {
     );
     expect(empty.firstChild).toBeNull();
   });
-
+// Tests for correct message and type rendering
   it("renders toast with correct message text", () => {
     renderToast({ message: "Data saved successfully" });
     expect(screen.getByText("Data saved successfully")).toBeInTheDocument();
   });
-
+// Tests for type-based class application
   it("renders toast with correct type class (success/error/info/warning)", () => {
     const { rerender } = renderToast({ type: "success" });
     expect(
@@ -72,7 +72,7 @@ describe("Toast component", () => {
     );
   });
 
-  /* --------------------------- Auto-hide & timing logic --------------------------- */
+ // Tests for auto-hide behavior
 
   it("automatically calls onClose after 3 seconds", async () => {
     jest.useFakeTimers();
@@ -92,7 +92,7 @@ describe("Toast component", () => {
 
     jest.useRealTimers();
   });
-
+// Tests for cleanup behavior on unmount
   it("clears timer on unmount to prevent memory leaks", () => {
     jest.useFakeTimers();
     const onClose = jest.fn();
@@ -108,7 +108,7 @@ describe("Toast component", () => {
     jest.useRealTimers();
   });
 
-  /* ------------------------------- Close button UX ------------------------------- */
+// Tests for manual close button functionality
 
   it("calls onClose immediately when close button is clicked", async () => {
     const { onClose } = renderToast();
@@ -123,7 +123,7 @@ describe("Toast component", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  /* ------------------------------ Extra edge cases ------------------------------ */
+// Tests for rapid mount-unmount edge case
 
   it("handles rapid mount-unmount without throwing", () => {
     const { unmount } = renderToast();
