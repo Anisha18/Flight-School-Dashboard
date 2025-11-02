@@ -306,7 +306,7 @@ describe("PreviewCourse component (.js)", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Pages are being generated... please check later.")
+        screen.getByText("No visible pages available for this lesson, or pages are being generated.")
       ).toBeInTheDocument();
     });
   });
