@@ -130,7 +130,7 @@ Start the backend server:
 npm run dev
 ```
 
-It usually runs on [http://localhost:5000](http://localhost:5000).
+It usually runs on [http://localhost:3001](http://localhost:3001).
 
 ---
 
