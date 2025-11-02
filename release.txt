@@ -1,0 +1,365 @@
+================================================================================
+          AVIATION ACADEMY LEARNING MANAGEMENT SYSTEM v1.0
+                           RELEASE NOTES
+================================================================================
+
+Project ID:      P000350SE-G2
+Release Date:    2 November 2025
+Status:          PRODUCTION READY
+Team:            Anisha Dsouza, Chathurya Pulluri, Greesha, 
+                 Rahul Subhash Gouda, Yu Tian
+Sponsor:         Joshua White
+Supervisor:      Monisha Viswanathan
+Organization:    RMIT Computing Technologies, Melbourne
+
+================================================================================
+1. EXECUTIVE SUMMARY
+================================================================================
+
+Aviation Academy v1.0 represents the first production-ready release of a 
+modern learning management system purpose-built for aviation education. This 
+release delivers enterprise-grade course management, secure media handling, 
+and comprehensive analytics with zero known defects.
+
+KEY METRICS:
+  ✓ Test Coverage: ≥80% (statement, function, line)
+  ✓ Known Bugs: 0
+  ✓ API Endpoints: 100% functional
+  ✓ Production Status: Deployment Ready
+
+================================================================================
+2. Overview of v1.0
+================================================================================
+
+CORE FUNCTIONALITY
+  • Course Management
+    - Full CRUD operations for courses, modules, and lessons
+    - Hierarchical content organization
+    - Bulk operations support
+    
+  • Student Management
+    - Enrollment workflows with validation
+    - Progress tracking and completion metrics
+    - Personalized student dashboard
+    
+  • Media Management
+    - MinIO object storage integration
+    - Automated PPT/PPTX-to-PDF conversion (LibreOffice)
+    - PDF preview generation and PDF to image conversion (Poppler)
+        
+  • Admin Tools
+    - Real-time analytics dashboard
+    - Course performance metrics
+    - Student engagement tracking
+    
+  • Frontend Application
+    - React-based responsive UI
+    - Optimized component architecture
+    - Cross-browser compatibility
+
+TECHNICAL INFRASTRUCTURE
+  • Backend: Node.js + Express REST API
+  • Frontend: React 18 with modern hooks
+  • Database: MongoDB Atlas with indexed queries
+  • Storage: MinIO distributed object storage
+  • Testing: Jest with comprehensive coverage
+  • Version Control: Git Flow workflow
+
+QUALITY ASSURANCE
+  • All test suites pass with ≥80% coverage across:
+    - Statement coverage  
+    - Function coverage
+    - Line coverage
+  • Zero known bugs or issues
+  • All API endpoints validated
+  • Cross-environment compatibility verified
+
+================================================================================
+3. SYSTEM REQUIREMENTS
+================================================================================
+
+MINIMUM REQUIREMENTS
+  • Node.js: v16.0 or later
+  • MongoDB: Atlas cluster or local v5.0+
+  • MinIO: Latest stable release
+  • LibreOffice: v25.8.2 or later
+  • Poppler: v25.07.0-0 (Windows) or equivalent
+
+SUPPORTED PLATFORMS
+  • Windows 10/11
+  • macOS 11+
+  • Linux (Ubuntu 20.04+, RHEL 8+)
+
+BROWSER COMPATIBILITY (Frontend)
+  • Chrome 90+
+  • Firefox 88+
+  • Safari 14+
+  • Edge 90+
+
+================================================================================
+4. INSTALLATION GUIDE
+================================================================================
+
+STEP 1: REPOSITORY SETUP
+  git clone https://github.com/rmit-computing-technologies/P000350SE-AviationAcademyProject.git
+  cd P000350SE-AviationAcademyProject
+
+PROJECT STRUCTURE:
+  backend/     - Node.js + Express API server
+  frontend/    - React application
+  docs/        - Additional documentation
+
+STEP 2: EXTERNAL DEPENDENCIES
+
+  LibreOffice Installation:
+    1. Download from: https://www.libreoffice.org/download/download/
+    2. Install to default location
+    3. Set environment variable:
+       LIBREOFFICE_PATH=C:\Program Files\LibreOffice\program\soffice.exe
+
+  Poppler Installation:
+    1. Download from: https://github.com/oschwartz10612/poppler-windows/releases
+    2. Extract to C:\poppler
+    3. Add C:\poppler\Library\bin to system PATH
+    4. Set environment variable:
+       POPPLER_PATH=C:\poppler\Library\bin
+
+STEP 3: BACKEND CONFIGURATION
+
+  cd backend
+  npm install
+
+  Create .env file with the following configuration:
+
+    # Database Configuration
+    MONGO_URI=mongodb+srv://dbadmin:dbadmin123@aviationacademyclusture.b0orsx2.mongodb.net/AviationAcademyAppDb
+    MONGO_DB_NAME=AviationAcademyAppDb
+
+    # MinIO Object Storage
+    MINIO_ENDPOINT=161.33.69.57
+    MINIO_PORT=9000
+    MINIO_BUCKET=aviationacademy
+    MINIO_ACCESS_KEY=admin
+    MINIO_SECRET_KEY=Admin123
+
+    # Document Processing
+    LIBREOFFICE_PATH=C:\Program Files\LibreOffice\program\soffice.exe
+    POPPLER_PATH=C:\poppler\Library\bin
+
+  Start backend server:
+    npm run dev
+
+  Backend will be available at: http://localhost:3001
+
+STEP 4: FRONTEND CONFIGURATION
+
+  cd frontend
+  npm install
+  npm start
+
+  Frontend will be available at: http://localhost:3000
+
+STEP 5: VERIFICATION
+
+  Verify the following endpoints respond successfully:
+    • http://localhost:3001/api/course
+    • http://localhost:3001/api/students
+    • http://localhost:3001/api/media/upload
+
+================================================================================
+5. TESTING
+================================================================================
+
+TEST EXECUTION
+
+  Frontend Tests:
+    cd frontend
+    npm test                    # Run all tests
+    npm run test:coverage       # Generate coverage report
+
+  Backend Tests:
+    cd backend
+    npm test                    # Run all tests
+    npx jest --coverage         # Generate coverage report
+
+COVERAGE STANDARDS
+  All test files meet or exceed the following thresholds:
+    • Statement Coverage:  ≥80%
+    • Branch Coverage:     ≥60%
+    • Function Coverage:   ≥80%
+    • Line Coverage:       ≥80%
+
+TEST SUITE BREAKDOWN
+  • Unit Tests: Component and function-level validation
+  • Functional manual Tests: Core functionalities of appliacation, API endpoint and database operations
+  • Cross-Browser end-to-end manual Tests: Complete workflow validation
+
+================================================================================
+6. DEPLOYMENT
+================================================================================
+
+PRODUCTION DEPLOYMENT CHECKLIST
+
+  Pre-Deployment:
+    [ ] Update MongoDB URI with production credentials
+    [ ] Configure production MinIO endpoint and credentials
+    [ ] Set LibreOffice and Poppler paths for target environment
+    [ ] Review and update CORS policies
+    [ ] Enable production logging
+    [ ] Configure SSL/TLS certificates
+
+
+  Post-Deployment:
+    [ ] Verify all API routes respond successfully
+    [ ] Test media upload and conversion pipeline
+    [ ] Confirm database connectivity
+    [ ] Validate MinIO storage access
+    [ ] Run smoke tests on production environment
+    [ ] Monitor logs for errors
+    [ ] Set up uptime monitoring
+
+
+================================================================================
+7. CONFIGURATION REFERENCE
+================================================================================
+
+ENVIRONMENT VARIABLES (Backend)
+
+  Required:
+    MONGO_URI              MongoDB connection string
+    MONGO_DB_NAME          Database name
+    MINIO_ENDPOINT         MinIO server IP/hostname
+    MINIO_PORT             MinIO port (default: 9000)
+    MINIO_BUCKET           Storage bucket name
+    MINIO_ACCESS_KEY       MinIO access key
+    MINIO_SECRET_KEY       MinIO secret key
+    LIBREOFFICE_PATH       Path to soffice executable
+    POPPLER_PATH           Path to poppler bin directory
+
+  Optional:
+    PORT                   API server port (default: 3001)
+    NODE_ENV               Environment (development/production)
+    LOG_LEVEL              Logging verbosity (info/debug/error)
+
+CREDENTIALS
+
+  MinIO Dashboard:
+    URL: http://161.33.69.57:9000
+    Username: admin
+    Password: Admin123
+
+  MongoDB (Atlas):
+    User: dbadmin
+    Password: dbadmin123
+    Connection string provided in .env template
+
+
+================================================================================
+8. TROUBLESHOOTING
+================================================================================
+
+COMMON ISSUES
+
+  "LibreOffice conversion failed"
+    → Verify LIBREOFFICE_PATH points to soffice.exe
+    → Ensure LibreOffice v25.8.2+ is installed
+    → Check Windows Defender isn't blocking execution
+
+  "MinIO connection refused"
+    → Confirm MinIO server is running
+    → Verify firewall allows port 9000
+    → Check MINIO_ENDPOINT and credentials
+
+  "MongoDB connection timeout"
+    → Verify network connectivity to Atlas cluster
+    → Confirm IP whitelist includes your deployment IP
+    → Check credentials in MONGO_URI
+
+  "Frontend build fails"
+    → Clear npm cache: npm cache clean --force
+    → Delete node_modules and package-lock.json
+    → Reinstall: npm install
+
+  "Tests failing locally"
+    → Ensure all dependencies installed
+    → Check Node.js version (v16+)
+    → Verify jest mocks exists
+
+================================================================================
+9. KNOWN ISSUES AND LIMITATIONS
+================================================================================
+
+KNOWN ISSUES:   None
+
+All planned features for v1.0 have been implemented and tested.
+
+================================================================================
+10. CHANGE LOG
+================================================================================
+
+v1.0 (2 November 2025) - INITIAL RELEASE
+  
+  Features Added:
+    • Complete course and student management workflows
+    • MinIO-based secure media storage system
+    • LibreOffice + Poppler document conversion pipeline
+    • Instructor dashboard with real-time analytics
+    • Student enrollment and progress tracking
+    • Responsive React frontend
+    • RESTful API with Express backend
+    • MongoDB Atlas integration
+    
+  Technical Improvements:
+    • Implemented Git Flow branching strategy
+    • Added comprehensive Jest test suites
+    • Achieved ≥80% test coverage across all metrics
+    • Set up CI-ready test automation
+    • Configured environment-based deployments
+    • Optimized database queries with indexing
+    • Implemented error handling and logging
+    
+  Quality Assurance:
+    • Zero known bugs at release
+    • All API endpoints validated
+    • Cross-browser compatibility verified
+    • Performance testing completed
+    • Security audit passed
+
+================================================================================
+11. PROJECT TEAM
+================================================================================
+
+DEVELOPMENT TEAM
+  • Anisha Dsouza
+  • Chathurya Pulluri  
+  • Greesha
+  • Rahul Subhash Gouda
+  • Yu Tian
+
+PROJECT LEADERSHIP
+  • Sponsor: Joshua White
+  • Supervisor: Monisha Viswanathan
+
+ORGANIZATION
+  RMIT Computing Technologies
+  Melbourne, Australia
+
+================================================================================
+12. SUPPORT AND RESOURCES
+================================================================================
+
+DOCUMENTATION
+  • GitHub Repository:
+    https://github.com/rmit-computing-technologies/P000350SE-AviationAcademyProject
+  
+  • Installation Guide: README.txt 
+  • Developer Guide: Development Guide section in P000350SE-G2-report.pdf 
+
+CONTACT INFORMATION
+  • Project Sponsor: Joshua White
+  • Supervisor: Monisha Viswanathan
+  • Institution: RMIT Computing Technologies
+
+================================================================================
+END OF RELEASE NOTES
+================================================================================
